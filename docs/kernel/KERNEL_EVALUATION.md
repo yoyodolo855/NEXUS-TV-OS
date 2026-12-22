@@ -56,3 +56,33 @@ All rows are **NOT TESTED** on the device.
 ### NEXUS device tree
 
 - A first NEXUS DT draft compiles against this tree (PASS, compile only). See `docs/hardware/NEXUS_DT_NOTES.md`.
+
+## NEXUS kernel build (2026-12-22)
+
+Config: `rockchip_defconfig` + `android-14.config` + [`kernel/configs/nexus_x88pro.config`](../../kernel/configs/nexus_x88pro.config) (NPU off, camera CIF/ISP/ISPP off, release suffix `-nexus`). Script: [`scripts/build/build-kernel-nexus.sh`](../../scripts/build/build-kernel-nexus.sh).
+
+| Item | Result |
+|---|---|
+| Kernel `make Image modules` | **PASS (compile only)**, exit 0, peak RSS 2.29 GB |
+| Release | `6.1.172-nexus` |
+| `Image` | 35,956,744 bytes (871 KB smaller than the plain Android config), SHA-256 `54f6688cdaa4c094374a49adcbef79ad52e76b87dcea40c2ab91240747c6f736` |
+| Boot on the box | NOT TESTED |
+
+### RTL8821CS Wi-Fi: rtw88 SDIO out-of-tree modules
+
+Source: `lwfinger/rtw88` at `f1dd7c3a5b87478ab23c3dbb1f8f0d6b82f3f71c` (licence `GPL-2.0 OR BSD-3-Clause`). The full upstream Makefile fails on this 6.1 kernel in drivers this board does not need (`rtw8723b`: `FIELD_PREP_CONST` missing; `rtw8723bs`: SDIO IDs missing). [`kernel/wifi/rtw88/Kbuild.nexus`](../../kernel/wifi/rtw88/Kbuild.nexus) builds only the four modules the RTL8821CS needs, with no source changes. Script: [`scripts/build/build-wifi-rtw88.sh`](../../scripts/build/build-wifi-rtw88.sh).
+
+| Module | Size | SHA-256 |
+|---|---|---|
+| `rtw_core.ko` | 6,747,392 | `adf4c04b89e77b7e25b8fa981a1d4fd512bcfff7caad09c3aceccdec8bf0f5ec` |
+| `rtw_sdio.ko` | 726,056 | `d20a6a05d6c98095c36cd1edcc5df029ac286005b77d136ea96c7c767c696ce5` |
+| `rtw_8821c.ko` | 1,004,648 | `ad8b799219834b6f9ba115aeb94a8faa6706ef1c68a682315e7f0a2a2959ea55` |
+| `rtw_8821cs.ko` | 404,616 | `deb8619ae61799a1bf36be2408c9fcbd1cd2d16a070b1dc6d0a21d50913722ce` |
+
+- Result: **compile PASS**, 0 errors, 0 warnings. `vermagic 6.1.172-nexus`, alias `sdio:c*v024CdC821*`, which matches the SDIO ID of this unit (`024c:c821`, CONFIRMED). Loading on the box: NOT TESTED.
+- Unstripped sizes (debug info on). Firmware `rtw88/rtw8821c_fw.bin` comes from linux-firmware (redistributable); it is not stored in this repository.
+- Debug defines of the upstream Makefile (`CONFIG_RTW88_DEBUG`, `DEBUGFS`) are left out for release builds.
+
+### RTL8821CS Bluetooth
+
+`btrtl.c` in this tree already knows `rtl8821cs_fw.bin` / `rtl8821cs_config.bin`. The serdev H5 driver (`hci_h5.c`) has no `realtek,rtl8821cs-bt` match, and the base config has `CONFIG_SERIAL_DEV_BUS` off. Two options, both NOT TESTED: (a) the Rockchip `bluetooth-platdata` rfkill path with a userspace H5 attach (as stock), or (b) enable serdev + `BT_HCIUART_RTL` and add an `rtl8821cs-bt` match to `hci_h5.c`. Mainline `hci_h5.c` (checked 2026-12-22) has no `rtl8821cs-bt` match either (only 8822cs, 8723bs, 8723cs, 8723ds), so option (b) is a local patch whose H5 settings must be tested. Decision pending.

@@ -57,8 +57,8 @@ The first two decide what the box will boot and install. The APK keys mostly mat
 - A stolen phone gives an attacker the encrypted key files only. The passphrase protects them.
 - Key rotation: AVB and OTA keys can be rotated by shipping one update signed with the old key that carries the new public keys. A leaked key must be rotated immediately (RISKS.md R18).
 
-## Implementation steps (all pending)
+## Implementation steps
 
-1. Write `scripts/signing/` helpers (phone side and build-server side) and test them with throw-away keys.
-2. Generate the real keys on the phone, make both encrypted backups, commit the public halves.
-3. Sign the first test build end-to-end, verify it with `avbtool verify_image` and an OTA install on the box (after the restore test, T15).
+1. **Done 2026-12-22:** `scripts/signing/` helpers (see `scripts/signing/README.md`), tested end-to-end with throw-away keys by `tests/signing/test_detached_signing.sh`: **PASS** (key generation, AVB `add_hash_footer` + `verify_image`, OTA digest signature, refusal of a malformed request, refusal with a wrong passphrase).
+2. Pending: generate the real keys on the phone, make both encrypted backups, commit the public halves.
+3. Pending: sign the first test build end-to-end, verify it with `avbtool verify_image` and an OTA install on the box (the partition restore path was tested on `misc` 2026-12-22).

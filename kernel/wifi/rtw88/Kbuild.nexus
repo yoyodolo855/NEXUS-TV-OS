@@ -1,0 +1,22 @@
+# NEXUS TV OS: build only the rtw88 modules needed for the RTL8821CS (SDIO).
+# Used with lwfinger/rtw88 at the commit pinned in docs/research/SOURCES.md.
+# Copied into the rtw88 tree as "Kbuild" by scripts/build/build-wifi-rtw88.sh;
+# the upstream sources are not modified.
+ccflags-y += -O2 -std=gnu11 -Wno-declaration-after-statement
+ccflags-y += -DCONFIG_RTW88_LEDS=1
+
+obj-m += rtw_core.o
+rtw_core-objs := main.o led.o mac80211.o util.o debug.o tx.o rx.o mac.o phy.o \
+		 coex.o efuse.o fw.o ps.o sec.o bf.o regd.o sar.o
+ifeq ($(CONFIG_PM),y)
+rtw_core-objs += wow.o
+endif
+
+obj-m += rtw_sdio.o
+rtw_sdio-objs := sdio.o
+
+obj-m += rtw_8821c.o
+rtw_8821c-objs := rtw8821c.o rtw8821c_table.o
+
+obj-m += rtw_8821cs.o
+rtw_8821cs-objs := rtw8821cs.o

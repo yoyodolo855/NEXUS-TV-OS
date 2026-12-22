@@ -63,3 +63,11 @@ Checked: **2026-12-18** with `git ls-remote` and official documentation. Commit 
 
 - Checked 2026-12-21: the hy300 branch's history contains Hardkernel authors (Dongjin Kim, Luke Go, codewalkerster, ckkim) and `git compare develop-6.1...hy300-ack-6.1` shows 8,082 commits ahead and 0 behind. So the Android tree is Rockchip `develop-6.1` plus the Android 14 SDK changes, and Hardkernel is the upstream to pin.
 - Neither 6.1 Android tree has `drivers/net/wireless/realtek/rtw88/sdio.c` (rtw88 SDIO arrived in mainline 6.4). Only `rtw8821ce` (PCIe) is present. See `docs/kernel/KERNEL_EVALUATION.md`.
+
+## Added 2026-12-22
+
+| Source | Branch / path | Commit | Use | Licence |
+|---|---|---|---|---|
+| https://github.com/lwfinger/rtw88 | default | `f1dd7c3a5b87478ab23c3dbb1f8f0d6b82f3f71c` | RTL8821CS SDIO Wi-Fi driver, out-of-tree (only rtw_core, rtw_sdio, rtw_8821c, rtw_8821cs built) | GPL-2.0 OR BSD-3-Clause |
+| https://android.googlesource.com/platform/external/avb | `avbtool.py` | `761178607206f4cb2af79ed9eec52d8cbd814adb` (file SHA-256 `e5a664a38db623da00f080219bc0ee60a640a9dc4a872803616fae4938ac749b`) | Signing test (`tests/signing/`); `--signing_helper_with_files` interface | Apache-2.0 / MIT |
+| https://android.googlesource.com/platform/build | `tools/releasetools/payload_signer.py` | main, read 2026-12-22 | `--payload_signer` interface: signer gets `-in <digest> -out <sig>` | Apache-2.0 |

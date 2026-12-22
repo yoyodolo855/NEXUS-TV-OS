@@ -13,3 +13,5 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y shellcheck
       - name: Run static checks
         run: bash tests/build/run_static_checks.sh
+      - name: Detached signing test (throw-away keys)
+        run: sh tests/signing/test_detached_signing.sh

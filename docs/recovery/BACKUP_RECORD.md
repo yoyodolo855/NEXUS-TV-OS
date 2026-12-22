@@ -53,4 +53,24 @@ Checks for every item:
 ## Decisions and next steps
 
 - **B3 (resolved):** a second copy was considered. By maintainer decision, the build server copy is the designated backup location. The single-copy risk is accepted.
-- Next is T15: a restore test on a harmless partition (`misc`). This needs a separate WRITE approval.
+- **Restore test on `misc`: PASS (2026-12-22).** See "Restore test" below.
+
+## Restore test (2026-12-22): PASS
+
+Goal: prove that a saved image can be written back to the eMMC and reads back bit-exact, on a partition where a mistake is harmless. Approved by the maintainers as a WRITE operation.
+
+| Step | Result |
+|---|---|
+| Fetch `misc.img.gz` from the build server, check archive SHA-256 `5f692ecf…db65` and image SHA-256 `c2ab9340…e1ee` | PASS |
+| Image content checked: a bootloader-control block at 0x800 and a stale `boot-recovery` / `--wipe_all` command at 0x4000, written by the factory; rest zeros | CONFIRMED |
+| Box state before: Android booted, normal mode, `misc` = `/dev/block/mmcblk2p3`, 4,194,304 bytes | CONFIRMED |
+| `adb root`; push image to `/data/local/tmp`; check its SHA-256 on the box | PASS |
+| Guards before writing: by-name link resolves to `mmcblk2p3`, size matches, image hash matches | PASS |
+| `dd if=image of=/dev/block/mmcblk2p3 bs=4096 conv=fsync` (1024 blocks, 0.07 s) | PASS |
+| Read-back after `blockdev --flushbufs` and dropping caches: SHA-256 `c2ab9340…e1ee` | PASS (matches the backup) |
+| Clean-up: temporary image deleted, `adb unroot` (shell uid 2000 again) | PASS |
+
+Notes:
+- The image written equals the content already on the partition, so the box state did not change. The test proves the write path (permissions, block device, `dd`, flush, read-back) on this unit.
+- One `iflag=direct` read-back returned an empty stream (toybox `dd` direct-I/O on this block device). A normal read after flushing gave the correct hash. Use a normal read after `blockdev --flushbufs` for verification.
+- No reboot was done. Booting with a restored `boot`/`uboot` is a separate, higher-risk test (NOT TESTED).
