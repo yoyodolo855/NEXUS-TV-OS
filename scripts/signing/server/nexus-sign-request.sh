@@ -35,7 +35,7 @@ case $mode in
     [ $# -eq 3 ] || { echo "usage: $mode ALGORITHM KEY_PATH FILE" >&2; exit 2; }
     type=avb alg=$1 in=$3 out=$3 ;;
   *payload*)
-    in= out=
+    in='' out=''
     while [ $# -gt 0 ]; do
       case $1 in -in) in=$2; shift 2 ;; -out) out=$2; shift 2 ;; *) shift ;; esac
     done
