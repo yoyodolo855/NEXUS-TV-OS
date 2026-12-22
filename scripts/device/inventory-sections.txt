@@ -1,0 +1,496 @@
+# NEXUS TV OS: device inventory sections (READ-ONLY)
+#
+# This file is the single source of truth for what the inventory tools run on
+# the TV box. Both scripts/host/collect-inventory.sh (Linux/macOS) and
+# scripts/host/collect-inventory.ps1 (Windows) read it.
+#
+# Format:
+#   ### <name> [root] [binary]
+#   <shell commands run on the device by /system/bin/sh, until the next ###>
+#
+#   name    lowercase letters, digits, underscore. Becomes the output file name.
+#   root    only run when root is available (adb root or su). Skipped otherwise.
+#   binary  output is saved raw as <name>.bin (stderr is discarded).
+#
+# RULES (enforced by tests/security/test_readonly_scripts.sh):
+#   * Commands must ONLY read. No writes to /sys, /proc, /dev or any partition.
+#   * No setprop, settings put, pm install/uninstall/clear/disable, svc, reboot,
+#     dd, mount/remount, rm, mv, chmod, input, am start/force-stop, etc.
+#   * Every section must tolerate missing files (errors are recorded, not fatal).
+#   * Privacy: avoid dumping saved Wi-Fi networks, paired-device lists, account
+#     data. Serial numbers and MAC addresses do appear; the raw archive must stay
+#     private.
+
+### 00_summary
+echo "collected_utc: $(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null)"
+echo "shell_id: $(id)"
+echo "manufacturer: $(getprop ro.product.manufacturer)"
+echo "brand: $(getprop ro.product.brand)"
+echo "model: $(getprop ro.product.model)"
+echo "device: $(getprop ro.product.device)"
+echo "board: $(getprop ro.product.board)"
+echo "hardware: $(getprop ro.hardware)"
+echo "board_platform: $(getprop ro.board.platform)"
+echo "soc_manufacturer: $(getprop ro.soc.manufacturer)"
+echo "soc_model: $(getprop ro.soc.model)"
+echo "android_release: $(getprop ro.build.version.release)"
+echo "sdk: $(getprop ro.build.version.sdk)"
+echo "security_patch: $(getprop ro.build.version.security_patch)"
+echo "build_type: $(getprop ro.build.type)"
+echo "build_tags: $(getprop ro.build.tags)"
+echo "fingerprint: $(getprop ro.build.fingerprint)"
+echo "vendor_fingerprint: $(getprop ro.vendor.build.fingerprint)"
+echo "first_api_level: $(getprop ro.product.first_api_level)"
+echo "treble_enabled: $(getprop ro.treble.enabled)"
+echo "dynamic_partitions: $(getprop ro.boot.dynamic_partitions)"
+echo "ab_update: $(getprop ro.build.ab_update)"
+echo "slot_suffix: $(getprop ro.boot.slot_suffix)"
+echo "virtual_ab: $(getprop ro.virtual_ab.enabled)"
+echo "verifiedbootstate: $(getprop ro.boot.verifiedbootstate)"
+echo "vbmeta_device_state: $(getprop ro.boot.vbmeta.device_state)"
+echo "flash_locked: $(getprop ro.boot.flash.locked)"
+echo "veritymode: $(getprop ro.boot.veritymode)"
+echo "oem_unlock_supported: $(getprop ro.oem_unlock_supported)"
+echo "selinux: $(getenforce 2>&1)"
+echo "kernel: $(uname -a 2>&1)"
+echo "cpu_count: $(grep -c '^processor' /proc/cpuinfo)"
+echo "mem_total: $(grep MemTotal /proc/meminfo)"
+echo "dt_model: $(tr -d '\000' < /proc/device-tree/model 2>&1)"
+echo "dt_compatible: $(tr '\000' ' ' < /proc/device-tree/compatible 2>&1)"
+echo "egl_hardware: $(getprop ro.hardware.egl)"
+echo "opengles_version: $(getprop ro.opengles.version)"
+echo "wifi_interface: $(getprop wifi.interface)"
+echo "tv_feature: $(pm list features 2>/dev/null | grep -E 'leanback|television' | tr '\n' ' ')"
+
+### getprop
+getprop
+
+### proc_version
+cat /proc/version
+uname -a
+
+### cpuinfo
+cat /proc/cpuinfo
+
+### cpu_topology_freq
+for c in /sys/devices/system/cpu/cpu[0-9]*; do
+  echo "== $c"
+  for f in online topology/core_id topology/cluster_id topology/physical_package_id cpu_capacity; do
+    [ -r "$c/$f" ] && echo "$f: $(cat "$c/$f" 2>&1)"
+  done
+  for f in "$c"/cpufreq/*; do
+    [ -f "$f" ] && [ -r "$f" ] && echo "cpufreq/${f##*/}: $(cat "$f" 2>&1 | tr '\n' ' ')"
+  done
+  for s in "$c"/cpuidle/state*; do
+    [ -d "$s" ] && echo "cpuidle/${s##*/}: name=$(cat "$s/name" 2>&1) latency=$(cat "$s/latency" 2>&1) disable=$(cat "$s/disable" 2>&1)"
+  done
+done
+echo "== cpuidle driver: $(cat /sys/devices/system/cpu/cpuidle/current_driver 2>&1)"
+
+### meminfo
+cat /proc/meminfo
+echo "== /proc/swaps"
+cat /proc/swaps
+for z in /sys/block/zram*; do
+  [ -d "$z" ] || continue
+  echo "== $z"
+  for f in disksize comp_algorithm mem_limit mm_stat; do echo "$f: $(cat "$z/$f" 2>&1)"; done
+done
+echo "== vm"
+for f in swappiness min_free_kbytes extra_free_kbytes watermark_scale_factor; do echo "$f: $(cat /proc/sys/vm/$f 2>&1)"; done
+
+### devfreq
+for d in /sys/class/devfreq/*; do
+  [ -e "$d" ] || continue
+  echo "== $d -> $(readlink "$d")"
+  for f in name governor cur_freq min_freq max_freq available_frequencies available_governors; do
+    [ -r "$d/$f" ] && echo "$f: $(cat "$d/$f" 2>&1)"
+  done
+done
+
+### cmdline
+cat /proc/cmdline
+echo
+echo "== bootconfig"
+cat /proc/bootconfig 2>&1
+
+### cmdline_root root
+cat /proc/cmdline
+echo
+cat /proc/bootconfig 2>&1
+
+### boot_props
+getprop | grep -E '\[ro\.boot\.|\[ro\.bootloader|\[ro\.bootmode|\[ro\.oem_unlock|\[ro\.secure|\[ro\.debuggable|\[ro\.adb\.secure|\[sys\.oem_unlock|\[ro\.frp|\[ro\.crypto|\[ro\.vold|\[ro\.rk|\[ro\.product\.cpu'
+
+### mmc_storage
+for d in /sys/class/mmc_host/*/mmc*:*; do
+  [ -d "$d" ] || continue
+  echo "== $d -> $(readlink -f "$d")"
+  for f in type name manfid oemid date fwrev hwrev prv rev serial cid csd ocr dsr life_time pre_eol_info enhanced_area_offset enhanced_area_size erase_size preferred_erase_size raw_rpmb_size_mult rel_sectors ffu_capable; do
+    [ -r "$d/$f" ] && echo "$f: $(cat "$d/$f" 2>&1)"
+  done
+done
+for h in /sys/class/mmc_host/*; do
+  echo "== host $h -> $(readlink -f "$h")"
+done
+for b in /sys/block/mmcblk*; do
+  [ -d "$b" ] || continue
+  echo "== $b size_sectors=$(cat "$b/size") logical_block=$(cat "$b/queue/logical_block_size" 2>&1) scheduler=$(cat "$b/queue/scheduler" 2>&1) read_ahead_kb=$(cat "$b/queue/read_ahead_kb" 2>&1)"
+done
+
+### partitions
+echo "== /proc/partitions"
+cat /proc/partitions
+echo "== by-name links"
+for p in /dev/block/by-name /dev/block/platform/*/by-name /dev/block/platform/*/*/by-name; do
+  [ -d "$p" ] && { echo "-- $p"; ls -l "$p"; }
+done
+echo "== sysfs partition table (name start size_sectors ro)"
+for b in /sys/class/block/*; do
+  n=${b##*/}
+  pn=$(grep '^PARTNAME=' "$b/uevent" 2>/dev/null | cut -d= -f2)
+  printf '%s start=%s size=%s ro=%s partname=%s\n' "$n" "$(cat "$b/start" 2>/dev/null)" "$(cat "$b/size" 2>/dev/null)" "$(cat "$b/ro" 2>/dev/null)" "$pn"
+done
+echo "== dm devices"
+for d in /sys/block/dm-*; do
+  [ -d "$d" ] && echo "${d##*/} name=$(cat "$d/dm/name" 2>&1) size=$(cat "$d/size" 2>&1) slaves=$(ls "$d/slaves" 2>&1 | tr '\n' ' ')"
+done
+
+### partitions_root root
+ls -lZ /dev/block/by-name 2>&1
+ls -l /dev/block/platform/*/by-name 2>&1
+echo "== dmctl"
+dmctl list devices 2>&1
+echo "== lpdump"
+lpdump 2>&1
+
+### mounts_fstab
+cat /proc/mounts
+echo "== df"
+df -h 2>&1
+for f in /fstab.* /vendor/etc/fstab.* /odm/etc/fstab.* /system/etc/fstab.* /first_stage_ramdisk/fstab.*; do
+  [ -r "$f" ] && { echo "== $f"; cat "$f"; }
+done
+
+### devicetree_strings
+B=/proc/device-tree
+[ -d "$B" ] || B=/sys/firmware/devicetree/base
+echo "base: $B"
+echo "model: $(tr -d '\000' < "$B/model" 2>&1)"
+echo "compatible: $(tr '\000' ' ' < "$B/compatible" 2>&1)"
+echo "== chosen"
+ls "$B/chosen" 2>&1
+[ -r "$B/chosen/bootargs" ] && echo "bootargs: $(tr -d '\000' < "$B/chosen/bootargs")"
+echo "== nodes with compatible / status"
+find "$B" -name compatible -type f 2>/dev/null | sort | while read -r f; do
+  n=${f%/compatible}
+  st=""
+  [ -r "$n/status" ] && st=" status=$(tr -d '\000' < "$n/status")"
+  echo "${n#$B}: $(tr '\000' ' ' < "$f")$st"
+done
+
+### devicetree_props
+# /proc/device-tree is a symlink; use the real directory so find descends.
+B=/sys/firmware/devicetree/base
+[ -d "$B" ] || B=/proc/device-tree/
+find "$B/" -type f 2>/dev/null | sort | while read -r f; do
+  s=$(wc -c < "$f" 2>/dev/null)
+  printf '%s [%s]' "${f#$B}" "$s"
+  if [ "${s:-0}" -le 1024 ]; then
+    printf ' hex:'
+    od -An -tx1 -v "$f" 2>/dev/null | tr -s ' \n' ' '
+    printf ' str:'
+    tr '\000' '|' < "$f" 2>/dev/null | tr -cd '[:print:]'
+  fi
+  echo
+done
+
+### fdt root binary
+cat /sys/firmware/fdt
+
+### kernel_config binary
+cat /proc/config.gz
+
+### kernel_config_root root binary
+cat /proc/config.gz
+
+### modules
+cat /proc/modules
+echo "== lsmod"
+lsmod 2>&1
+for d in /vendor/lib/modules /vendor_dlkm/lib/modules /system/lib/modules /odm/lib/modules; do
+  [ -d "$d" ] && { echo "== $d"; ls -la "$d"; }
+done
+echo "== /sys/module"
+ls /sys/module
+
+### platform_drivers
+echo "== platform devices -> driver"
+for d in /sys/bus/platform/devices/*; do
+  drv=$(readlink "$d/driver" 2>/dev/null)
+  echo "${d##*/} -> ${drv##*/}"
+done
+echo "== drivers per bus"
+for b in /sys/bus/*; do
+  echo "-- ${b##*/}: $(ls "$b/drivers" 2>/dev/null | tr '\n' ' ')"
+done
+
+### i2c_devices
+for d in /sys/bus/i2c/devices/*; do
+  [ -e "$d" ] || continue
+  drv=$(readlink "$d/driver" 2>/dev/null)
+  echo "${d##*/} name=$(cat "$d/name" 2>/dev/null) driver=${drv##*/} of_node=$(readlink "$d/of_node" 2>/dev/null)"
+done
+
+### drm_display
+ls -l /sys/class/drm 2>&1
+for c in /sys/class/drm/card*-*; do
+  [ -d "$c" ] || continue
+  echo "== $c"
+  for f in status enabled dpms; do echo "$f: $(cat "$c/$f" 2>&1)"; done
+  echo "modes:"; cat "$c/modes" 2>&1
+  if [ -r "$c/edid" ]; then
+    echo "edid_hex:"; od -An -tx1 -v "$c/edid" 2>&1
+  fi
+done
+echo "== legacy /sys/class/display"
+for c in /sys/class/display/*; do
+  [ -d "$c" ] || continue
+  echo "-- $c"
+  for f in "$c"/*; do [ -f "$f" ] && [ -r "$f" ] && echo "${f##*/}: $(head -c 2000 "$f" 2>&1 | tr '\n' ' ')"; done
+done
+ls -l /dev/dri 2>&1
+
+### drm_debug root
+for f in /sys/kernel/debug/dri/0/summary /sys/kernel/debug/dri/0/state /sys/kernel/debug/dri/0/clients; do
+  [ -r "$f" ] && { echo "== $f"; cat "$f"; }
+done
+
+### dumpsys_display
+dumpsys display 2>&1 | head -400
+
+### gpu
+ls -l /dev/mali* /dev/dri 2>&1
+for d in /sys/class/misc/mali*; do
+  [ -e "$d" ] || continue
+  echo "== $d -> $(readlink -f "$d")"
+  for f in "$d"/device/*; do [ -f "$f" ] && [ -r "$f" ] && echo "${f##*/}: $(head -c 500 "$f" 2>&1 | tr '\n' ' ')"; done
+done
+for m in /sys/module/*mali* /sys/module/*kbase* /sys/module/panfrost; do
+  [ -d "$m" ] && echo "module ${m##*/}: version=$(cat "$m/version" 2>&1)"
+done
+echo "== egl/vulkan libraries (sha256)"
+for d in /vendor/lib64/egl /vendor/lib/egl /vendor/lib64/hw /vendor/lib/hw /system/lib64/egl; do
+  [ -d "$d" ] && { echo "-- $d"; ls -la "$d"; }
+done
+sha256sum /vendor/lib64/egl/* /vendor/lib/egl/* /vendor/lib64/hw/vulkan* /vendor/lib/hw/vulkan* 2>&1
+echo "== props"
+getprop | grep -iE 'egl|opengl|vulkan|gralloc|hwc|gpu|mali|hwui|renderer'
+
+### vulkan
+cmd gpu vkjson 2>&1 | head -c 200000
+
+### surfaceflinger
+dumpsys SurfaceFlinger 2>&1 | head -600
+
+### media_vpu
+ls -l /dev/mpp_service /dev/rkvdec* /dev/rkvenc* /dev/vpu* /dev/hevc* /dev/rga* /dev/iep* /dev/video* /dev/media* 2>&1
+echo "== /proc/mpp_service"
+ls -R /proc/mpp_service 2>&1 | head -100
+for m in /sys/module/rk_vcodec /sys/module/mpp_service /sys/module/rockchip_vpu; do
+  [ -d "$m/parameters" ] && { echo "== $m"; for p in "$m"/parameters/*; do echo "${p##*/}: $(cat "$p" 2>&1)"; done; }
+done
+echo "== media props"
+getprop | grep -iE 'media|codec|vpu|mpp|omx|c2'
+
+### media_codecs_xml
+for f in /vendor/etc/media_codecs*.xml /odm/etc/media_codecs*.xml /system/etc/media_codecs*.xml /vendor/etc/media_profiles*.xml; do
+  [ -r "$f" ] && { echo "===== $f"; cat "$f"; }
+done
+
+### media_dumpsys
+dumpsys media.player 2>&1 | head -300
+echo "== media.codec / codec2 services"
+service list 2>&1 | grep -iE 'media|codec'
+lshal 2>&1 | grep -iE 'media|codec|c2'
+
+### audio
+cat /proc/asound/cards 2>&1
+cat /proc/asound/pcm 2>&1
+ls -l /dev/snd 2>&1
+for f in /vendor/etc/audio_policy_configuration.xml /vendor/etc/audio_policy.conf /vendor/etc/mixer_paths*.xml /odm/etc/audio_policy_configuration.xml; do
+  [ -r "$f" ] && { echo "===== $f"; cat "$f"; }
+done
+
+### audio_dumpsys
+dumpsys media.audio_flinger 2>&1 | head -300
+
+### network_interfaces
+for i in /sys/class/net/*; do
+  n=${i##*/}
+  drv=$(readlink "$i/device/driver" 2>/dev/null)
+  echo "== $n type=$(cat "$i/type" 2>&1) operstate=$(cat "$i/operstate" 2>&1) mtu=$(cat "$i/mtu" 2>&1) speed=$(cat "$i/speed" 2>/dev/null) driver=${drv##*/} device=$(readlink -f "$i/device" 2>/dev/null)"
+done
+echo "== ip link"
+ip link 2>&1
+echo "== mdio / phy"
+for p in /sys/bus/mdio_bus/devices/*; do
+  [ -e "$p" ] && echo "${p##*/} phy_id=$(cat "$p/phy_id" 2>&1) driver=$(readlink "$p/driver" 2>/dev/null)"
+done
+
+### sdio_bus
+for d in /sys/bus/sdio/devices/*; do
+  [ -e "$d" ] || continue
+  drv=$(readlink "$d/driver" 2>/dev/null)
+  echo "== ${d##*/} vendor=$(cat "$d/vendor" 2>&1) device=$(cat "$d/device" 2>&1) class=$(cat "$d/class" 2>&1) driver=${drv##*/}"
+  cat "$d/uevent" 2>&1
+done
+echo "== sdio drivers: $(ls /sys/bus/sdio/drivers 2>&1 | tr '\n' ' ')"
+
+### wifi
+getprop | grep -iE 'wifi|wlan|wpa'
+echo "== cmd wifi status"
+cmd wifi status 2>&1 | head -40
+echo "== driver/firmware lines from dumpsys wifi (no network list)"
+dumpsys wifi 2>&1 | grep -iE 'driver|firmware|chipset|feature|5ghz|6ghz|wpa3|sae|owe|band|country|supported' | head -100
+echo "== wpa_supplicant / wifi config files (names only)"
+ls -l /vendor/etc/wifi /vendor/etc/wifi/* /system/etc/wifi 2>&1
+
+### bluetooth
+ls -l /sys/class/bluetooth 2>&1
+for r in /sys/class/rfkill/*; do
+  [ -d "$r" ] && echo "${r##*/} name=$(cat "$r/name" 2>&1) type=$(cat "$r/type" 2>&1) state=$(cat "$r/state" 2>&1) soft=$(cat "$r/soft" 2>&1) hard=$(cat "$r/hard" 2>&1)"
+done
+ls -l /dev/ttyS* /dev/rtk_btusb /dev/rtkbt_dev /dev/hci* /dev/stpbt 2>&1
+getprop | grep -iE 'bluetooth|bt\.|bdroid|rtkbt|hci'
+ls -la /vendor/etc/bluetooth /system/etc/bluetooth 2>&1
+cat /vendor/etc/bluetooth/rtkbt.conf 2>&1
+ls -la /vendor/lib64/hw/*bluetooth* /vendor/lib/hw/*bluetooth* 2>&1
+lshal 2>&1 | grep -i bluetooth
+echo "== bluetooth_manager state (filtered, no paired-device list)"
+dumpsys bluetooth_manager 2>&1 | grep -iE 'enabled|state|name:|version|chip|le |a2dp|hfp|avrcp|hid' | grep -viE 'address|bonded|device:' | head -80
+
+### firmware_files
+for d in /vendor/etc/firmware /vendor/firmware /system/etc/firmware /lib/firmware /odm/firmware /vendor/firmware_mnt; do
+  [ -d "$d" ] && { echo "== $d"; ls -laR "$d" 2>&1 | head -300; }
+done
+echo "== sha256 (names and hashes only, no content copied)"
+find /vendor/etc/firmware /vendor/firmware /system/etc/firmware /odm/firmware -type f 2>/dev/null | while read -r f; do sha256sum "$f" 2>&1; done
+
+### usb
+lsusb 2>&1
+for d in /sys/bus/usb/devices/*; do
+  [ -r "$d/idVendor" ] || continue
+  echo "${d##*/} id=$(cat "$d/idVendor"):$(cat "$d/idProduct") speed=$(cat "$d/speed" 2>&1) ver=$(cat "$d/version" 2>&1) mfr=$(cat "$d/manufacturer" 2>/dev/null) product=$(cat "$d/product" 2>/dev/null) maxchild=$(cat "$d/maxchild" 2>&1)"
+done
+echo "== usb controllers"
+ls -l /sys/bus/platform/drivers/dwc3 /sys/bus/platform/drivers/xhci-hcd /sys/bus/platform/drivers/ehci-platform /sys/bus/platform/drivers/ohci-platform 2>&1
+ls /sys/class/udc 2>&1
+for t in /sys/class/typec/* /sys/class/usb_role/*; do [ -e "$t" ] && echo "$t: $(cat "$t/role" 2>/dev/null) $(cat "$t/data_role" 2>/dev/null)"; done
+
+### rtc
+for r in /sys/class/rtc/rtc*; do
+  [ -d "$r" ] || continue
+  drv=$(readlink "$r/device/driver" 2>/dev/null)
+  echo "== $r name=$(cat "$r/name" 2>&1) date=$(cat "$r/date" 2>&1) time=$(cat "$r/time" 2>&1) since_epoch=$(cat "$r/since_epoch" 2>&1) hctosys=$(cat "$r/hctosys" 2>&1) driver=${drv##*/} device=$(readlink -f "$r/device" 2>/dev/null)"
+done
+echo "system_time_utc: $(date -u)"
+ls -l /dev/rtc* 2>&1
+
+### thermal_power
+for z in /sys/class/thermal/thermal_zone*; do
+  [ -d "$z" ] || continue
+  echo "== ${z##*/} type=$(cat "$z/type" 2>&1) temp=$(cat "$z/temp" 2>&1) policy=$(cat "$z/policy" 2>&1) mode=$(cat "$z/mode" 2>&1)"
+  for t in "$z"/trip_point_*_temp; do [ -r "$t" ] && echo "  ${t##*/}: $(cat "$t") type=$(cat "${t%_temp}_type" 2>/dev/null)"; done
+done
+for c in /sys/class/thermal/cooling_device*; do
+  [ -d "$c" ] && echo "${c##*/} type=$(cat "$c/type" 2>&1) cur=$(cat "$c/cur_state" 2>&1) max=$(cat "$c/max_state" 2>&1)"
+done
+echo "== regulators"
+for r in /sys/class/regulator/regulator.*; do
+  [ -d "$r" ] && echo "${r##*/} name=$(cat "$r/name" 2>&1) uV=$(cat "$r/microvolts" 2>/dev/null) state=$(cat "$r/state" 2>/dev/null) min=$(cat "$r/min_microvolts" 2>/dev/null) max=$(cat "$r/max_microvolts" 2>/dev/null) users=$(cat "$r/num_users" 2>/dev/null)"
+done
+echo "== power_supply"
+for p in /sys/class/power_supply/*; do [ -d "$p" ] && echo "${p##*/} type=$(cat "$p/type" 2>&1) online=$(cat "$p/online" 2>/dev/null)"; done
+echo "== watchdog"
+ls -l /dev/watchdog* 2>&1
+for w in /sys/class/watchdog/*; do [ -d "$w" ] && echo "${w##*/} identity=$(cat "$w/identity" 2>&1) timeout=$(cat "$w/timeout" 2>&1) state=$(cat "$w/state" 2>&1)"; done
+echo "== suspend"
+cat /sys/power/state /sys/power/mem_sleep 2>&1
+cat /sys/power/wake_lock 2>&1 | head -c 2000
+
+### input_ir
+cat /proc/bus/input/devices
+ls -l /dev/input 2>&1
+ls /sys/class/rc 2>&1
+for r in /sys/class/rc/rc*; do [ -d "$r" ] && echo "$r protocols=$(cat "$r/protocols" 2>&1) driver=$(readlink "$r/device/driver" 2>/dev/null)"; done
+ls -la /vendor/usr/keylayout /system/usr/keylayout /vendor/usr/idc 2>&1 | head -150
+for f in /vendor/usr/keylayout/*.kl; do [ -r "$f" ] && { echo "===== $f"; cat "$f"; }; done
+
+### iomem_root root
+cat /proc/iomem
+echo "== interrupts"
+cat /proc/interrupts
+
+### clk_summary_root root
+head -c 300000 /sys/kernel/debug/clk/clk_summary 2>&1
+
+### dmesg
+dmesg 2>&1
+
+### dmesg_root root
+dmesg 2>&1
+
+### logcat
+logcat -d -b main,system,crash 2>&1 | tail -n 4000
+
+### android_packages
+echo "== system packages (path=package uid)"
+pm list packages -f -U -s 2>&1
+echo "== third-party packages"
+pm list packages -f -3 2>&1
+echo "== disabled packages"
+pm list packages -d 2>&1
+echo "== features"
+pm list features 2>&1
+echo "== libraries"
+pm list libraries 2>&1
+
+### dumpsys_package
+dumpsys package 2>&1
+
+### services_hal
+echo "== service list"
+service list 2>&1
+echo "== lshal"
+lshal 2>&1
+echo "== vintf manifests"
+for f in /vendor/etc/vintf/manifest.xml /vendor/manifest.xml /odm/etc/vintf/manifest.xml /system/etc/vintf/manifest.xml /vendor/etc/vintf/compatibility_matrix.xml; do
+  [ -r "$f" ] && { echo "===== $f"; cat "$f"; }
+done
+ls -la /vendor/etc/vintf /vendor/etc/vintf/manifest 2>&1
+
+### security_state
+echo "selinux: $(getenforce 2>&1)"
+echo "id: $(id)"
+getprop | grep -iE 'ro\.secure|ro\.debuggable|ro\.adb|persist\.sys\.usb|service\.adb|ro\.boot\.(verifiedbootstate|veritymode|flash\.locked|vbmeta|avb)|crypto|keystore|keymaster|gatekeeper|tee|optee|ro\.hardware\.(keystore|gatekeeper)'
+echo "== tee devices"
+ls -l /dev/tee* /dev/opteearmtz00 /dev/teepriv* 2>&1
+echo "== keystore/keymaster HALs"
+lshal 2>&1 | grep -iE 'keymaster|keymint|gatekeeper|weaver|security'
+service list 2>&1 | grep -iE 'keystore|keymint|gatekeeper'
+echo "== settings global"
+settings list global 2>&1 | grep -iE 'adb|development|verifier|package_verifier|install_non_market|stay_on'
+
+### runtime_load
+cat /proc/loadavg
+cat /proc/uptime
+top -b -n 1 2>&1 | head -50
+echo "== dumpsys meminfo (summary)"
+dumpsys meminfo 2>&1 | head -120
+echo "== dumpsys cpuinfo"
+dumpsys cpuinfo 2>&1 | head -60
+
+### init_rc_names
+ls -la / /vendor/etc/init /system/etc/init /odm/etc/init 2>&1
+ls -la /vendor/bin /vendor/bin/hw 2>&1

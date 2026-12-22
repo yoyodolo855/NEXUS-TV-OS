@@ -1,0 +1,689 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * NEXUS TV OS device tree for the X88 Pro 20 TV box (RK3566).
+ *
+ * STATUS: DRAFT. Compiled only. NEVER BOOTED. Do not flash.
+ *
+ * Written for NEXUS from the board facts in docs/hardware/DEVICE_TREE_ANALYSIS.md
+ * (E5, read from the running stock device tree). It includes only the SoC files
+ * rk3566.dtsi and rk3568-android.dtsi. It deliberately does NOT include the
+ * Rockchip box-demo board files, because those set every IO domain to 3.3 V,
+ * while this board uses 1.8 V on vccio1/4/6 (wrong IO voltage can damage the SoC).
+ *
+ * Every board value below carries its source in a comment:
+ *   [E5]  read from the stock live DT of this unit (CONFIRMED as stock config)
+ *   [SOC] kept from the SoC dtsi (Rockchip, maintained per chip bin)
+ *   [NX]  NEXUS decision, see docs/hardware/NEXUS_DT_NOTES.md
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include <dt-bindings/input/rk-input.h>
+#include "rk3566.dtsi"
+#include "rk3568-android.dtsi"
+
+/ {
+	model = "NEXUS X88 Pro 20 (RK3566)";
+	compatible = "nexus,x88pro20", "rockchip,rk3566";
+
+	/* ---------------- Power tree [E5]: no PMIC ---------------- */
+
+	dc_12v: dc-12v {
+		compatible = "regulator-fixed";
+		regulator-name = "dc_12v";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <12000000>;
+		regulator-max-microvolt = <12000000>;
+	};
+
+	vcc5v0_sys: vcc5v0-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&dc_12v>;
+	};
+
+	vcc3v3_sys: vcc3v3-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&dc_12v>;
+	};
+
+	vcc_3v3: vcc-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	vcc_1v8: vcc-1v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_1v8";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	vcc2v5_sys: vcc2v5-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc2v5-sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <2500000>;
+		regulator-max-microvolt = <2500000>;
+		vin-supply = <&vcc3v3_sys>;
+	};
+
+	/* Fixed 0.95 V rail for GPU, NPU and DDR controller [E5] */
+	vdd_fixed: vdd-fixed {
+		compatible = "regulator-fixed";
+		regulator-name = "vdd_fixed";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <950000>;
+		regulator-max-microvolt = <950000>;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	/* CPU rail, PWM0 [E5]. Limits copied exactly; never raise them. */
+	vdd_cpu: vdd-cpu {
+		compatible = "pwm-regulator";
+		pwms = <&pwm0 0 5000 1>;
+		regulator-name = "vdd_cpu";
+		regulator-min-microvolt = <800000>;
+		regulator-max-microvolt = <1200000>;
+		regulator-init-microvolt = <950000>;
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-settling-time-up-us = <250>;
+		pwm-supply = <&vcc5v0_sys>;
+	};
+
+	/* Logic rail, PWM1 [E5] */
+	vdd_logic: vdd-logic {
+		compatible = "pwm-regulator";
+		pwms = <&pwm1 0 5000 1>;
+		regulator-name = "vdd_logic";
+		regulator-min-microvolt = <800000>;
+		regulator-max-microvolt = <1100000>;
+		regulator-init-microvolt = <950000>;
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-settling-time-up-us = <250>;
+		pwm-supply = <&vcc5v0_sys>;
+	};
+
+	/* microSD power, GPIO0_A5; states copied from [E5] */
+	vcc3v3_sd: vcc3v3-sd-regulator {
+		compatible = "regulator-gpio";
+		regulator-name = "vcc3v3_sd";
+		regulator-min-microvolt = <100000>;
+		regulator-max-microvolt = <3300000>;
+		gpios = <&gpio0 RK_PA5 GPIO_ACTIVE_HIGH>;
+		gpios-states = <0x1>;
+		states = <100000 0x1
+			  3300000 0x0>;
+	};
+
+	/* microSD IO voltage 1.8/3.3 V, GPIO0_B6 [E5] */
+	vccio_sd: vccio-sd-regulator {
+		compatible = "regulator-gpio";
+		regulator-name = "vccio_sd";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <3300000>;
+		gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_HIGH>;
+		gpios-states = <0x1>;
+		states = <1800000 0x0
+			  3300000 0x1>;
+	};
+
+	/* USB host VBUS, GPIO0_A6 active high [E5] */
+	vcc5v0_host: vcc5v0-host-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_host";
+		enable-active-high;
+		gpio = <&gpio0 RK_PA6 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&vcc5v0_host_en>;
+		regulator-always-on;
+	};
+
+	/* USB OTG VBUS, GPIO0_C6 active high [E5] */
+	vcc5v0_otg: vcc5v0-otg-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_otg";
+		enable-active-high;
+		gpio = <&gpio0 RK_PC6 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&vcc5v0_otg_en>;
+	};
+
+	/*
+	 * [NX] The stock "vcc_camera" regulator (GPIO0_C5) is left out: this box has
+	 * no camera. Open question Q-DT2: confirm nothing else hangs on GPIO0_C5.
+	 */
+
+	/* ---------------- Keys, IR, LEDs ---------------- */
+
+	/* Recovery/vol keys on SARADC channel 0, thresholds [E5] */
+	adc-keys {
+		compatible = "adc-keys";
+		io-channels = <&saradc 0>;
+		io-channel-names = "buttons";
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+
+		vol-up-key {
+			label = "volume up";
+			linux,code = <KEY_VOLUMEUP>;
+			press-threshold-microvolt = <1750>;
+		};
+
+		vol-down-key {
+			label = "volume down";
+			linux,code = <KEY_VOLUMEDOWN>;
+			press-threshold-microvolt = <297500>;
+		};
+	};
+
+	gpio-leds {
+		compatible = "gpio-leds";
+
+		ir-led {
+			gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;	/* [E5] */
+			default-state = "off";
+		};
+
+		work-led {
+			gpios = <&gpio0 RK_PC3 GPIO_ACTIVE_HIGH>;	/* [E5] */
+			linux,default-trigger = "none";
+		};
+	};
+
+	/*
+	 * [NX] Front panel HT1628 (stock vendor node "skykirin-ht1628", bit-banged on
+	 * GPIO3_B3 data, GPIO3_B4 cs, GPIO3_A2 clk [E5]) is left out: no driver in the
+	 * 6.1 kernel. A small new driver is a D17 (Rust-first) candidate.
+	 */
+
+	/* ---------------- Audio [E5] ---------------- */
+
+	hdmi-sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,format = "i2s";
+		simple-audio-card,mclk-fs = <256>;
+		simple-audio-card,name = "hdmi-sound";
+
+		simple-audio-card,cpu {
+			sound-dai = <&i2s0_8ch>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&hdmi>;
+		};
+	};
+
+	spdif-sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "ROCKCHIP,SPDIF";
+		simple-audio-card,mclk-fs = <128>;
+
+		simple-audio-card,cpu {
+			sound-dai = <&spdif_8ch>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&spdif_out>;
+		};
+	};
+
+	spdif_out: spdif-out {
+		compatible = "linux,spdif-dit";
+		#sound-dai-cells = <0>;
+	};
+
+	/* ---------------- Wi-Fi / Bluetooth [E5] ---------------- */
+
+	sdio_pwrseq: sdio-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		clocks = <&pmucru CLK_RTC_32K>;
+		clock-names = "ext_clock";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_enable_h &wifi_32k>;
+		reset-gpios = <&gpio2 RK_PB1 GPIO_ACTIVE_LOW>;
+	};
+
+	/*
+	 * Rockchip rfkill glue. [NX] Chip type corrected from the stock "ap6398s" to
+	 * the chip actually detected on this unit (RTL8821CS, SDIO ID 024c:c821).
+	 * ADR-005 multi-variant: the Wi-Fi driver binds by SDIO ID, not by this string.
+	 */
+	wireless_wlan: wireless-wlan {
+		compatible = "wlan-platdata";
+		rockchip,grf = <&grf>;
+		wifi_chip_type = "rtl8821cs";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_host_wake_irq>;
+		WIFI,host_wake_irq = <&gpio2 RK_PB2 GPIO_ACTIVE_HIGH>;
+	};
+
+	wireless_bluetooth: wireless-bluetooth {
+		compatible = "bluetooth-platdata";
+		clocks = <&pmucru CLK_RTC_32K>;
+		clock-names = "ext_clock";
+		uart_rts_gpios = <&gpio2 RK_PB5 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default", "rts_gpio";
+		pinctrl-0 = <&uart1m0_rtsn>;
+		pinctrl-1 = <&uart1_gpios>;
+		BT,reset_gpio    = <&gpio2 RK_PB7 GPIO_ACTIVE_HIGH>;
+		BT,wake_gpio     = <&gpio2 RK_PC1 GPIO_ACTIVE_HIGH>;
+		BT,wake_host_irq = <&gpio2 RK_PC0 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/* ---------------- IO domains [E5]: copy exactly ---------------- */
+
+&pmu_io_domains {
+	pmuio1-supply = <&vcc_3v3>;
+	pmuio2-supply = <&vcc_3v3>;
+	vccio1-supply = <&vcc_1v8>;
+	vccio3-supply = <&vcc_3v3>;
+	vccio4-supply = <&vcc_1v8>;
+	vccio5-supply = <&vcc_3v3>;
+	vccio6-supply = <&vcc_1v8>;
+	vccio7-supply = <&vcc_3v3>;
+	status = "okay";
+};
+
+/* ---------------- CPU, GPU, memory, thermal ---------------- */
+
+&pwm0 {
+	pinctrl-names = "active";
+	status = "okay";
+};
+
+&pwm1 {
+	pinctrl-names = "active";
+	status = "okay";
+};
+
+/* CPU OPPs: [SOC] binned table, max 1.8 GHz (same top speed as stock). */
+&cpu0 {
+	cpu-supply = <&vdd_cpu>;
+};
+
+&gpu {
+	mali-supply = <&vdd_fixed>;
+	status = "okay";
+};
+
+/* GPU rail is fixed 0.95 V, so the 1.0 V 800 MHz point cannot be reached [E5]. */
+&gpu_opp_table {
+	/delete-node/ opp-800000000;
+};
+
+&dfi {
+	status = "okay";
+};
+
+/*
+ * [NX] DDR frequency scaling OFF for bring-up. The 6.1 dmc table only has a
+ * 1560 MHz (LPDDR4) point; stock DDR on this unit runs 324-920 MHz [E5] and the
+ * RAM type is DDR3 (REPORTED). With dmc disabled the DDR stays at the rate the
+ * loader trained. Re-enable only with a table proven on this board (T29).
+ */
+&dmc {
+	center-supply = <&vdd_fixed>;
+	status = "disabled";
+};
+
+/* DDR frequency-set-point helper; only meaningful with dmc on. Off on stock [E5]. */
+&dmc_fsp {
+	status = "disabled";
+};
+
+/* Camera CSI receiver; enabled by the SoC dtsi, off on stock [E5], no camera. */
+&mipi_csi2_hw {
+	status = "disabled";
+};
+
+/* Stock first trip point is 70 C [E5]; SoC default is 75 C. */
+&threshold {
+	temperature = <70000>;
+};
+
+&tsadc {
+	status = "okay";	/* hw-tshut 120 C [SOC] = stock [E5] */
+};
+
+&saradc {
+	vref-supply = <&vcc_1v8>;
+	status = "okay";
+};
+
+&wdt {
+	status = "okay";	/* enabled on stock [E5] */
+};
+
+/* ---------------- Storage [E5] ---------------- */
+
+/* eMMC, 8-bit */
+&sdhci {
+	bus-width = <8>;
+	no-sdio;
+	no-sd;
+	non-removable;
+	status = "okay";
+};
+
+/* microSD, 4-bit, 50 MHz, no UHS */
+&sdmmc0 {
+	max-frequency = <50000000>;
+	no-sdio;
+	no-mmc;
+	bus-width = <4>;
+	cap-mmc-highspeed;
+	cap-sd-highspeed;
+	disable-wp;
+	vmmc-supply = <&vcc3v3_sd>;
+	vqmmc-supply = <&vccio_sd>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc0_bus4 &sdmmc0_clk &sdmmc0_cmd &sdmmc0_det>;
+	status = "okay";
+};
+
+/* Wi-Fi SDIO, 4-bit, 150 MHz, SDR104 */
+&sdmmc1 {
+	max-frequency = <150000000>;
+	no-sd;
+	no-mmc;
+	bus-width = <4>;
+	disable-wp;
+	cap-sd-highspeed;
+	cap-sdio-irq;
+	keep-power-in-suspend;
+	non-removable;
+	mmc-pwrseq = <&sdio_pwrseq>;
+	sd-uhs-sdr104;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc1_bus4 &sdmmc1_cmd &sdmmc1_clk>;
+	status = "okay";
+};
+
+/* ---------------- Bluetooth UART [E5] ---------------- */
+
+&uart1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart1m0_xfer &uart1m0_ctsn>;
+	status = "okay";
+};
+
+/* ---------------- Ethernet [E5]: delays needed for gigabit ---------------- */
+
+&gmac1 {
+	phy-mode = "rgmii";
+	clock_in_out = "input";
+	snps,reset-gpio = <&gpio4 RK_PC2 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	snps,reset-delays-us = <0 20000 100000>;
+	assigned-clocks = <&cru SCLK_GMAC1_RX_TX>, <&cru SCLK_GMAC1>;
+	assigned-clock-parents = <&cru SCLK_GMAC1_RGMII_SPEED>, <&gmac1_clkin>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&gmac1m1_miim
+		     &gmac1m1_tx_bus2
+		     &gmac1m1_rx_bus2
+		     &gmac1m1_rgmii_clk
+		     &gmac1m1_rgmii_bus
+		     &gmac1m1_clkinout>;
+	tx_delay = <0x4f>;
+	rx_delay = <0x2d>;
+	phy-handle = <&rgmii_phy1>;
+	status = "okay";
+};
+
+&mdio1 {
+	rgmii_phy1: phy@0 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		reg = <0x0>;
+	};
+};
+
+/* ---------------- Display and video ---------------- */
+
+&hdmi {
+	/* PHY table [E5] */
+	rockchip,phy-table =
+		<92812500  0x8009 0x0000 0x0270>,
+		<165000000 0x800b 0x0000 0x026d>,
+		<185625000 0x800b 0x0000 0x01ed>,
+		<297000000 0x800b 0x0000 0x01ad>,
+		<594000000 0x8029 0x0000 0x0088>,
+		<000000000 0x0000 0x0000 0x0000>;
+	status = "okay";
+};
+
+&hdmi_in_vp0 {
+	status = "okay";
+};
+
+&hdmi_in_vp1 {
+	status = "disabled";
+};
+
+&route_hdmi {
+	connect = <&vp0_out_hdmi>;
+	status = "okay";
+};
+
+&vop {
+	assigned-clocks = <&cru DCLK_VOP1>;
+	assigned-clock-parents = <&cru PLL_VPLL>;
+	vop-supply = <&vdd_logic>;
+	status = "okay";
+};
+
+&vop_mmu {
+	status = "okay";
+};
+
+&i2s0_8ch {
+	status = "okay";
+};
+
+&spdif_8ch {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spdifm0_tx>;
+	status = "okay";
+};
+
+/* Hardware video blocks [E5: all okay on stock] */
+&mpp_srv { status = "okay"; };
+&rkvdec { status = "okay"; };
+&rkvdec_mmu { status = "okay"; };
+&vdpu { status = "okay"; };
+&vdpu_mmu { status = "okay"; };
+&rkvenc { status = "okay"; };
+&rkvenc_mmu { status = "okay"; };
+&vepu { status = "okay"; };
+&vepu_mmu { status = "okay"; };
+&jpegd { status = "okay"; };
+&jpegd_mmu { status = "okay"; };
+&iep { status = "okay"; };
+&iep_mmu { status = "okay"; };
+&rk_rga { status = "okay"; };
+
+/* ---------------- USB [E5] ---------------- */
+
+/* OTG port (the non-blue USB 2.0 port, also the MaskROM port): high-speed only */
+&usbdrd_dwc3 {
+	dr_mode = "otg";
+	maximum-speed = "high-speed";
+	extcon = <&usb2phy0>;
+	status = "okay";
+};
+
+&usbdrd30 {
+	status = "okay";
+};
+
+/* USB 3 host on combphy1 */
+&combphy1_usq {
+	assigned-clocks = <&pmucru CLK_PCIEPHY1_REF>;
+	assigned-clock-rates = <100000000>;
+	status = "okay";
+};
+
+&usbhost_dwc3 {
+	status = "okay";
+};
+
+&usbhost30 {
+	status = "okay";
+};
+
+&usb2phy0 {
+	status = "okay";
+};
+
+&u2phy0_host {
+	phy-supply = <&vcc5v0_host>;
+	status = "okay";
+};
+
+&u2phy0_otg {
+	vbus-supply = <&vcc5v0_otg>;
+	status = "okay";
+};
+
+&usb2phy1 {
+	status = "okay";
+};
+
+&u2phy1_host {
+	phy-supply = <&vcc5v0_host>;
+	status = "okay";
+};
+
+&u2phy1_otg {
+	phy-supply = <&vcc5v0_host>;
+	status = "okay";
+};
+
+&usb_host0_ehci { status = "okay"; };
+&usb_host0_ohci { status = "okay"; };
+&usb_host1_ehci { status = "okay"; };
+&usb_host1_ohci { status = "okay"; };
+
+/* ---------------- IR receiver [E5]: PWM15, pins m1 ---------------- */
+
+/*
+ * [NX] Only the Rockchip reference remote table is kept. The test unit's
+ * remote usercode is UNKNOWN (Q-DT1); read it with a read-only getevent capture and
+ * add its table, instead of carrying the 13 stock vendor tables.
+ */
+&pwm15 {
+	compatible = "rockchip,remotectl-pwm";
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm15m1_pins>;
+	remote_pwm_id = <3>;
+	handle_cpu_id = <1>;
+	remote_support_psci = <0>;
+	status = "okay";
+
+	ir_key1 {
+		rockchip,usercode = <0x4040>;
+		rockchip,key_table =
+			<0xf2	KEY_REPLY>,
+			<0xba	KEY_BACK>,
+			<0xf4	KEY_UP>,
+			<0xf1	KEY_DOWN>,
+			<0xef	KEY_LEFT>,
+			<0xee	KEY_RIGHT>,
+			<0xbd	KEY_HOME>,
+			<0xea	KEY_VOLUMEUP>,
+			<0xe3	KEY_VOLUMEDOWN>,
+			<0xe2	KEY_SEARCH>,
+			<0xb2	KEY_POWER>,
+			<0xbc	KEY_MUTE>,
+			<0xec	KEY_MENU>;
+	};
+};
+
+/* ---------------- Suspend ---------------- */
+
+&rockchip_suspend {
+	rockchip,sleep-mode-config = <
+		(0
+		| RKPM_SLP_CENTER_OFF
+		| RKPM_SLP_HW_PLLS_OFF
+		| RKPM_SLP_PMUALIVE_32K
+		| RKPM_SLP_PMIC_LP
+		| RKPM_SLP_32K_PVTM
+		)
+	>;
+	rockchip,wakeup-config = <
+		(0
+		| RKPM_PWM0_WKUP_EN
+		| RKPM_CPU0_WKUP_EN
+		)
+	>;
+	status = "okay";
+};
+
+/*
+ * [NX] Left disabled on purpose: cameras/ISP/CSI (no camera), i2c2 (camera bus),
+ * i2c3 + HYM8563 RTC (chip does not answer, K7), SATA/PCIe/combphy2 (not wired),
+ * SPI NAND controller sfc (box boots from eMMC), NPU (unused; its 512 MiB pool is
+ * already disabled on stock, K9), i2s1 (no analog codec).
+ */
+
+/* ---------------- Pin groups ---------------- */
+
+&pinctrl {
+	sdio-pwrseq {
+		wifi_enable_h: wifi-enable-h {
+			rockchip,pins = <2 RK_PB1 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		wifi_32k: wifi-32k {
+			rockchip,pins = <2 RK_PC6 1 &pcfg_pull_none>;
+		};
+	};
+
+	usb {
+		vcc5v0_host_en: vcc5v0-host-en {
+			rockchip,pins = <0 RK_PA6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		vcc5v0_otg_en: vcc5v0-otg-en {
+			rockchip,pins = <0 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	wireless-wlan {
+		wifi_host_wake_irq: wifi-host-wake-irq {
+			rockchip,pins = <2 RK_PB2 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+	};
+
+	wireless-bluetooth {
+		uart1_gpios: uart1-gpios {
+			rockchip,pins = <2 RK_PB5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};

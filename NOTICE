@@ -1,0 +1,20 @@
+NEXUS TV OS
+Copyright 2026 NEXUS TV OS contributors
+
+Original code and documentation in this repository are licensed under the
+Apache License, Version 2.0 (see LICENSE).
+
+This repository does NOT contain third-party binaries. Builds reference the
+following external projects, each under its own licence (exact versions and
+commit hashes are pinned in docs/research/SOURCES.md and vendor/manifests/):
+
+- Android Open Source Project: Apache-2.0 and others (per project)
+- Linux kernel / Android Common Kernel / Rockchip BSP kernel: GPL-2.0
+- U-Boot: GPL-2.0+
+- Trusted Firmware-A: BSD-3-Clause
+- OP-TEE OS: BSD-2-Clause
+- Rockchip MPP: Apache-2.0 / MIT (verify per release)
+- Rockchip rkbin: proprietary binaries; redistribution terms must be verified
+- ARM Mali userspace driver: proprietary
+- Realtek RTL8821CS firmware: proprietary / per linux-firmware licence
+- Google Mobile Services: proprietary, requires Google licence; NOT included

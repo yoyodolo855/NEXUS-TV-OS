@@ -1,0 +1,64 @@
+# ADR-006: Release signing without a desktop workstation
+
+- Status: **Accepted, 2026-12-22.** Design. Nothing is implemented yet; no keys exist.
+- Deciders: NEXUS TV OS maintainers.
+- Related: ADR-002 (update channel), `docs/security/KEY_MANAGEMENT.md`, RISKS.md R18.
+
+## Context
+
+Every NEXUS TV OS release has to be signed. The box installs an update only if it carries the project signature, and Verified Boot (AVB) checks the boot images against the project key. Whoever holds the private keys can push software onto every installed box. Protecting these keys is therefore the most important security task of the project.
+
+Development uses two machines and no desktop PC:
+
+| Machine | Role | Trust |
+|---|---|---|
+| Remote Linux build server | Builds kernel, Android and apps (ADR-005) | Internet-facing, always on, runs other services. **Treated as untrusted for keys** |
+| Maintainer's Android phone (Linux userspace with a terminal) | Writes code, drives builds over SSH | Personal device, mostly offline from the build network, protected by screen lock and Android file-based encryption |
+
+Cloud CI (GitHub Actions) is excluded for keys. GitHub secrets are usable by any workflow that a compromised account or a malicious pull request can trigger.
+
+## Keys involved
+
+| Key | Signs | Size of data that must be signed |
+|---|---|---|
+| AVB key | `vbmeta` (covers boot, vendor_boot, system, vendor, …) | One SHA-256 digest per image |
+| OTA key | The update payload and its metadata | One digest per payload |
+| Platform / shared / media / networkstack / releasekey | System APKs | APK signing block per APK |
+
+The first two decide what the box will boot and install. The APK keys mostly matter for app isolation.
+
+## Decision
+
+**Detached signing: the private keys stay on the phone; the build server never receives them.**
+
+1. **Key generation on the phone.** Keys are created with OpenSSL (RSA-4096 for AVB, RSA-2048/4096 for OTA and APK keys, as AOSP expects) inside the phone's private app storage. They are stored only as **passphrase-encrypted** PKCS#8 files (`openssl pkcs8 -topk8 -v2 aes-256-cbc`, scrypt or PBKDF2 with a high iteration count). The passphrase is never written down in the repository or on either machine.
+2. **Hash-only signing.** The build server produces unsigned images and payloads, then sends only the **digests that need signatures** to the phone. The phone signs them and sends back signatures:
+   - AVB: `avbtool` supports `--signing_helper` / `--signing_helper_with_files`. The helper receives the data to sign and returns the signature. On the build server the helper is a small script that forwards the data over SSH to the phone and waits for the signature.
+   - OTA: `ota_from_target_files` supports `--payload_signer` and `--payload_signer_args`. That works the same way for update_engine payloads.
+   - APKs: `apksigner` works on the APK file. The APKs are small, so they are signed on the phone directly (`apksigner` runs on Android), or the APK signing step is done with a remote signer through the same helper.
+   - The phone runs a **signing helper script** that shows what it is about to sign (image name, digest, build ID) and asks for the passphrase each time.
+3. **Direction of connections.** The phone connects to the build server (the existing SSH link). The build server cannot log in to the phone. Signing requests are pulled by the phone, never pushed.
+4. **Public keys in the repository.** The AVB public key and the OTA certificate are committed and baked into the image. That lets anyone verify a release.
+5. **Backups of the keys.** An encrypted copy of the key files is kept on the build server (`chmod 600`, private folder). It is useless without the passphrase. A second encrypted copy goes to offline storage such as a USB stick or SD card. Losing all copies means no further updates can be installed on existing boxes without a reflash. Losing the passphrase has the same effect.
+6. **Development builds** use the public AOSP test keys and are labelled as test builds. They are never published as releases.
+
+## Why not the alternatives
+
+| Option | Problem |
+|---|---|
+| Keys on the build server | One server compromise lets an attacker sign malicious updates for every box |
+| Keys in GitHub Actions secrets | Exposed to every workflow run, every collaborator with write access, and any account compromise |
+| Hardware security key (YubiKey PIV / OpenPGP) on the phone over USB/NFC | Strongest option (key cannot be copied). Adds hardware cost and setup. **Recommended upgrade later**; the same signing-helper design works with it, only the signing command changes |
+| Android Keystore (TEE-backed key) | Key cannot be exported, so it cannot be backed up. Losing the phone would mean losing the ability to sign updates. Rejected for release keys |
+
+## Security properties and limits
+
+- A compromised build server can ask the phone to sign a malicious build. The phone-side helper therefore shows the build ID and digests and requires the passphrase per signing session. Releases are also built twice (reproducibility check) before signing once the build is stable. **That defence is only as good as the person checking.**
+- A stolen phone gives an attacker the encrypted key files only. The passphrase protects them.
+- Key rotation: AVB and OTA keys can be rotated by shipping one update signed with the old key that carries the new public keys. A leaked key must be rotated immediately (RISKS.md R18).
+
+## Implementation steps (all pending)
+
+1. Write `scripts/signing/` helpers (phone side and build-server side) and test them with throw-away keys.
+2. Generate the real keys on the phone, make both encrypted backups, commit the public halves.
+3. Sign the first test build end-to-end, verify it with `avbtool verify_image` and an OTA install on the box (after the restore test, T15).

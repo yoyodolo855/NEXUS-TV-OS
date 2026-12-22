@@ -1,0 +1,53 @@
+# Build outputs
+/build/out/
+/out/
+*.img
+*.bin
+*.elf
+*.zip
+!scripts/**/*.zip.example
+release/**/*.img
+release/**/*.zip
+
+# Device dumps and inventory archives (review before committing selected text files)
+/backups/
+*.tar.gz
+*.tgz
+docs/hardware/inventory/reports/**/raw/
+inventory-*/
+
+# Secrets and signing material: never commit
+*.pem
+*.pk8
+*.key
+*.x509.pem
+*.p12
+*.jks
+*.keystore
+keys/
+.env
+.env.*
+
+# Source trees (use manifests)
+/aosp/
+/src/
+/.repo/
+
+# Launcher (Android/Gradle)
+launcher/**/build/
+launcher/.gradle/
+launcher/local.properties
+*.apk
+*.aab
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Internal engineering notes (kept in a separate private repository)
+/internal/
