@@ -7,10 +7,17 @@ import sys
 PAGE = 2048
 MAX_BOOT = 64 << 20
 ALIGN = 2 << 20
+GIB = 1 << 30
 
 
 def aligned(size):
     return (size + PAGE - 1) // PAGE * PAGE
+
+
+def copy_overlap(destination, file_size, staging):
+    """Hypothetical direct Image copy from the first byte past the v2 header page."""
+    source = staging + PAGE
+    return max(0, file_size - abs(destination - source))
 
 
 def conflicts(regions, text_offset):
@@ -21,6 +28,14 @@ def conflicts(regions, text_offset):
     base = regions['kernel'][0] - text_offset
     if base < 0 or base % ALIGN:
         issues.append('kernel base fails 2 MiB alignment')
+    if 'dtb' in regions and regions['dtb'][0] % 8:
+        issues.append('DTB fails 8-byte alignment')
+    if 'ramdisk' in regions:
+        kernel, span = regions['kernel']
+        ramdisk, length = regions['ramdisk']
+        window = min(kernel, ramdisk) // GIB * GIB
+        if max(kernel + span, ramdisk + length) > window + 32 * GIB:
+            issues.append('kernel and initrd exceed aligned 32 GiB window')
     for left, right in combinations(regions, 2):
         a, n = regions[left]
         b, m = regions[right]
@@ -55,7 +70,9 @@ def screen(data):
     literal = {'kernel': (ka, span), 'second': (sa, s), 'ramdisk': (ra, r), 'dtb': (da, d)}
     reference = {'kernel': (0xa80000, span), 'staged image': (0xc00800, len(data)),
                  'ramdisk': (0xa200000, r), 'dtb': (0xa100000, d)}
+    copied = copy_overlap(reference['kernel'][0], k, reference['staged image'][0])
     return [f'ARM64 file={k} effective={effective} text_offset={text:#x}',
+            f'reference: kernel file copy overlap: {copied} bytes',
             *('literal: ' + issue for issue in conflicts(literal, text)),
             *('reference: ' + issue for issue in conflicts(reference, text))]
 

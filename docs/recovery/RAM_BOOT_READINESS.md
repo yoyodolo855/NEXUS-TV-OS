@@ -37,6 +37,27 @@ The [ARM64 boot protocol](https://github.com/hardkernel/linux/blob/3d9a2eac47af7
 
 The offline inventory summary can compare an already collected `iomem_root` Kernel code range to the stored default and stock offset. Masked or missing ranges stay unknown. A running kernel address may differ from initial placement due to relocation. Neither that address nor absence of a warning settles USB staging.
 
+### Normalized diagnostic fixture (2026-12-24)
+
+Both existing 36,409,344-byte layouts have SHA-256 `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`.
+The diagnostic Image declares `text_offset=0`, file size 35,821,576 and
+effective size 36,831,232 bytes. Both modeled destinations fail base alignment.
+
+- **Copy:** assuming a direct file copy from the reference staging address plus
+  the 2,048-byte header page, source and destination share 34,244,616 bytes.
+- **Reservation:** the effective kernel range intersects 35,256,320 bytes of
+  the whole staged package if both remain live. This includes the header page
+  and 1,009,656 bytes of extra kernel space beyond the file. These two overlap
+  counts describe different lifetimes and must not be added together.
+- **Literal fields:** the kernel covers all of `second`, the ramdisk and DTB.
+
+The screen also checks the [DTB alignment](https://github.com/hardkernel/linux/blob/3d9a2eac47af7496d54715c33045d89e9a27213b/Documentation/arm64/booting.rst#L50-L53)
+and a shared 1 GiB-aligned window of at most 32 GiB for kernel and initrd.
+Neither check establishes usable DRAM or mapping attributes. The checker stays
+in the existing offline Python parser: constant-size range arithmetic adds no
+runtime code to the box or new dependencies. Tests cover touching and one-byte
+overlaps, window boundaries and DTB alignment. No live addresses were measured.
+
 ## Persistent effects to exclude
 
 These are conditional source paths and review questions, **not observed writes on this unit**.

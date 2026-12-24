@@ -51,6 +51,23 @@ class LayoutTests(unittest.TestCase):
             with self.subTest(offset=offset), self.assertRaises(ValueError):
                 memory['screen'](image)
 
+    def test_copy_overlap_excludes_header_and_runtime_tail(self):
+        check = memory['copy_overlap']
+        self.assertEqual(check(0, 4096, 2048), 0)
+        self.assertEqual(check(0, 4097, 2048), 1)
+        self.assertEqual(check(8192, 8192, 2048), 4096)
+        struct.pack_into('<QQQ', self.image, 2056, 0, 36962304, 10)
+        self.assertIn('reference: kernel file copy overlap: 0 bytes', memory['screen'](self.image))
+
+    def test_arm64_placement_limits(self):
+        check = memory['conflicts']
+        gib = 1 << 30
+        regions = {'kernel': (gib + 2097152, 64), 'ramdisk': (33*gib - 1, 1)}
+        self.assertEqual(check(regions, 0), [])
+        regions['ramdisk'] = (33*gib - 1, 2)
+        self.assertIn('kernel and initrd exceed aligned 32 GiB window', check(regions, 0))
+        self.assertIn('DTB fails 8-byte alignment', check({'kernel': (0, 64), 'dtb': (65, 8)}, 0))
+
     def test_touching_ranges(self):
         check = memory['conflicts']
         self.assertEqual(check({'kernel': (0, 32), 'dtb': (32, 8)}, 0), [])
