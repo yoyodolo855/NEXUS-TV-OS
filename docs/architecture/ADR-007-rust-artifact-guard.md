@@ -2,8 +2,7 @@
 
 ## Status
 
-Accepted for host-side implementation; Rust compilation and VM integration are
-pending toolchain availability. This does not authorize production signing.
+Host build and fixture validation passed. Signing integration remains pending.
 
 ## Context
 
@@ -61,8 +60,10 @@ duplicate entries, malformed hashes, size changes, symlink escapes, traversal,
 private-material names and a valid multi-artifact manifest. Integrate only after
 the binary hash is recorded and the VM service policy is independently reviewed.
 
-Current state: the source is present. Neither AntiGem nor the shared VM has a
-working Rust toolchain on PATH. Ubuntu's available `rustc` package was
-temporarily extracted in a private VM directory, but its required `rustc-dev`
-compiler-driver library is unavailable from that package index. No system
-package was installed, and no Rust binary has been built, hashed or installed.
+The isolated Ubuntu Rust 1.75 build passed the checks above. The Rust engineer
+review retained Rust for bounded streaming and used Python's standard-library
+hashlib as an independent test oracle. No extra third-party source was imported.
+The guard limits the manifest to 1 MiB and streams artifacts in 64 KiB reads.
+Fail closed on any error. A future signer must authenticate the manifest and
+consume the same immutable snapshot; this standalone process cannot guarantee
+that another process opens the same bytes. See BUILD_HISTORY.md for the VM run.

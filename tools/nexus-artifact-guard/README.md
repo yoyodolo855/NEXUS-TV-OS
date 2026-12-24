@@ -19,7 +19,11 @@ lowercase or uppercase 64-digit SHA-256 values. It rejects duplicate entries,
 symlink artifacts, paths outside the root, and filenames that look like private
 signing material. Public certificate files such as `avb.pub.pem` remain usable.
 It prints one JSON PASS result and returns zero only when all
-records match. It never signs, publishes, follows symlinks or modifies inputs.
+records match. It never signs, publishes or modifies inputs. Supply the manifest
+directly under the root (1 MiB maximum). Use a trusted parent and an immutable
+staging tree throughout verification and consumption. Component checks reject
+static symlinks but cannot prevent concurrent replacements or hard-link aliases.
+Only listed files are checked. Filename filtering cannot identify renamed keys.
 
 The implementation uses only the Rust standard library. There is no network,
 JSON dependency or crypto crate to fetch in the signing boundary. The included
@@ -27,5 +31,12 @@ SHA-256 implementation is tested against the empty string and `abc` vectors.
 
 This is an input-integrity guard. It does not replace `avbtool`, AVB verification,
 an HSM, independent authorization, a reproducible build or the Android release
-toolchain. The current workstation and build VM do not have Cargo installed;
-native compilation remains an explicit pending check.
+toolchain. To repeat the Linux VM checks from this directory:
+
+```sh
+cargo fmt --check
+cargo test --frozen
+cargo clippy --frozen --all-targets --all-features -- -D warnings
+cargo build --release --frozen
+python3 -I -B ../../tests/signing/test_artifact_guard.py target/release/nexus-artifact-guard
+```

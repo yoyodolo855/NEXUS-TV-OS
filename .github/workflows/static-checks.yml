@@ -17,6 +17,8 @@ jobs:
           cargo fmt --check
           cargo test --locked
           cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo build --frozen --release
+          python3 -I -B ../../tests/signing/test_artifact_guard.py target/release/nexus-artifact-guard
       - name: Run static checks
         run: bash tests/build/run_static_checks.sh
       - name: Test build failure handling and inventory collector

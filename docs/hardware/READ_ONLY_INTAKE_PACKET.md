@@ -9,8 +9,7 @@ public issues.
 ## Before connecting
 
 1. Confirm the box is running stock and record the visible time.
-2. Use wireless debugging if paired. Legacy network ADB is acceptable only on
-   the isolated LAN and must be disabled after collection.
+2. Require an already authorized isolated connection. Stop if setup is needed.
 3. Do not connect powered USB-A ports. OTG wiring is unknown.
 4. Confirm the repository checkout and scripts are trusted. Run the collector
    from the repository root.
@@ -20,25 +19,25 @@ public issues.
 ```sh
 adb start-server
 adb devices -l
-./scripts/host/collect-inventory.sh --out "$HOME/nexus-review/inventory"
 ```
 
-If the collector's actual `--help` output differs, stop and use that documented
-syntax. Do not improvise ADB commands. The normal collector is read-only and
-records its own section status. Do not use `--adb-root` unless the owner
-explicitly approves that read-only ADB-service restart.
-
-Optional approved root-only evidence:
+Confirm the exact reference unit and set `SERIAL` locally to its ADB identifier.
+Do not request root, restart adbd or change settings. For UART, record only
+existing documentation or owner-provided photos. Leave pads disconnected until
+pinout, voltage and a separate observation procedure are reviewed.
 
 ```sh
-./scripts/host/collect-inventory.sh --adb-root --out "$HOME/nexus-review/inventory-root"
+umask 077
+bash scripts/host/collect-inventory.sh --serial "${SERIAL:?confirm device first}" --out "$HOME/nexus-review/inventory"
 ```
 
 ## Immediate review
 
+Set `RUN` to the exact timestamped output directory printed by the collector,
+containing `sections/`. Keep the summary private pending redaction.
+
 ```sh
-python3 scripts/host/summarize-inventory.py "$HOME/nexus-review/inventory"
-python3 scripts/host/summarize-inventory.py "$HOME/nexus-review/inventory-root"
+python3 -I -B scripts/host/summarize-inventory.py "${RUN:?select collection directory}"
 ```
 
 Check only for: exact RAM map, board/PCB clues, `/proc/iomem`, kernel command
@@ -58,6 +57,5 @@ enforcement.
 - The collector reports partial or failed sections that affect the requested
   conclusion.
 
-Turn off debugging and remove the ADB authorization after collection according
-to the box's settings. Preserve raw data privately and record only hashes and
+Leave debugging settings to the owner. Preserve raw data privately and record only hashes and
 reviewed conclusions in the repository.

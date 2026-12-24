@@ -2,7 +2,8 @@
 
 ## 2026-12-24 host checks
 
-- Rust artifact-guard source review added. An isolated VM package attempt found `rustc`/Cargo packages available but no `rustc-dev` package, so the compiler driver could not run. No system packages or shared services were changed; no Rust binary is claimed.
+- Isolated Ubuntu amd64 Rust `1.75.0+dfsg0ubuntu1-0ubuntu7.4`: the missing driver came from `libstd-rust-1.75`. Formatting, three unit tests, strict Clippy, frozen release build and four CLI tests passed. Local binary SHA-256 `e5e57a75428a9620666ca08abd9c1e01332e6bdf1206651d39185f86d059d739`. Verified copies of the fresh baseline, G52 and hardened Images against their recorded hashes in one invocation (0.789 s wall time, single VM sample). No signing integration or system installation.
+- Rechecked hardened configuration and all three corresponding Wi-Fi ABI sets. Pinned Bluetooth matcher retained USB 8821C and selected the UART 8821CS row only after the experimental patch. Normalized 36,409,344-byte layout passed extraction and QEMU PID 1/IDLE with all four payloads unchanged. Nominal load overlap warning remains open.
 
 - Revised exact-unit hardened build with `ROCKCHIP_MMC_VENDOR_STORAGE` excluded **PASS**: kernel release `6.1.172-nexus-x88-test`, config SHA-256 `cc71e27d5bd1629da97c87b0fe0c16c2ad1dffb8385341821940396a18636690`, Image SHA-256 `fb06710b059267e06ac121214e755dd5b4aa7eda78f33cd54108223942078d32`. The resolved config retained forced module signatures, FORTIFY, hardened usercopy and the selected hardening settings; the disposable public certificate was embedded and no reusable private key was retained. Matching rtw88 modules passed firmware, dependency and ABI validation for `6.1.172-nexus-x88-test`. This is compile and offline ABI evidence only; vendor-storage identity/calibration, module loading and hardware behavior remain untested.
 
