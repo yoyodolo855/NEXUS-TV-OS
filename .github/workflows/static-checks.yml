@@ -9,9 +9,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Install ShellCheck and device tree tools
+        run: sudo apt-get update && sudo apt-get install -y shellcheck device-tree-compiler
       - name: Run static checks
         run: bash tests/build/run_static_checks.sh
+      - name: Test build failure handling and inventory collector
+        run: |
+          bash tests/build/test_build_guards.sh
+          bash tests/host/test_inventory_stdin.sh
       - name: Detached signing test (throw-away keys)
         run: sh tests/signing/test_detached_signing.sh
