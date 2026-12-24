@@ -27,12 +27,12 @@ Android SDK kernel ┴─> ADR-001 Accepted ─> Kernel build (compiles) ──�
 | 5 | Accept or revise ADR-001 | 2, 4 | No | Platform | Done (Accepted) |
 | 6 | Backup plan | 2 | No | Bootloader | Done |
 | 7 | Backup, SHA-256 verified by re-read | 6 | No (reads; `adb root` with approval) | Bootloader | Done 2026-12-22 |
-| 8 | Restore test on a harmless partition; restore guide | 7 | Yes, approval per operation | Bootloader | Pending |
+| 8 | Partition restore test; restore guide | 7 | Yes, approval per operation | Bootloader | `misc` passed; independent recovery not proven |
 | 9 | Build server setup | none | No | Build | Done |
 | 10 | Kernel 6.1 Android config + NEXUS DT, built on the build server | 2, 5, 9 | No | Kernel, device tree | Compiles; boot NOT TESTED |
-| 11 | RTL8821CS Wi-Fi/BT driver on 6.1 | 10 | No | Wireless | Pending |
+| 11 | RTL8821CS Wi-Fi/BT driver on 6.1 | 10 | No | Wireless | Wi-Fi ABI and isolated Bluetooth UART matcher passed; board binding and runtime pending |
 | 12 | Release signing helpers (ADR-006) | Independent policy and key custody | No | Security | Disposable VM AVB test passed; production blocked |
-| 13 | RAM-only boot test (`fastboot boot` / `rkdeveloptool db`) | 8, 10 | RAM only, approval per run | Bootloader, kernel | Pending |
+| 13 | [RAM-only kernel boot](../recovery/RAM_BOOT_READINESS.md) | 8, 10 | Approval per run | Bootloader, kernel | Blocked. Loader download is not Linux boot. |
 | 14 | AOSP / LineageOS device tree + vendor HALs, first Android boot | 13 | Approval per flash | Platform | Pending |
 
 ## Not started on purpose

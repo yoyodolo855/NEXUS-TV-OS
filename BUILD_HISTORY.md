@@ -2,6 +2,10 @@
 
 ## 2026-12-24 host checks
 
+- Fresh baseline, pinned Hardkernel `3d9a2eac`, fixed build timestamp/user/host: Image 35,956,744 bytes `0d5f75bdbb262755e6d1410def5fb3943752ff96ce8b637ce06681cc55db222b`, config `333f8e98d3492168805d64cf5a900fb8e5b1b2b3358db2a12a75ef0a64457a9e`. All seven manifest entries passed. Three cyttsp5 configuration warnings remain. Wi-Fi ABI: 179 kernel and 56 peer imports passed. This baseline still uses Midgard.
+- Two independent layout runs with that same kernel and matching diagnostic ramdisks produced identical 36,544,512-byte host fixtures, SHA-256 `ce9ba35ffe088301d01c91e016c340329b7864723c6648ac1d4ed9854571be3c`. Eight changed-byte trials rejected, including both DTB slots. No device transfer. Kernel reproducibility is separate and unresolved.
+- Verified both saved GPTs and all 15 partition extents. [Bluetooth UART matcher and four objects](kernel/bluetooth/README.md) passed in an isolated source export. No live transport or firmware load tested.
+
 - `configure-x88.sh` PASS on Hardkernel `3d9a2eac`: exact-unit Bifrost + hardening `.config` SHA-256 `65270243db6fce05599b5edbf35822b370a18d0848591ae4c97d423f99a81f8c`. Unhardened G52 configuration correctly rejected on 19 settings. Configuration only; no linked hardened kernel yet.
 - `test_wifi_modules.sh` PASS: four existing unsigned baseline rtw88 modules signed as temporary copies. All original payloads compared byte-for-byte; four valid signatures accepted and four altered payloads rejected offline. Kernel trust and module loading untested.
 - [Early boot investigation](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stored-loader-evidence-2026-12-24): both stock FIT copies identical, all 12 component SHA-256 checks passed. No device access.

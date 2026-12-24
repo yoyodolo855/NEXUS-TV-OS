@@ -2,6 +2,22 @@
 
 ## Isolated experiments
 
+### Phase 4 boot layout lab
+
+On Ubuntu with `fdtput`, GCC, Python 3 and the prerequisites below, run from the repository root with separate fresh output paths:
+
+```bash
+bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" "${IMAGE:?ARM64 kernel Image}" "${RAMDISK:?diagnostic ramdisk}" "$HOME/nexus/work/layout-new"
+```
+
+Expect `LAYOUT_ONLY_DONE`. Inspect `dt.log` or the first failing check before retrying. The pinned packers create a synthetic Android v2 fixture with one Rockchip resource entry and two copies of a modified lab DTB. The verifier reconstructs the legacy ID, RSCE entry, both tree slots, payloads and padding from the inputs. SHA-1 is required by the historical file format; the separate SHA-256 manifest records artifacts. This lab checks bytes only. **Do not transfer or flash the fixture.** See [loader and memory constraints](../../docs/recovery/RAM_BOOT_READINESS.md).
+
+### Experimental hardened link
+
+`bash scripts/build/build-x88-test.sh "$HOME/nexus/kernel-hk-a14" "$HOME/nexus/work/x88-link-new"` configures a fresh test build. Requires OpenSSL and the kernel prerequisites below. Expect `X88_TEST_COMPILE_DONE`; stop on any error. It discards the private key at certificate generation and checks the embedded certificate. This purposely prevents signing loadable modules for this test kernel. Repeated outputs will differ because of the fresh certificate. Never use this profile for a device trial.
+
+### GPU and emulator
+
 On the Ubuntu host with the prerequisites below plus GCC, the AArch64 GCC cross toolchain, static libc, cpio, gzip and QEMU system ARM, use fresh paths:
 
 ```bash

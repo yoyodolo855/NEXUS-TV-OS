@@ -15,6 +15,11 @@ indicates the first validation or I/O failure; exit 2 indicates bad CLI usage.
 
 ## Input and checks
 
+- Check the protective MBR and RKNS marker, both GPT header and table CRCs,
+  matching disk IDs and entries, and the exact names and sector extents of
+  all 15 stock partitions. The userdata extent is checked from metadata;
+  userdata itself is excluded. No GUIDs are printed.
+
 - Use a trusted, stationary, flat directory. The manifest must have one GNU
   `sha256sum` line per `.gz` file (basename or `./basename`, text or binary
   marker). Duplicate, missing and unexpected entries fail. Inputs must be
