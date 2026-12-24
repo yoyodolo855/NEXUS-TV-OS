@@ -23,6 +23,26 @@ def read_text(path: Path) -> str:
     return ''
 
 
+def zone_totals(text: str) -> tuple[int, int] | None:
+    """Return present and managed KiB from complete zone triples only."""
+    lines = text.splitlines()
+    if len(lines) < 4 or len(lines) % 3 != 1 or lines[0] not in ('4096', '16384', '65536'):
+        return None
+    scale = int(lines[0]) // 1024
+    seen = set()
+    present = managed = 0
+    for i in range(1, len(lines), 3):
+        zone = re.fullmatch(r'Node ([0-9]+), zone\s+(\w+)', lines[i])
+        p = re.fullmatch(r'\s*present\s+([0-9]{1,16})', lines[i+1])
+        m = re.fullmatch(r'\s*managed\s+([0-9]{1,16})', lines[i+2])
+        if not zone or zone.groups() in seen or not p or not m or int(m[1]) > int(p[1]):
+            return None
+        seen.add(zone.groups())
+        present += int(p[1]) * scale
+        managed += int(m[1]) * scale
+    return (present, managed) if managed else None
+
+
 def memory_top(props: str) -> int | None:
     """Decode root memory reg tuples; reject incomplete or ambiguous cell layouts."""
     cells = {}
@@ -157,6 +177,7 @@ def summarize(folder: Path) -> None:
     dt = section('devicetree_strings')
     props = section('devicetree_props')
     mem = section('meminfo')
+    zones = zone_totals(section('memory_zones'))
     mmc = section('mmc_storage')
     sdio = section('sdio_bus')
     drm = section('drm_display')
@@ -198,6 +219,12 @@ def summarize(folder: Path) -> None:
         print(f'- Highest exclusive address: 0x{top:x}; ranges may contain holes.')
     total = field(mem, 'MemTotal') or field(summary, 'mem_total').removeprefix('MemTotal:').strip()
     kb = re.fullmatch(r'([0-9]{1,9})\s+kB', total)
+    if zones:
+        print(f'- Zone accounting: present={zones[0]} KiB managed={zones[1]} KiB')
+        if kb:
+            print(f'- MemTotal minus managed: {int(kb[1]) - zones[1]:+d} KiB')
+    else:
+        print('- Zone accounting: UNKNOWN')
     compare('meminfo / summary MemTotal', 'stock 7887496 kB, unreliable',
             int(kb[1]) == 7887496 if kb else None)
     if kb and top and int(kb[1]) * 1024 > top:

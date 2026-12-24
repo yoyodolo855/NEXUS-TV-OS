@@ -5,7 +5,7 @@ Updated: 2026-12-24 · Phase: **1 hardware evidence open; Phase 2 recovery incom
 | Area | Status |
 |---|---|
 | Repository structure, policy, checks | Done; evidence classes include INFERRED and CONFLICTING ([engineering policy](docs/project/ENGINEERING_POLICY.md)) |
-| Read-only inventory tool (Linux + Windows) | Version 0.1.0 ran on the real box 2026-12-20 (non-root, 41 sections). Stdin bug fixed in 0.1.1 with a regression test (0.1.1 on the box NOT TESTED). **Results parsed (E4)** |
+| Read-only inventory tool (Linux + Windows) | [E6](docs/hardware/HARDWARE_INVENTORY.md#stock-revisit-e6): shell collector 0.1.3 on stock Android, 43 unique non-root sections with `--skip-large`, five partial. Zone accounting and live DT support 6 GiB; MemTotal exceeds managed RAM by exactly 2 GiB. Windows path untested in E6. |
 | Hardware identification | E4 CONFIRMED: RK3566, Kioxia 128 GB eMMC, GPT non-A/B layout, bootloader unlocked, RTL8821CS Wi-Fi, Realtek BT, RTL8211F Ethernet, codec list, thermal. RAM size CONFLICTING (about 6 GB INFERRED). DRAM type REPORTED. PCB, OTG port, PMIC UNKNOWN |
 | Device tree | Live DT captured without root (E5) and analysed. **NEXUS DT draft written; compile PASS, boot NOT TESTED** ([NEXUS_DT_NOTES](docs/hardware/NEXUS_DT_NOTES.md)) |
 | Platform decision | ADR-001 **Accepted** (kernel): Rockchip BSP 6.1, Android 14 → 16 → 17 (D11) |

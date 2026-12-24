@@ -60,6 +60,13 @@ overlaps, window boundaries and DTB alignment. No live addresses were measured.
 
 ## Persistent effects to exclude
 
+[E6](../hardware/HARDWARE_INVENTORY.md#stock-revisit-e6) also places the stock
+DT's reusable `linux,cma` pool at `[0x10000000, 0x10800000)`. The literal
+diagnostic kernel range intersects it by 8,355,840 bytes. Stock reports
+`CmaTotal: 8192 kB` and the node has an `inactive` property. Treat this as
+a conditional reservation conflict: neither the active pool address nor the
+DT and reservations selected at a future handoff are established.
+
 These are conditional source paths and review questions, **not observed writes on this unit**.
 
 - **Entry and reset:** [reboot handlers](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/drivers/usb/gadget/f_fastboot.c#L552-L579) can write `boot-fastboot` or `boot-recovery` to the bootloader control block (BCB). [Mode selection](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/common/android_bootloader.c#L56-L120) distinguishes a RAM flag from consuming and clearing `bootonce-bootloader` on `misc`. The [saved misc inspection](BACKUP_RECORD.md#restore-test-2026-12-22-pass) records stale `boot-recovery` / `--wipe_all` at `0x4000`. Its interpretation depends on the active offset and recovery. Stop until resolved; do not clear it or try recovery as a probe.

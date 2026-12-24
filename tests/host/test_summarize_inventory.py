@@ -41,6 +41,20 @@ class InventoryTest(unittest.TestCase):
         self.assertNotIn('private-serial-', result.stdout + result.stderr)
         return result.stdout + result.stderr
 
+    def test_zone_accounting(self) -> None:
+        self.add('meminfo', 'MemTotal: 7887496 kB\n')
+        self.add('memory_zones', '4096\nNode 0, zone DMA32\n present 978432\n managed 951424\n'
+                 'Node 0, zone Normal\n present 524288\n managed 496162\n'
+                 'Node 0, zone Movable\n present 0\n managed 0\n')
+        report = self.report()
+        self.assertIn('present=6010880 KiB managed=5790344 KiB', report)
+        self.assertIn('MemTotal minus managed: +2097152 KiB', report)
+
+    def test_incomplete_zones(self) -> None:
+        self.add('memory_zones', '4096\nNode 0, zone DMA32\n present 100\n managed 98\n'
+                 'Node 0, zone Normal\n present 50\n')
+        self.assertIn('Zone accounting: UNKNOWN', self.report())
+
     def test_running_kernel_map(self) -> None:
         self.add('iomem_root', '  00a80000-01ffffff : Kernel code\n12345678-abcdef00 : private-serial-\n')
         self.add('dmesg_root', 'private-serial- Kernel image misaligned at boot, please fix your bootloader!')
