@@ -2,6 +2,10 @@
 
 ## 2026-12-24 host checks
 
+- Rust artifact-guard source review added. An isolated VM package attempt found `rustc`/Cargo packages available but no `rustc-dev` package, so the compiler driver could not run. No system packages or shared services were changed; no Rust binary is claimed.
+
+- Revised exact-unit hardened build with `ROCKCHIP_MMC_VENDOR_STORAGE` excluded **PASS**: kernel release `6.1.172-nexus-x88-test`, config SHA-256 `cc71e27d5bd1629da97c87b0fe0c16c2ad1dffb8385341821940396a18636690`, Image SHA-256 `fb06710b059267e06ac121214e755dd5b4aa7eda78f33cd54108223942078d32`. The resolved config retained forced module signatures, FORTIFY, hardened usercopy and the selected hardening settings; the disposable public certificate was embedded and no reusable private key was retained. Matching rtw88 modules passed firmware, dependency and ABI validation for `6.1.172-nexus-x88-test`. This is compile and offline ABI evidence only; vendor-storage identity/calibration, module loading and hardware behavior remain untested.
+
 - Experimental Bifrost G52 kernel linked in `gpu1`: Image 35,774,472 bytes, SHA-256 `08f2d85bd1227369e881cc0fe1c63e9c9092c8439b45ec584f8a50f742c16e84`; config SHA-256 `0e44acd877e5aa07cb9d5d07e650cb206f93675df4abec83411fc9864c7e8b0c`. Linked `vmlinux` contains `g29p1-12eac0`. Matching rtw88 export passed current ABI/dependency/firmware validation: 235 versioned imports. No X88 DT binding or Android EGL/GLES/mapper pairing tested; no runtime rendering.
 
 - Two normalized diagnostic packs compared identical (36,409,344 bytes, SHA-256 `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`). All four extracted components matched. QEMU virt again reached PID 1 and IDLE with the extracted kernel and ramdisk (serial SHA-256 `89fd7b16b28f0acce96d1cf4e1a9bf92d9d01da4869a4d10f80843355fe2b1f1`). No loader or physical DTB test.

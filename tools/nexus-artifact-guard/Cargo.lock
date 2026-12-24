@@ -1,0 +1,6 @@
+# This file is intentionally committed for reproducible CI builds.
+version = 3
+
+[[package]]
+name = "nexus-artifact-guard"
+version = "0.1.0"

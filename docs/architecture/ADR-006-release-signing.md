@@ -1,6 +1,6 @@
 # ADR-006: Automated VM release signing
 
-**Revised 2026-12-24 (D20).** The VM orchestrates signing without a phone. Only the synthetic AVB rehearsal is implemented. Production is blocked.
+**Revised 2026-12-24 (D20).** The VM is the intended release-signing client without a phone. Only the synthetic AVB rehearsal is implemented. Production is blocked. [ADR-007](ADR-007-rust-artifact-guard.md) adds a planned Rust input-integrity guard; it does not provide key custody or authorization.
 
 The shared builder has privileged administration paths, no usable TPM was found, and `main` lacked branch protection at review. A compromised administrator can replace local policy, read process memory or request signatures. A second Unix user, disk encryption and systemd isolation alone cannot protect release authority here.
 
