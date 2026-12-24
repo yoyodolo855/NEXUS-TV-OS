@@ -56,6 +56,11 @@ shell drives the BSP's native `scripts/config` and a two-job LLVM build. These
 host-only checks reuse the existing tools without adding runtime dependencies.
 Disabling media also requires excluding the Samsung DCPHY and RGB13H LED
 drivers, which use V4L2 fields absent from the reduced configuration.
+The RKX110/X120 SerDes panel otherwise links against absent DRM and MIPI DSI
+symbols. Keep this panel, its PWM driver and the parent MFD out of the probe.
+The RK630 I²C driver expects the TV encoder register map, and the legacy
+Rockchip USB PHY expects USB role helpers. Both fail linkage without their
+respective subsystems. Exclude the RK630 family and the legacy PHY as well.
 
 The ramdisk build checks ARM64 static PIE layout, separate executable and
 writable loads, a non-executable stack, RELRO and the three-entry archive.

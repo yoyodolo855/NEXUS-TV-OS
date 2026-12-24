@@ -93,6 +93,22 @@ The DT cannot confirm the physical header, voltage, loader fixups, console
 registration or usable output. QEMU uses PL011 and a different tree. Require
 passive observation of stock startup before considering any board trial.
 
+### Reduced profile result (2026-12-24)
+
+The [reduced kernel](../../BUILD_HISTORY.md) passed the emulator smoke test.
+Reference direct-copy overlap falls to 16,236,552 bytes; the effective kernel
+still overlaps staging by 17,102,848 bytes. Both bases fail 2 MiB alignment.
+Literal placement intersects second (159,744 bytes), ramdisk (262,243 bytes)
+and stock CMA (8,355,840 bytes). **Placement remains blocked.**
+
+`llvm-nm` found `dw8250_probe` and `pl011_probe` and no definitions for the
+sampled `mmc_blk_probe`, `mmc_add_host`, `register_blkdev`, `usb_register_driver`,
+`sock_register`, `pstore_register` or `watchdog_register_device`. Remaining
+review includes linked RK808 RTC and OTP probes, RTC synchronization, enabled
+OP-TEE, syscon reboot-mode and OTP nodes, and the final loader-modified tree.
+Symbol presence alone cannot show that a driver probed or wrote anything.
+Do not infer absence of persistent effects from this offline sample.
+
 ## Persistent effects to exclude
 
 [E6](../hardware/HARDWARE_INVENTORY.md#stock-revisit-e6) also places the stock

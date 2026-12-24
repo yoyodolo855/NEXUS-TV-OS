@@ -51,6 +51,9 @@ class ConfigTests(unittest.TestCase):
         self.config.write_text(good)
         self.assertEqual(x88.isolated(self.config), [])
         for key in ('BLOCK', 'NET', 'MODULES', 'PSTORE', 'USB_SUPPORT', 'MMC_BLOCK',
+                    'ROCKCHIP_SERDES_DRM_PANEL', 'PWM_RKX120', 'MFD_RKX110_X120',
+                    'LEDS_RGB13H', 'PHY_ROCKCHIP_SAMSUNG_DCPHY', 'FIQ_DEBUGGER',
+                    'MFD_RK630', 'MFD_RK630_I2C', 'MFD_RK630_SPI', 'PHY_ROCKCHIP_USB',
                     'ROCKCHIP_MMC_VENDOR_STORAGE', 'ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER'):
             for state in ('y', 'm'):
                 self.config.write_text(good + f'CONFIG_{key}={state}\n')

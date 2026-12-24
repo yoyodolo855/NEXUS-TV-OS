@@ -2,6 +2,20 @@
 
 ## 2026-12-24 host checks
 
+- Reduced diagnostic `6.1.172-nexus-diagnostic` linked after incremental rebuild
+  with RKX110/X120, RK630 and legacy USB PHY removed. Config SHA-256
+  `8c0afd7c726753160e81062e01de998f1d2a3e8daf079f22b5ef37f20cd47734`;
+  Image 17,813,512 bytes, effective 18,677,760, SHA-256
+  `6c33ff01af17dc3633e1b1f2495eb160ff0f9adc4ea069ffe135857c5991b32b`.
+  Two UART2 packs using independently built identical ramdisks matched at
+  18,401,280 bytes, SHA-256 `d27d0cfa4a1b9285b62b2b24cd2667b0670fb588fd1fc139473f4578a9f056d9`.
+  Lab DTB SHA-256 `3b02f0a4e7acc2a3c0481ed6a19f5d5112e8b919187fd08585a5ebfe9fae05a6`.
+  Unpacked payloads matched before and after QEMU virt PID 1 and IDLE;
+  log SHA-256 `9c2707a79e5951862dd242b752c74c7f09f8e7f401210e8eb86771b36d682507`.
+  The log reports a SiP DRAM map shared-memory error and CPU0 DVFS init
+  failure. The emulator exercised PL011 only; board firmware, clocks, UART2
+  and loader behavior remain unverified. No board transfer or boot.
+
 - Isolated Ubuntu amd64 Rust `1.75.0+dfsg0ubuntu1-0ubuntu7.4`: the missing driver came from `libstd-rust-1.75`. Formatting, three unit tests, strict Clippy, frozen release build and four CLI tests passed. Local binary SHA-256 `e5e57a75428a9620666ca08abd9c1e01332e6bdf1206651d39185f86d059d739`. Verified copies of the fresh baseline, G52 and hardened Images against their recorded hashes in one invocation (0.789 s wall time, single VM sample). No signing integration or system installation.
 - Rechecked hardened configuration and all three corresponding Wi-Fi ABI sets. Pinned Bluetooth matcher retained USB 8821C and selected the UART 8821CS row only after the experimental patch. Normalized 36,409,344-byte layout passed extraction and QEMU PID 1/IDLE with all four payloads unchanged. Nominal load overlap warning remains open.
 
