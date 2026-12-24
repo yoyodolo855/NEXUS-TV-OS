@@ -103,6 +103,35 @@ class InventoryTest(unittest.TestCase):
         self.assertIn('active mode: MATCH', report)
         self.assertIn('mode hint: UNKNOWN', report)
 
+    def test_realtek_stock_syntax_and_unrelated_usb_logs(self) -> None:
+        self.add('bluetooth', '#BtDeviceNode=/dev/rtkbt_dev\nBtDeviceNode=?/dev/ttyS1:H5\n')
+        self.add('dmesg', 'xhci-hcd: hci version 0x110\nrtl8821cs_fw\n')
+        report = self.report()
+        self.assertIn('configured UART: MATCH', report)
+        self.assertIn('H5: seen', report)
+        self.assertIn('Realtek version tuple: UNKNOWN', report)
+
+    def test_ambiguous_uart_and_comments(self) -> None:
+        self.add('bluetooth', 'BtDeviceNode=/dev/ttyS1 # H5\nDeviceNode=/dev/ttyS2\n'
+                 'BtProtocol=H4 # H5\n')
+        report = self.report()
+        self.assertIn('configured UART: UNKNOWN', report)
+        self.assertIn('H5: UNKNOWN', report)
+
+    def test_realtek_controller_evidence(self) -> None:
+        record = ('[    4.2] Bluetooth: hci0: RTL: examining hci_ver=08 hci_rev=000c '
+                  'lmp_ver=08 lmp_subver=8821\n')
+        self.add('dmesg', record + 'private-serial-123\n')
+        self.assertIn('Realtek version tuple: MATCH', self.report())
+        self.add('dmesg_root', record.replace('000c', '000a'))
+        self.assertIn('Realtek version tuple: CONFLICTING', self.report())
+
+    def test_partial_and_unrelated_controller_records(self) -> None:
+        record = 'Bluetooth: hci1: RTL: examining hci_ver=08 hci_rev=000a lmp_ver=08 lmp_subver=8821\n'
+        self.add('dmesg', record, rc=1)
+        self.add('dmesg_root', record.replace('8821', '8821bad'))
+        self.assertIn('Realtek version tuple: UNKNOWN', self.report())
+
     def test_invalid_directory(self) -> None:
         self.sections.rmdir()
         self.assertIn('sections/', self.report(2))

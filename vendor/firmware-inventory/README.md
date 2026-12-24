@@ -14,4 +14,32 @@ Proprietary files are **not** stored here. For each required external binary, ad
 
 Status values: STOCK-OBSERVED (seen on the device), CANDIDATE (from rkbin etc.), SELECTED.
 
-The full stock list (213 firmware files and modules, most for chips this box does not have) is kept privately in `backups/inventory/run2/…/extra/firmware_modules_sha256.txt`. Only the files this unit uses are listed above.
+The complete stock inventory stays private. Presence on the vendor partition does not establish which files the running drivers loaded.
+
+## RTL8821CS upstream candidates
+
+**CANDIDATE · device NOT TESTED.** Source: [linux-firmware at b50f6f2c](https://kernel.googlesource.com/pub/scm/linux/kernel/git/firmware/linux-firmware/+/b50f6f2c307df1b7338fae0122ba8fc37df819e7/), checked 2026-12-24. The [checksum list](rtl8821cs.sha256) covers the three source files, `WHENCE` (the upstream firmware catalogue) and the [Realtek licence](../licenses/README.md). Keep binaries outside Git.
+
+| Driver request | Source file in that revision | Bytes | Evidence |
+|---|---|---:|---|
+| `rtw88/rtw8821c_fw.bin` | Same path | 139,472 | [Pinned rtw88 module declaration](https://github.com/lwfinger/rtw88/blob/f1dd7c3a5b87478ab23c3dbb1f8f0d6b82f3f71c/rtw8821c.c#L2068) |
+| `rtl_bt/rtl8821cs_fw.bin` | Same path | 56,648 | Different digest from the 48,112-byte stock file |
+| `rtl_bt/rtl8821cs_config.bin` | `rtl_bt/rtl8761b_config.bin` | 25 | `WHENCE` specifies a relative link. The stock config is 79 bytes and has a different digest. |
+
+The Bluetooth config alias exists in the installation instructions in `WHENCE`. A raw checkout only contains its target. Selecting firmware still requires [controller and board validation](../../docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth), including initial UART speed, flow control and power sequencing. Do not substitute the USB variant based on a matching version tuple.
+
+### Verify a local source tree
+
+On the Linux build host, from this repository's root, set `LINUX_FIRMWARE` to an existing checkout of the pinned revision. This reads files only:
+
+```sh
+(
+  set -eu
+  manifest=$PWD/vendor/firmware-inventory/rtl8821cs.sha256
+  cd "${LINUX_FIRMWARE:?set the path to linux-firmware}"
+  test "$(git rev-parse HEAD)" = b50f6f2c307df1b7338fae0122ba8fc37df819e7
+  sha256sum --check --strict "$manifest"
+)
+```
+
+Expect exit zero and five `OK` lines. If the revision or a checksum differs, stop and review the checkout and catalogue before using any artifact. This check cannot establish hardware compatibility or grant release approval.

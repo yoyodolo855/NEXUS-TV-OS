@@ -76,6 +76,41 @@ def compare(label: str, expected: str, result: bool | None) -> None:
     print(f'- {label}: {verdict} (expected {expected})')
 
 
+def bluetooth_evidence(config: str, logs: list[str]) -> None:
+    # Realtek's stock rtkbt.conf includes a literal '?' before the device path.
+    ports = set()
+    protocols = set()
+    for line in config.splitlines():
+        key, sep, value = line.partition('#')[0].partition('=')
+        if not sep:
+            continue
+        key, value = key.strip().lower(), value.strip().upper()
+        if key in ('btdevicenode', 'devicenode'):
+            node, _, protocol = value.partition(':')
+            ports.add(node.removeprefix('?'))
+            if protocol:
+                protocols.add(protocol)
+        elif key in ('hcitransport', 'btprotocol'):
+            protocols.add(value)
+    uart = re.fullmatch(r'/DEV/TTYS([0-9]+)', next(iter(ports))) if len(ports) == 1 else None
+    compare('bluetooth configured UART', 'ttyS1', uart[1] == '1' if uart else None)
+    print('- bluetooth H5: ' + ('seen' if protocols == {'H5'} else 'UNKNOWN'))
+
+    # btrtl.c prints one record per local-version read. The bus is absent:
+    # USB 8821C and UART 8821CS share this tuple. Never infer a UART binding.
+    pattern = re.compile(
+        r'^(?:<\d+>)?(?:\[\s*\d+\.\d+\]\s*)?Bluetooth: hci\d+: RTL: examining '
+        r'hci_ver=([0-9a-f]{2}) hci_rev=([0-9a-f]{4}) lmp_ver=[0-9a-f]{2} '
+        r'lmp_subver=([0-9a-f]{4})\s*$', re.I)
+    versions = {match.groups() for log in logs for line in log.lower().splitlines()
+                if (match := pattern.fullmatch(line))}
+    if len(versions) > 1:
+        print('- Realtek version tuple: CONFLICTING (review controller and boot context)')
+    else:
+        compare('Realtek version tuple', '08/000c/8821; bus and chip unverified',
+                versions == {('08', '000c', '8821')} if versions else None)
+
+
 def summarize(folder: Path) -> None:
     status = read_text(folder / 'section-status.txt')
     skipped = read_text(folder / 'skipped.txt')
@@ -113,6 +148,7 @@ def summarize(folder: Path) -> None:
     media = section('media_vpu')
     codecs = section('media_codecs_xml')
     bt = section('bluetooth')
+    kernel_logs = [section('dmesg'), section('dmesg_root')]
 
     print('\n## Board identity')
     model = field(summary, 'model')
@@ -172,13 +208,11 @@ def summarize(folder: Path) -> None:
     compare('drm_debug mode hint', '3840x2160p30', mode[1].lower() == '3840x2160p30' if mode else None)
     mali = re.search(r'\bMali[- ](G\d+)\b', gpu, re.I)
     compare('gpu / surfaceflinger', 'Mali-G52', mali[1].upper() == 'G52' if mali else None)
-    uart = re.search(r'^\s*(?:BtDeviceNode|DeviceNode)\s*=\s*/dev/ttyS([0-9]+)\b', bt, re.M | re.I)
-    compare('bluetooth configured UART', 'ttyS1', uart[1] == '1' if uart else None)
+    bluetooth_evidence(bt, kernel_logs)
     for label, text, pattern in [
         ('gpu kbase', gpu, r'^module (?:bifrost|mali)_kbase:'),
         ('gpu G52 ID', gpu, r'^gpuinfo: .*\b0x7402\b'),
         ('media_vpu MPP', media, r'^c\S+ .* /dev/mpp_service$'),
-        ('bluetooth H5', bt, r'^\s*(?:BtDeviceNode|HciTransport|BtProtocol)\s*=.*\bH5\b'),
         ('bluetooth HAL 1.0', bt, r'android\.hardware\.bluetooth@1\.0::IBluetoothHci'),
     ]:
         print(f"- {label}: {'seen' if re.search(pattern, text, re.M | re.I) else 'UNKNOWN'}")
