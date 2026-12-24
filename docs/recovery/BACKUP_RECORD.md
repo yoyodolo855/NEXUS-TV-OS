@@ -11,6 +11,8 @@ Checks for every item:
 4. super (3,263,168,512 bytes): the joined pieces hash to the same value as `sha256sum /dev/block/by-name/super` on the box, checked on the workstation and again on the build server.
 5. On the build server, `sha256sum -c` over all 39 compressed files gave 0 failures.
 
+2026-12-24 offline recheck: PASS. All 39 compressed archives matched `FILES.sha256`. Streaming decompression on the server reproduced all 18 sizes and SHA-256 values below, including `super` assembled in memory from 22 contiguous pieces in offset order. No device access or restore was performed.
+
 ## Where the copy is
 
 - A private folder on the project's build server (chmod 700, files 600), gzip-compressed, about 1.2 GB.
