@@ -2,6 +2,11 @@
 
 ## 2026-12-24 host checks
 
+- Two normalized diagnostic packs compared identical (36,409,344 bytes, SHA-256 `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`). All four extracted components matched. QEMU virt again reached PID 1 and IDLE with the extracted kernel and ramdisk (serial SHA-256 `89fd7b16b28f0acce96d1cf4e1a9bf92d9d01da4869a4d10f80843355fe2b1f1`). No loader or physical DTB test.
+
+- The original diagnostic fixture passed `smoke-packed.sh`: the pinned unpacker recovered kernel, ramdisk, RSCE and DTB byte-for-byte. The extracted kernel and ramdisk reached PID 1 and IDLE on QEMU virt; all four hashes still matched after exit. Serial SHA-256 `3cc80a456dfcdc1b8e727d274501eb449d2a2fec4fe9c58594f43b4d657d15b7`.
+- After `fdtput` edits, 13 status properties had nonzero padding. Rewriting the lab DTB with `dtc` on two hosts produced SHA-256 `f7ce5a18e78763c32ce305cfd231c6be64d9f5050615f9c6215fff2c07284f84`. Decoded DTS stayed identical on the local host. The baseline DTB remains unchanged.
+
 - Initial hardened full build (profile before MMC vendor backend exclusion) **failed** compiling `drivers/soc/rockchip/sdmmc_vendor_storage.o`: Clang reported `__bad_copy_from` at `include/linux/thread_info.h:228`. No image passed. The revised experiment excludes `ROCKCHIP_MMC_VENDOR_STORAGE` while requiring normal `MMC_BLOCK`, `FORTIFY_SOURCE` and `HARDENED_USERCOPY`. A fresh compile is required. Check device identity, radio calibration and other vendor consumers before considering this profile for hardware.
 
 - Diagnostic kernel `6.1.172-nexus-diagnostic` compiled: Image 35,821,576 bytes SHA-256 `2fef73bf285c7645d27a7d0a618a55c431204ce579c946ec923d533740edaf83`, config `7e2a16c51c20af82391f063fe7330ebb598058b6949c6484f6ba9d165e4fdbcc`. Diagnostic v2 layout passed (36,409,344 bytes, `305e0818e0bdb24ec08bf9c76479cea883ff57788c82ec1cc41c214f197c5d45`). Reference screen: alignment failure and 35,256,320 bytes of staging overlap. Host only.

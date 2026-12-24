@@ -22,6 +22,13 @@ for node in sdhci@fe310000 dwmmc@fe000000 dwmmc@fe2b0000 dwmmc@fe2c0000 vendor-s
   fdtput -t s rk-kernel.dtb "/$node" status disabled
   [[ $(fdtget rk-kernel.dtb "/$node" status) == disabled ]]
 done
+# fdtput can leave nonzero alignment padding after changing a string's length.
+# Re-serialize the lab copy and require unchanged decoded content and stable bytes.
+dtc -q -I dtb -O dts -o edited.dts rk-kernel.dtb
+dtc -q -I dtb -O dtb -o normalized.dtb rk-kernel.dtb
+dtc -q -I dtb -O dts normalized.dtb | cmp edited.dts -
+dtc -q -I dtb -O dtb normalized.dtb | cmp normalized.dtb -
+mv normalized.dtb rk-kernel.dtb
 cc -O2 "$kernel/scripts/resource_tool.c" -o resource_tool
 ./resource_tool --pack --image=resource.img rk-kernel.dtb
 python3 -I -B "$kernel/scripts/mkbootimg" --kernel "$image" --ramdisk "$ram" \
