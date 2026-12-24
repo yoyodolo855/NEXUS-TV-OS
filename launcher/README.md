@@ -8,7 +8,9 @@ From the repository root with AntiGem's existing Ubuntu JDK:
 proot-distro login ubuntu --bind "$PWD:/nexus" -- bash /nexus/tests/build/test_launcher_core.sh
 ```
 
-On a Linux host with JDK 17 or 21, run `bash tests/build/test_launcher_core.sh`. Expect `GridFocus PASS`; compiler warnings or assertion failures stop the test. Temporary classes are removed on exit. No Android SDK, network or TV connection is needed.
+On a Linux host with JDK 17 or 21 and Python 3, run `bash tests/build/test_launcher_core.sh`. Expect `GridFocus and AppCatalog PASS` and Python `OK`; compiler warnings or assertion failures stop the test. Temporary classes are removed on exit. No Android SDK, network or TV connection is needed.
+
+Each tile owns focused and idle backgrounds so moving focus reuses them and refreshing a focused button preserves its highlight. The offline source checks verify selector wiring and sRGB contrast (at least 4.5:1 for labels and 3:1 between fills). They cannot verify Android rendering, remote input or frame timing.
 
 ## Offline launcher APK (AntiGem)
 

@@ -91,6 +91,13 @@ bootloader rewrites. This preference extends beyond maintenance and security.
   accessibility, testing, performance and documentation. Skills and plugins
   guide the work; they do not replace source review, tests or hardware evidence.
 
+For owner-authorized parallel work, use VM build time for independent tasks.
+Assign separate files to each worker and review the combined changes before
+pushing. Use lighter effort for lookups and deeper review for boot, integrity,
+security and ABI decisions. Check available skills, integrations and model costs
+within the approved budget. Keep device operations, release authority and
+private evidence out of unattended jobs. Never duplicate a running build.
+
 ## 5. Proprietary binaries
 
 - Never commit proprietary blobs (Rockchip rkbin, Mali userspace, Realtek firmware, Google GMS) unless redistribution is explicitly permitted and recorded in `vendor/licenses/`.

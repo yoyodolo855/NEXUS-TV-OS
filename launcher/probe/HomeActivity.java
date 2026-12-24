@@ -3,8 +3,10 @@ package org.nexustv.launcher;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.view.View;
 import android.view.KeyEvent;
@@ -22,6 +24,13 @@ public final class HomeActivity extends Activity {
     private static final String STATE_PACKAGE = "focused_package";
     private static final String STATE_ACTIVITY = "focused_activity";
     private static final int COLUMNS = 4;
+    private static final int FOCUSED_TEXT = 0xff0b1321;
+    private static final int FOCUSED_FILL = 0xff7cf0cf;
+    private static final int TILE_TEXT = 0xffffffff;
+    private static final int TILE_FILL = 0xff22324b;
+    private static final int[][] TILE_STATES = new int[][] {{android.R.attr.state_focused}, {}};
+    private static final ColorStateList TILE_COLORS = new ColorStateList(TILE_STATES,
+        new int[] {FOCUSED_TEXT, TILE_TEXT});
     private final GridFocus focus = new GridFocus();
     private final AppCatalog catalog = new AppCatalog();
     private final List<ResolveInfo> apps = new ArrayList<>();
@@ -101,6 +110,12 @@ public final class HomeActivity extends Activity {
             int index = tiles.size();
             Button tile = new Button(this);
             tile.setId(View.generateViewId());
+            // Keep styling tied to actual focus, including across a refresh with no focus event.
+            StateListDrawable states = new StateListDrawable();
+            states.addState(TILE_STATES[0], background(FOCUSED_FILL));
+            states.addState(TILE_STATES[1], background(TILE_FILL));
+            tile.setBackground(states);
+            tile.setTextColor(TILE_COLORS);
             GridLayout.LayoutParams params = new GridLayout.LayoutParams(
                 GridLayout.spec(index / COLUMNS, 1f), GridLayout.spec(index % COLUMNS, 1f));
             params.width = 0;
@@ -112,21 +127,18 @@ public final class HomeActivity extends Activity {
         for (int i = 0; i < apps.size(); i++) {
             ResolveInfo app = apps.get(i);
             Button tile = tiles.get(i);
-            String appPackage = app.activityInfo.packageName;
-            tile.setText(label(app));
-            tile.setContentDescription(label(app));
+            CharSequence appLabel = label(app);
+            tile.setText(appLabel);
+            tile.setContentDescription(appLabel);
             android.graphics.drawable.Drawable icon = app.loadIcon(getPackageManager());
             int iconSize = Math.round(40 * getResources().getDisplayMetrics().density);
             icon.setBounds(0, 0, iconSize, iconSize);
             tile.setCompoundDrawables(null, icon, null, null);
             tile.setCompoundDrawablePadding(10);
-            tile.setTextColor(Color.WHITE);
             tile.setTextSize(16);
             tile.setFocusable(true);
             tile.setClickable(true);
             tile.setVisibility(View.VISIBLE);
-            tile.setBackground(background(false));
-            tile.setOnFocusChangeListener((view, active) -> view.setBackground(background(active)));
             tile.setOnClickListener(view -> launch(app));
         }
         for (int i = apps.size(); i < tiles.size(); i++) grid.removeView(tiles.get(i));
@@ -147,11 +159,10 @@ public final class HomeActivity extends Activity {
         return text == null || text.length() == 0 ? app.activityInfo.packageName : text;
     }
 
-    private static GradientDrawable background(boolean active) {
+    private static GradientDrawable background(int fill) {
         GradientDrawable drawable = new GradientDrawable();
-        drawable.setColor(active ? 0xff7cf0cf : 0xff22324b);
+        drawable.setColor(fill);
         drawable.setCornerRadius(18);
-        drawable.setStroke(active ? 4 : 0, 0xff7cf0cf);
         return drawable;
     }
 

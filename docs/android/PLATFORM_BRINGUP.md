@@ -81,6 +81,52 @@ Bluetooth audio lists AIDL V3 `IBluetoothAudioProviderFactory/default`.
 These are framework declarations only. No service presence, licence grant,
 device manifest match or Android 17 launch-level eligibility follows from them.
 
+### Reproduce the HAL comparison offline
+
+From the repository root with Python 3.9+ (standard library only):
+
+```sh
+python3 -B scripts/product/compare_hal.py
+python3 -B scripts/product/compare_hal.py --require-sdk 8
+python3 -B scripts/product/compare_hal.py --require-sdk 202604
+python3 -B -m unittest discover -s tests/product -p 'test_compare_hal.py'
+```
+
+The first command prints deterministic JSON from embedded facts. The second
+exits 0 for all four proposed tuples. The third **intentionally exits 1**:
+only the allocator is listed at that version and instance. Input errors exit 2.
+The SDK `default` instances are design probes, including the proposed hardware
+store. The private E6 `services_hal` capture confirmed `default` for the stock
+allocator, composer, mapper, Bluetooth HCI and both OMX interfaces.
+
+| Probe | Framework 8 | Framework 202604 |
+|---|---|---|
+| Stock HIDL allocator 4.0 and composer 2.1 | Neither row | Neither row |
+| Stock HIDL mapper 4.0 and Bluetooth HCI 1.0 `default` | Both listed | Neither HIDL row |
+| Stock OMX 1.0 `IOmx/default` and `IOmxStore/default` | Both listed | Neither HIDL row |
+| Stock HIDL Codec2 1.0/1.1 `software` | Both listed | No HIDL store row |
+| Proposed AIDL allocator V1 and composer3 V2 | Both listed | Allocator V1–3; composer3 V4–5 excludes V2 |
+| Proposed HIDL mapper 4.0 and Codec2 1.1 `default` | Both listed | Native mapper 5.0 and AIDL store V1–2 are distinct interfaces |
+
+On 2026-12-24, extraction matched all four level 8 pins linked in §§1 and 5
+(same digest above) and both level 202604 pins:
+[Lineage 24.0](https://github.com/LineageOS/android_hardware_interfaces/blob/a0221f11248a924532444fc7de85d41998b9fe1e/compatibility_matrices/compatibility_matrix.202604.xml)
+and [AOSP QPR2](https://android.googlesource.com/platform/hardware/interfaces/+/ad6c3f901a7d9bcd7129c59c6b2bd59348c8e356/compatibility_matrices/compatibility_matrix.202604.xml),
+both SHA-256 `7520169c1cba424847daa97f3301a8b7bb25aba9556437f37d5eb36a9196ccc2`.
+To check local copies, run from the repository root with `M` pointing to
+`hardware/interfaces/compatibility_matrices` in either pinned Android 17 checkout:
+
+```sh
+python3 -B scripts/product/compare_hal.py --verify "$M/compatibility_matrix.8.xml" --verify "$M/compatibility_matrix.202604.xml"
+```
+
+Each `--verify` checks the raw XML digest and re-extracts selected rows. Only
+supplied files appear in `verified_levels`; identical bytes cannot prove checkout
+identity. The comparison uses literal version ranges and full instance matching.
+It does not resolve merged matrices, inheritance, backward compatibility,
+mandatory services, kernel rules or runtime registration. A missing row is a
+review finding. The build and runtime gates below remain open.
+
 Use the [Hardkernel 6.1.172 pin](https://github.com/hardkernel/linux/tree/3d9a2eac47af7496d54715c33045d89e9a27213b), `rockchip_defconfig` + `android-14.config` + [NEXUS fragment](../../kernel/configs/nexus_x88pro.config), and the matching DT and modules. This differs from Radxa's kernel above. Preserve the resolved `.config`, kernel release, compiler and module vermagic. Verify Binder, SELinux, DMA-BUF heaps, VOP2/HDMI, chosen GPU driver, MPP/RKVDEC2, IOMMU and SDIO modules against the actual build. [Compile evidence](../kernel/KERNEL_EVALUATION.md) establishes neither ACK/KMI compliance nor runtime operation.
 
 For a genuine Android 14 vendor baseline evaluate **target FCM 8** and its kernel requirements. [Lineage 17 build rules](https://github.com/LineageOS/android_hardware_interfaces/blob/a0221f11248a924532444fc7de85d41998b9fe1e/compatibility_matrices/Android.bp) and [AOSP QPR2 rules](https://android.googlesource.com/platform/hardware/interfaces/+/ad6c3f901a7d9bcd7129c59c6b2bd59348c8e356/compatibility_matrices/Android.bp) associate matrix 8 with `kernel_config_u_6.1` or 5.15; matrix 202604 lists `kernel_config_c_6.18`. The 6.1 proposal depends on the upgrade path. Document real first API, vendor target and kernel FCM separately; never lower levels to silence failures. Check the generated matrices and actual kernel version/config at each stage.

@@ -53,4 +53,12 @@ python3 -B -m unittest discover -s tests/recovery -v
 ```
 
 Tests create temporary synthetic fixtures and compare the embedded pins to
-the repository record. They need no stock data.
+the repository record. They need no stock data. To check only the published
+backup plan, inventory, raw sizes and partition boundaries against the validator
+pins and hardware table, run:
+
+```sh
+python3 -B -m unittest discover -s tests/recovery -p test_recovery_metadata.py -v
+```
+
+These checks cover metadata consistency only. Full restore remains untested.
