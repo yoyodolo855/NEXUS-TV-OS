@@ -10,7 +10,7 @@ Updated: 2026-12-24 · Phase: **1 hardware evidence open; Phase 2 recovery incom
 | Device tree | Live DT captured without root (E5) and analysed. **NEXUS DT draft written; compile PASS, boot NOT TESTED** ([NEXUS_DT_NOTES](docs/hardware/NEXUS_DT_NOTES.md)) |
 | Platform decision | ADR-001 **Accepted** (kernel): Rockchip BSP 6.1, Android 14 → 16 → 17 (D11) |
 | Update channel | ADR-002 **Proposed**: updates only from this project, signed OTA, bootloader excluded (D12). A single public repository hosts both source and signed releases (D18) |
-| Maintenance app | ADR-003 **Proposed**: SD Maid SE fork + security check (D13) |
+| Maintenance app | ADR-003 **Proposed**: evaluate SD Maid SE against the smaller Rust-first policy/report core in ADR-008; no app integrated or device-tested |
 | Sourcing | ADR-004 **Accepted (direction)**: stock is reference only; LineageOS ATV + Rockchip 6.1 + open TF-A + rtw88 + Codec2/MPP; GPU track (Panfrost vs Mali) by test |
 | Build infrastructure | ADR-005 **Accepted**: builds run on a remote Linux build server and CI; no keys on any builder |
 | Release signing | D20: [automated VM AVB rehearsal](scripts/signing/README.md) passed with a disposable key including rejection of modified data. Production blocked on independent authorization and non-exportable key custody. Rust pre-signing artifact guard is designed in ADR-007; Rust toolchain and VM integration remain pending. |
@@ -24,7 +24,7 @@ Updated: 2026-12-24 · Phase: **1 hardware evidence open; Phase 2 recovery incom
 
 Host preparation on 2026-12-24: [stored loader versions](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stored-loader-evidence-2026-12-24) identified, [exact-unit kernel configuration and disposable module signing](docs/security/SECURITY_ARCHITECTURE.md#exact-unit-kernel-experiment-2026-12-24) checked. The [full Android host screen](docs/setup/HOST_REQUIREMENTS.md) failed RAM and free-space requirements. No device boot or platform sync.
 
-1. Verify recovery and resolve which DTB the loader uses. A RAM-only kernel + DTB trial still needs maintainer approval and UART or HDMI observation.
+1. Use the [read-only hardware intake packet](docs/hardware/READ_ONLY_INTAKE_PACKET.md) when beside the box; verify recovery and resolve which DTB the loader uses. A RAM-only kernel + DTB trial still needs maintainer approval and UART or HDMI observation.
 2. Bluetooth: [UART identification experiment](kernel/bluetooth/README.md) passed in isolation. Confirm controller revision, firmware, power sequencing and DT binding. The baseline remains unchanged.
 3. Resolve [platform dependencies](docs/android/PLATFORM_BRINGUP.md), verify Bifrost support and satisfy [production signing gates](docs/architecture/ADR-006-release-signing.md) before generating release keys.
 4. Read root-only kernel data (`/proc/config.gz`, clocks, iomem) in a read-only `adb root` run.

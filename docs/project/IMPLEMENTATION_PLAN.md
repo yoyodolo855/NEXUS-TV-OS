@@ -33,7 +33,7 @@ Android SDK kernel ┴─> ADR-001 Accepted ─> Kernel build (compiles) ──�
 | 11 | RTL8821CS Wi-Fi/BT driver on 6.1 | 10 | No | Wireless | Wi-Fi ABI and isolated Bluetooth UART matcher passed; board binding and runtime pending |
 | 12 | Release signing helpers (ADR-006) | Independent policy and key custody | No | Security | Disposable VM AVB test passed; production blocked |
 | 13 | [RAM-only kernel boot](../recovery/RAM_BOOT_READINESS.md) | 8, 10 | Approval per run | Bootloader, kernel | Blocked. Loader download is not Linux boot. |
-| 14 | [Offline Android product and launcher preparation](../../device/nexus/rk3566_x88pro/README.md) | 10, 11, 13 for integration | No for preparation; approval for device | Platform, UI | Product integration blocked on platform source/capacity and hardware evidence; standalone launcher APK/core prepared and host-tested |
+| 14 | [Offline Android product, launcher and maintenance-service preparation](../../device/nexus/rk3566_x88pro/README.md) | 10, 11, 13 for integration | No for preparation; approval for device | Platform, UI, services | Product integration blocked on platform source/capacity and hardware evidence; launcher APK/core prepared and Rust-first maintenance boundary documented |
 
 ## Not started on purpose
 
