@@ -23,6 +23,6 @@ Updated: 2026-12-24 · Phase: **1 (hardware research) in progress; Phase 2 recov
 ## Next steps
 
 1. Verify recovery and resolve which DTB the loader uses. A RAM-only kernel + DTB trial still needs maintainer approval and UART or HDMI observation.
-2. Bluetooth path for the RTL8821CS (rfkill + userspace H5, or serdev `hci_h5`).
+2. Bluetooth: [H5 object compilation passed](docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth). Verify the controller revision and firmware source. The pinned kernel lacks both UART ID and DT matches for RTL8821CS.
 3. Generate the real release keys on the signing device (ADR-006 step 2).
 4. Read root-only kernel data (`/proc/config.gz`, clocks, iomem) in a read-only `adb root` run.
