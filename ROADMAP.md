@@ -6,7 +6,7 @@ Each phase has a gate. The next phase does not start until the gate is met.
 |---|---|---|---|
 | 0 Foundation | Repository, rules, checks | Structure reviewed and pushed | **Done** |
 | 1 Hardware research | Evidence-backed hardware spec | SoC, DRAM type, eMMC, PCB, Wi-Fi/BT, partition layout CONFIRMED | In progress: most hardware CONFIRMED (SoC, eMMC, partition layout, Wi-Fi/BT); DRAM type REPORTED; PCB UNKNOWN |
-| 2 Stock backup | Verified backup + restore procedure | Every partition backed up, SHA-256 verified by re-read, restore guide reviewed | Backup done and verified 2026-12-22; restore test pending |
+| 2 Stock backup | Verified backup + restore procedure | Every partition backed up, SHA-256 verified by re-read, restore guide reviewed | [Backup scope](docs/recovery/BACKUP_RECORD.md) excludes userdata and RPMB; `misc` restore PASS, full recovery NOT TESTED |
 | 3 Feasibility | Kernel / GPU / VPU / Wi-Fi / Android target decision | Decision report approved by maintainers | Desk study done; ADR-001 accepted (Rockchip BSP 6.1) |
 | 4 Boot + kernel | Board kernel + DT, RAM-boot tests | Boots via non-persistent method; recovery proven | In progress: kernel compiles (Android config build PASS, compile only); board device tree draft compiles; boot NOT TESTED |
 | 5 Android platform | Reproducible AOSP build | Build reproducible from manifest; boots | Not started |

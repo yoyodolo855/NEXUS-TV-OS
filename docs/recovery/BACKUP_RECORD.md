@@ -2,7 +2,7 @@
 
 Date: 2026-12-22 (UTC). Method A from `BACKUP_PLAN.md`: `adb root` on the running stock system, then read-only `dd` streamed over network ADB to a workstation. Maintainer approval: 2026-12-21. Script: `scripts/backup/backup-emmc-adb.sh` (super was read in 128 MiB pieces with the same check). Root was dropped again with `adb unroot` (shell uid 2000 afterwards). Nothing was written to the box.
 
-## Result: PASS (backup taken and verified). Restore: NOT TESTED.
+## Result: PASS (backup taken and verified). Restore: PASS on `misc` only; full restore NOT TESTED.
 
 Checks for every item:
 1. The SHA-256 computed on the box equals the SHA-256 of the copy on the host.
