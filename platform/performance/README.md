@@ -15,6 +15,12 @@ binary. Android.bp is an unregistered Soong candidate, pending platform builds.
 Use the existing manual review if counters are missing. No limits are applied
 to a device. Test budget: constant work per sample, no polling or storage.
 
+`thermal.rs` parses a single already-collected Linux thermal zone `temp` value
+in millidegrees Celsius. Bounds follow `rk3568_code_table` in the pinned BSP's
+`drivers/thermal/rockchip_thermal.c` (−40 to 125 °C). These are sensor bounds,
+not operating targets. Identify the zone and units before calling; report `None`
+as unknown. This adapter does no polling, throttling or trip-point adjustment.
+
 `display.rs` scans up to 256 EDID blocks without allocation. The host-only
 `inspect.rs` adapter accepts raw EDID via stdin and prints four capability
 flags. It checks block sizes and checksums and reads CTA video and Y420-only
