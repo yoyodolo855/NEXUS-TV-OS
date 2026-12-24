@@ -1,4 +1,16 @@
-# Release signing helpers (ADR-006)
+# Automated VM signing rehearsal (ADR-006)
+
+On Ubuntu 24.04 with systemd, Python 3, OpenSSL and administrative `sudo -n`, run from a reviewed checkout:
+
+```sh
+bash scripts/signing/vm/rehearse.sh /path/to/avbtool.py
+```
+
+Use AOSP external/avb commit `761178607206f4cb2af79ed9eec52d8cbd814adb` (same SHA-256 pin as the detached test). The script checks the tool before and inside a transient network-isolated service. It creates a disposable RSA-4096 key and synthetic boot fixture on tmpfs, removes the key, verifies AVB, then requires a digest failure after a one-byte edit. Expect `PASS: disposable VM AVB rehearsal; modified image rejected`. On failure inspect the first error and service restrictions; never substitute production inputs. Do not grant the builder `sudo systemd-run`.
+
+No real release inputs are accepted. [Production gates](../../docs/architecture/ADR-006-release-signing.md) remain open.
+
+## Historical phone test only (superseded; no release use)
 
 Detached signing: private keys live only on the signing device (the maintainer's phone). The build server holds public keys and asks for signatures through a queue folder. The signing device connects to the build server, checks each request and sends back only the signature. Design: [ADR-006](../../docs/architecture/ADR-006-release-signing.md). Key handling: [KEY_MANAGEMENT](../../docs/security/KEY_MANAGEMENT.md).
 

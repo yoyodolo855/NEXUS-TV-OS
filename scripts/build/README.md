@@ -1,5 +1,23 @@
 # Compile the X88 Pro 20 kernel, board description and Wi-Fi modules
 
+## Isolated experiments
+
+On the Ubuntu host with the prerequisites below plus GCC, the AArch64 GCC cross toolchain, static libc, cpio, gzip and QEMU system ARM, use fresh paths:
+
+```bash
+set -eu
+kernel=$HOME/nexus/kernel-hk-a14
+run=$(mktemp -d "$HOME/nexus/experiment.XXXXXXXX")
+bash scripts/build/check-g52.sh "$kernel" "$run/gpu"
+bash scripts/build/build-diagnostic-ramdisk.sh "$kernel" "$run/ram"
+bash scripts/build/build-diagnostic-kernel.sh "$kernel" "$run/diag"
+bash scripts/build/smoke-qemu.sh "$run/diag/arch/arm64/boot/Image" "$run/ram/ramdisk.cpio.gz" "$run/serial.log"
+```
+
+Expect `G52_COMPILE_DONE`, `RAMDISK_DONE`, `DIAGNOSTIC_KERNEL_DONE` and `QEMU virt smoke: PASS` respectively. Stop on a missing marker and inspect the first error. The GPU build checks objects separately; the diagnostic build uses PL011 for QEMU and excludes MMC block access. The emulated board has no X88 peripherals. Never flash these outputs.
+
+## Baseline
+
 Run from this repository's root on the Linux build host, as the unprivileged build user. These commands only compile. They do not produce a boot image, connect to a box or install anything.
 
 Use a clean Hardkernel checkout at `3d9a2eac47af7496d54715c33045d89e9a27213b` and a local `lwfinger/rtw88` repository containing `f1dd7c3a5b87478ab23c3dbb1f8f0d6b82f3f71c` ([sources](../../docs/research/SOURCES.md)). Use paths without whitespace. The host needs the kernel build dependencies, Bash, GNU coreutils, Git, tar, LLVM/Clang, ccache, cpp, dtc, fdtget and modinfo. The reference host uses Clang 18.1.3 and dtc 1.7.0.

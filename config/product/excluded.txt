@@ -1,0 +1,17 @@
+# Exact IDs excluded from both factory profiles. Examples, not a complete list.
+com.smartbox.launcher
+com.android.chrome
+com.google.android.youtube.tv
+com.google.android.youtube
+com.google.android.apps.photos
+com.google.android.apps.maps
+com.google.android.gm
+com.google.android.videos
+com.google.android.music
+com.google.android.apps.youtube.music
+com.google.android.googlequicksearchbox
+com.google.android.katniss
+com.google.android.tvlauncher
+com.google.android.apps.tv.launcherx
+com.netflix.ninja
+com.amazon.amazonvideo.livingroom

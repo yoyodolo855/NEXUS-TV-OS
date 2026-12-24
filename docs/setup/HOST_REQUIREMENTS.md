@@ -1,6 +1,6 @@
 # Build host requirements
 
-The TV box is the target, **not** the build machine. Development is done without a desktop PC: code and documentation are written on an ARM-based Android device, which cannot build AOSP. All builds run on a remote Linux build server (ADR-005).
+The TV box is the target. AntiGem builds lightweight app components locally using its Ubuntu JDK ([launcher test](../../launcher/README.md)). The VM handles kernel and driver builds. The requirements below apply to a full Android platform build (ADR-005).
 
 | Item | Minimum (official AOSP) | Recommended |
 |---|---|---|
@@ -13,7 +13,28 @@ Source: https://source.android.com/docs/setup/start/requirements (checked 2026-1
 
 Detailed setup (`INSTALL_BUILD_ENVIRONMENT.md`, `BUILD_DEPENDENCIES.md`, `REPRODUCIBLE_BUILD.md`) will be written in Phase 3 once the target branch and kernel are decided.
 
+## Offline preflight for one clean Android build
+
+Run as the intended build user from the repository root. Point both arguments at **existing local directories** on the intended filesystems. Source defaults to the current directory; output defaults to source.
+
+```sh
+python3 -B scripts/build/android-preflight.py --source /build/src --output /build/out
+```
+
+The script reads Linux metadata and checks executable names on `PATH`. It creates no directories or probe files, runs no external commands and makes no network or device requests. Reports omit hostnames, account names, paths and filesystem identifiers.
+
+- **Exit 0:** the measured minimums and sync command checks passed. **Exit 1:** a required check failed or could not be established. Exit 2 indicates invalid arguments.
+- The project baseline is x86-64 Linux with Ubuntu 18.04+. Other distributions need separate review. Physical `MemTotal` and every visible cgroup v2 `memory.max` must allow 64 GB each. The script expects the standard `/sys/fs/cgroup` mount; missing evidence or unsupported v1 memory limits block a pass. Swap never counts. Logical CPU count and `MemAvailable` are snapshots for planning, with no pass threshold.
+- GB means 1,000,000,000 bytes. Directories must permit read, write and traversal, with free inodes reported. The same filesystem (`st_dev`) needs 400 GB free once; separate filesystems need 250 GB for source and 150 GB for output. Review inode headroom, quotas, shared storage pools, hidden container limits, competing workloads and extra space for caches, target files and other branches separately.
+- `git` and `repo` are required for the documented sync workflow. System `java`, `javac`, `clang`, `ninja` and `ccache` are informational only; branches may supply prebuilts. Presence checks establish neither versions nor a complete dependency set.
+
+This screen cannot establish build readiness. The recorded server below falls short on RAM and disk. Follow the separate [platform bring-up gates](../android/PLATFORM_BRINGUP.md#3-before-allocating-a-full-build) for source access, product registration, packaging and compatibility. A kernel compile or a successful preflight gives no authorization to sync, build or boot.
+
+Synthetic tests: `python3 -B tests/build/test_android_preflight.py`.
+
 ## Project build server (set up 2026-12-21)
+
+2026-12-24 preflight: **BLOCKED**. Physical memory 8,319,787,008 bytes; shared free space about 365 GB. With an isolated Ubuntu `repo` launcher on PATH, only physical RAM and free disk failed. Verified the Ubuntu `repo` 2.36.1-1ubuntu0.1 package against the apt index (SHA-256 `c4df5a3a5c71c038496a9c31b112c81c1263957303e125cea0e2cc7d400bc9b8`) and extracted it locally. `repo version` reports launcher 2.36; no Android workspace initialized and no global package changes. The default PATH still lacks `repo`.
 
 Builds run on a remote Ubuntu virtual machine, driven over SSH (ADR-005). Access details and keys stay outside the repository.
 

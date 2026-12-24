@@ -31,7 +31,7 @@ Android SDK kernel ┴─> ADR-001 Accepted ─> Kernel build (compiles) ──�
 | 9 | Build server setup | none | No | Build | Done |
 | 10 | Kernel 6.1 Android config + NEXUS DT, built on the build server | 2, 5, 9 | No | Kernel, device tree | Compiles; boot NOT TESTED |
 | 11 | RTL8821CS Wi-Fi/BT driver on 6.1 | 10 | No | Wireless | Pending |
-| 12 | Release signing helpers (ADR-006) | none | No | Security | Pending |
+| 12 | Release signing helpers (ADR-006) | Independent policy and key custody | No | Security | Disposable VM AVB test passed; production blocked |
 | 13 | RAM-only boot test (`fastboot boot` / `rkdeveloptool db`) | 8, 10 | RAM only, approval per run | Bootloader, kernel | Pending |
 | 14 | AOSP / LineageOS device tree + vendor HALs, first Android boot | 13 | Approval per flash | Platform | Pending |
 

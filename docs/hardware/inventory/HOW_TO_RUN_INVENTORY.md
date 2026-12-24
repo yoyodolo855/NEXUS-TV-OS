@@ -7,7 +7,7 @@ It takes about 10 minutes the first time, and the tool itself runs for 2 to 5 mi
 ## What you need
 
 - The TV box, switched on and connected to the TV.
-- A Windows PC or a Linux PC on the same Wi-Fi/network as the box, **or** a USB-A to USB-A cable (the box's OTG port is usually the USB port next to the reset hole, or a USB 3.0 blue port. This has not been verified for your board yet, so network ADB is the safer first try).
+- A host with ADB on the same trusted, isolated local network. The project phone already has ADB. Do not connect two powered USB-A ports; the OTG port and power wiring are unverified.
 - A TV remote or a USB mouse plugged into the box.
 
 ## Step 1: Turn on USB/network debugging on the TV box
@@ -17,7 +17,7 @@ Why: the computer needs permission to ask the box questions.
 1. On the box, open **Settings → Device Preferences → About** (on some stock firmware: **Settings → About**).
 2. Select **Build** 7 times. A message says "You are now a developer".
 3. Go back to **Device Preferences → Developer options**.
-4. Turn on **USB debugging**. If you see **Network debugging** or **ADB over network**, turn that on too.
+4. Prefer paired **Wireless debugging** if available. Use legacy **ADB over network** only on an isolated trusted network; stock authentication may be disabled. Never forward debugging ports to the internet. Turn debugging off again immediately after collection.
 5. Note the box's IP address: **Settings → Network & Internet → (your Wi-Fi) → IP address**, e.g. `192.168.1.50`.
 
 If you cannot find these menus, take a photo of the Settings screen and send it. Do not try other options.
@@ -65,21 +65,19 @@ cd NEXUS-TV-OS
 
 ## Step 4: Connect to the box
 
-**Over the network** (replace the IP with yours):
+For paired wireless debugging choose **Pair device with pairing code**. On the host run `adb pair IP:PAIRING_PORT` with the displayed address and enter the code privately at the prompt. Then use the connection port on the main debugging screen below. Port 5555 is only an example for legacy network debugging.
 ```sh
 adb connect 192.168.1.50:5555
 adb devices
 ```
-**Over USB:** plug the cable in, then run `adb devices`.
 
 **Success looks like:**
 ```
 List of devices attached
 192.168.1.50:5555   device
 ```
-- If it says **`unauthorized`**: look at the TV. A box asks "Allow USB debugging?". Tick **Always allow from this computer** and press **OK**. Run `adb devices` again.
-- If the list is **empty**: re-check Step 1, the IP address, or try another USB port/cable.
-- If you see **`failed to connect`**: network debugging is off, or the box uses a different port. Try USB instead.
+- If **`unauthorized`** appears, approve only your own host on the TV for this session and run `adb devices` again.
+- If the list is empty or connection fails, check the network, address and connection port. Stop if you cannot identify the intended box.
 
 ## Step 5: Run the inventory tool
 

@@ -11,6 +11,21 @@
 | Signed OTA | Signature-verified updates, no downgrade, only from the project repo; bootloader excluded | ADR-002 | NOT TESTED |
 | Bootloader lock | **Not done in development.** Considered only after recovery is proven, with maintainer approval | Everything above | NOT TESTED |
 
+## Exact-unit kernel experiment (2026-12-24)
+
+From the repository root on the Linux build VM, using the pinned Hardkernel source and a previously compiled unsigned rtw88 directory:
+
+```bash
+bash scripts/build/configure-x88.sh "$HOME/nexus/kernel-hk-a14" "$HOME/nexus/out/x88-new"
+bash tests/signing/test_wifi_modules.sh "$HOME/nexus/kernel-hk-a14" "${RTW_MODULES:?set the unsigned module directory}"
+```
+
+Use a fresh output directory under an existing parent. Expect `X88_CONFIG_DONE` and `PASS: disposable module signatures only; kernel loading untested`. Stop on a mismatch. Configuration alone generates no signing key. Do not use this output for release builds: Kbuild's default `certs/signing_key.pem` would generate a local key during compilation. Provision the independently controlled module trust certificate before a production build.
+
+`x88-hardening.config` adds memory protections, requires signed modules, disallows debugfs by default and removes the Broadcom SDIO driver, FIQ debugger, SysRq, GPU profiling and vendor loader update interface. This profile is for the RTL8821CS unit only. Retain the separate diagnostic profile for console testing. Check serial boot arguments, Wi-Fi power sequencing, SELinux policy, GPU performance and media playback before promotion. Enabling a kernel feature cannot establish runtime enforcement.
+
+The offline module test uses the pinned kernel's `sign-file`, a one-day disposable RSA certificate, a temporary key on tmpfs and copies of the four modules. OpenSSL verifies detached CMS against that certificate and rejects altered content. No module is loaded. The VM has swap; this test environment is unsuitable for production keys.
+
 ## Stock baseline (CONFIRMED, inventory E4, 2026-12-20)
 
 | Feature | Stock value | NEXUS target |

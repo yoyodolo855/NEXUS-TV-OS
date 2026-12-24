@@ -1,6 +1,19 @@
-# ADR-006: Release signing without a desktop workstation
+# ADR-006: Automated VM release signing
 
-- Status: **Accepted, 2026-12-22.** Design. Nothing is implemented yet; no keys exist.
+**Revised 2026-12-24 (D20).** The VM orchestrates signing without a phone. Only the synthetic AVB rehearsal is implemented. Production is blocked.
+
+The shared builder has privileged administration paths, no usable TPM was found, and `main` lacked branch protection at review. A compromised administrator can replace local policy, read process memory or request signatures. A second Unix user, disk encryption and systemd isolation alone cannot protect release authority here.
+
+## Production acceptance gates
+
+1. Protect release refs and workflow changes with independent review. Require successful checks on the exact commit and matching independently rebuilt artifacts. Keep untrusted pull requests away from release credentials and runners.
+2. An independent policy service must authenticate short-lived workload identity, issuer, audience, repository, protected ref and pinned workflow. Bind a single-use, expiring authorization to the exact commit, device, variant, artifact hashes, key roles and increasing rollback index. Reject replay, mismatched or stale inputs and unavailable policy. The builder cannot authorize its own output.
+3. Use an isolated signing worker and non-exportable HSM or managed signing keys outside the shared host. The VM submits immutable artifacts. The worker recomputes hashes, validates partition layout and AVB flags, constructs the signing inputs with pinned tools and verifies each output against pinned public keys. No arbitrary digest endpoint. Test device-specific recovery OTA signatures, APK and APEX signing separately; this unit is non-A/B.
+4. Record authorization, input and output digests, key versions and verification results in an independent append-only log. Rehearse revocation, recovery and key rotation before provisioning trust on a device. Publishing is a separate gate.
+
+See [VM rehearsal](../../scripts/signing/README.md). No external provider, paid resource, production trust root or persistent signing daemon was provisioned.
+
+## Historical phone proposal (superseded in full; do not execute)
 - Deciders: NEXUS TV OS maintainers.
 - Related: ADR-002 (update channel), `docs/security/KEY_MANAGEMENT.md`, RISKS.md R18.
 
