@@ -45,11 +45,35 @@ def check(config, fragments):
             for key, value in expected.items() if actual.get(key) != value]
 
 
+def isolated(config):
+    actual = collect([config])
+    policy = Path(__file__).resolve().parents[2] / 'kernel/configs/isolated-off.txt'
+    off = policy.read_text().splitlines()
+    if not off or len(set(off)) != len(off) or any(not re.fullmatch('[A-Z0-9_]+', k) for k in off):
+        raise ValueError('invalid isolated profile')
+    required = '''ARM64 ARCH_ROCKCHIP BLK_DEV_INITRD RD_GZIP BINFMT_ELF SERIAL_AMBA_PL011_CONSOLE
+        SERIAL_8250_CONSOLE SERIAL_8250_DW SERIAL_EARLYCON FORTIFY_SOURCE SLAB_FREELIST_HARDENED
+        INIT_ON_ALLOC_DEFAULT_ON SECURITY_DMESG_RESTRICT RANDOMIZE_KSTACK_OFFSET_DEFAULT'''
+    expected = {'CONFIG_' + name: 'y' for name in required.split()}
+    expected.update(CONFIG_CMDLINE='""', CONFIG_LOCALVERSION='"-nexus"', CONFIG_INITRAMFS_SOURCE='""')
+    expected.update(CONFIG_SERIAL_8250_NR_UARTS='32', CONFIG_SERIAL_8250_RUNTIME_UARTS='15')
+    errors = [f'{key}: expected {value}' for key, value in expected.items() if actual.get(key) != value]
+    # Kconfig omits hidden children when the parent subsystem is disabled.
+    forbidden = set(off).union('BLOCK MMC NET USB_SUPPORT MODULES MTD PSTORE MMC_BLOCK '
+                               'ROCKCHIP_MMC_VENDOR_STORAGE ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER'.split())
+    errors.extend(f'CONFIG_{key}: must be off' for key in sorted(forbidden)
+                  if actual.get('CONFIG_' + key, 'n') != 'n')
+    return errors
+
+
 if __name__ == '__main__':
-    if len(sys.argv) != 5:
-        sys.exit('expected resolved config and three fragments')
     try:
-        errors = check(Path(sys.argv[1]), list(map(Path, sys.argv[2:])))
+        if len(sys.argv) == 3 and sys.argv[1] == '--isolated':
+            errors = isolated(Path(sys.argv[2]))
+        elif len(sys.argv) == 5:
+            errors = check(Path(sys.argv[1]), list(map(Path, sys.argv[2:])))
+        else:
+            sys.exit('expected resolved config and three fragments, or --isolated CONFIG')
     except (OSError, ValueError) as error:
         sys.exit(str(error))
     if errors:

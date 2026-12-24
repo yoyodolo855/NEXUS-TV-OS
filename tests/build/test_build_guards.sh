@@ -130,3 +130,35 @@ echo keep > "dt/$board.dtb"
 reject "${dt[@]}" dt
 grep -Fxq keep "dt/$board.dtb"
 echo 'Build wrapper tests: PASS'
+echo unrelated > wrong.gz
+reject bash "$root/scripts/build/smoke-packed.sh" kernel fixture old/arch/arm64/boot/Image wrong.gz smoke
+grep -q 'wrong.gz: FAILED' result
+[[ ! -e smoke ]]
+echo 'Packed ramdisk rejection: PASS'
+
+cat > console.dts <<'DTS'
+/dts-v1/;
+/ {
+  compatible = "nexus,x88pro20", "rockchip,rk3566";
+  aliases { serial2 = &uart2; };
+  chosen { bootargs = "earlycon=uart8250,mmio32,0xfe660000 console=ttyFIQ0"; };
+  pinctrl { uart2 { pins: uart2m0-xfer { rockchip,pins = <0 24 1 42 0 25 1 42>; }; }; };
+  uart2: serial@fe660000 { compatible = "rockchip,rk3568-uart", "snps,dw-apb-uart";
+    reg = <0 0xfe660000 0 0x100>; reg-shift = <2>; reg-io-width = <4>; status = "disabled"; pinctrl-0 = <&pins>; };
+  fiq-debugger { status = "okay"; rockchip,serial-id = <2>; rockchip,baudrate = <1500000>; pinctrl-0 = <&pins>; };
+};
+DTS
+console=(bash "$root/scripts/build/diagnostic-console.sh" source.dtb lab.dtb)
+for edit in 's/1500000/115200/' 's/0 24/0 23/' 's/serial2/serial3/' 's/ttyFIQ0/ttyS0/' '/fiq-debugger/s/<&pins>/<99>/' '/reg =/s/fe660000/fe650000/'; do
+  sed "$edit" console.dts | dtc -q -I dts -O dtb -o source.dtb
+  reject "${console[@]}"
+  [[ ! -e lab.dtb ]]
+done
+dtc -q -I dts -O dtb -o source.dtb console.dts
+"${console[@]}"
+[[ $(fdtget source.dtb /serial@fe660000 status) == disabled ]]
+[[ $(fdtget lab.dtb /serial@fe660000 status) == okay ]]
+[[ $(fdtget lab.dtb /fiq-debugger status) == disabled ]]
+[[ $(fdtget lab.dtb /chosen stdout-path) == serial2:1500000n8 ]]
+reject "${console[@]}"
+echo 'Lab UART ownership: PASS'

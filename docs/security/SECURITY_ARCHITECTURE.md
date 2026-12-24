@@ -26,6 +26,44 @@ Use a fresh output directory under an existing parent. Expect `X88_CONFIG_DONE` 
 
 The offline module test uses the pinned kernel's `sign-file`, a one-day disposable RSA certificate, a temporary key on tmpfs and copies of the four modules. OpenSSL verifies detached CMS against that certificate and rejects altered content. No module is loaded. The VM has swap; this test environment is unsuitable for production keys.
 
+## Isolated diagnostic profile (host only)
+
+Keep this experiment separate from the Android kernel and the earlier diagnostic
+build. Starting with the resolved diagnostic `.config` whose digest is pinned
+in the wrapper, use fresh output paths on the Linux build host:
+
+```bash
+bash scripts/build/build-isolated-diagnostic.sh "$KERNEL" "$BASE/.config" "$OUT"
+python3 -I -B scripts/build/check-x88-config.py --isolated "$OUT/.config"
+bash scripts/build/build-diagnostic-ramdisk.sh "$KERNEL" "$RAM"
+bash scripts/build/boot-layout-lab.sh "$KERNEL" "$OUT/arch/arm64/boot/Image" "$RAM/ramdisk.cpio.gz" "$LAB" uart2
+python3 -I -B scripts/build/check-boot-memory.py "$LAB/layout.img"
+```
+
+The last command must return 1 (placement blocked); 2 means malformed input.
+The following independent check boots extracted payloads with the QEMU virt DT:
+
+```bash
+bash scripts/build/smoke-packed.sh "$KERNEL" "$LAB" "$OUT/arch/arm64/boot/Image" "$RAM/ramdisk.cpio.gz" "$SMOKE"
+```
+
+The resolved config must omit block devices, MMC, MTD, USB, PCI, networking,
+modules, vendor storage, pstore and watchdog support, retain serial consoles,
+initramfs support and hardening, and specify empty built-in boot arguments and
+initramfs source. Parent dependencies can hide disabled Kconfig symbols. The
+existing Python checker rejects duplicate declarations and enabled children;
+shell drives the BSP's native `scripts/config` and a two-job LLVM build. These
+host-only checks reuse the existing tools without adding runtime dependencies.
+Disabling media also requires excluding the Samsung DCPHY and RGB13H LED
+drivers, which use V4L2 fields absent from the reduced configuration.
+
+The ramdisk build checks ARM64 static PIE layout, separate executable and
+writable loads, a non-executable stack, RELRO and the three-entry archive.
+The packed smoke test accepts only the reviewed compressed ramdisk digest.
+Review source, compiler, ELF permissions, archive contents and reproducibility
+before changing that pin. Neither a config match nor an emulator pass verifies
+the loader, the final DT, write isolation on hardware, or a safe return path.
+
 ## Stock baseline (CONFIRMED, inventory E4, 2026-12-20)
 
 | Feature | Stock value | NEXUS target |

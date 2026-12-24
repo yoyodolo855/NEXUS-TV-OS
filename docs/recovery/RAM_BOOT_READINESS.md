@@ -78,6 +78,21 @@ three E6 memory banks and the four static stock reservation tuples (CMA,
 ramoops, DRM logo and LUT). A region spanning a bank hole fails even if its
 endpoints fall in RAM. Dynamic carveouts and handoff lifetimes are unknown.
 
+### Diagnostic console (offline only)
+
+The original lab tree keeps `ttyFIQ0` and disables UART2, while the reduced
+kernel omits FIQ debugger. E6 and the compiled board tree both assign the FIQ
+debugger and UART2 the same pin group (GPIO0 offsets 24 and 25, function 1),
+serial ID 2 and debugger speed 1500000. Compare phandles within each tree only.
+The pinned `8250_dw.c` reads the serial alias and `8250_core.c` uses its line
+on Rockchip. The optional `uart2` packing profile checks the source mappings,
+disables the debugger, enables UART2 and selects `ttyS2,1500000n8` in the lab
+copy. Omitting the profile preserves the original packing experiment.
+
+The DT cannot confirm the physical header, voltage, loader fixups, console
+registration or usable output. QEMU uses PL011 and a different tree. Require
+passive observation of stock startup before considering any board trial.
+
 ## Persistent effects to exclude
 
 [E6](../hardware/HARDWARE_INVENTORY.md#stock-revisit-e6) also places the stock

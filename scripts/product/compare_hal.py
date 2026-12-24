@@ -59,6 +59,12 @@ PROFILES = {
         (ALLOC, '1', 'default'), (COMPOSER, '2', 'default'),
         (MAPPER, '4.0', 'default'), (C2, '1.1', 'default'),
     ],
+    # Interface design probes only. No provider or product is implied.
+    'launch17_probe': [
+        (ALLOC, '2', 'default'), (COMPOSER, '4', 'default'),
+        (('native', 'mapper', ''), '5.0', 'default'),
+        (('aidl', 'media.c2', 'IComponentStore'), '1', 'default'),
+    ],
 }
 
 
@@ -126,7 +132,8 @@ def main():
     profiles = {}
     for name, probes in PROFILES.items():
         profiles[name] = [
-            dict(format=key[0], package='android.hardware.' + key[1], interface=key[2],
+            dict(format=key[0], package=key[1] if key[0] == 'native' else 'android.hardware.' + key[1],
+                 interface=key[2],
                  version=version, instance=instance,
                  levels={level: compare(rows, key, version, instance) for level, rows in ROWS.items()})
             for key, version, instance in probes

@@ -38,6 +38,14 @@ class ComparisonTest(unittest.TestCase):
         self.assertEqual([r['levels']['202604'] for r in profiles['proposed_sdk14']],
                          ['listed', 'outside-range', 'no-row', 'no-row'])
 
+    def test_launch_probe_is_distinct_from_sdk(self):
+        probes = json.loads(self.cli().stdout)['profiles']['launch17_probe']
+        self.assertEqual([r['levels']['202604'] for r in probes], ['listed'] * 4)
+        self.assertEqual([r['levels']['8'] for r in probes],
+                         ['listed', 'outside-range', 'listed', 'no-row'])
+        self.assertEqual((probes[2]['format'], probes[2]['package'], probes[2]['interface']),
+                         ('native', 'mapper', ''))
+
     def test_versions_and_instances(self):
         rows = hal.ROWS['8']
         self.assertEqual(hal.compare(rows, hal.MAPPER, '4.0', None), 'instance-unknown')

@@ -127,6 +127,14 @@ It does not resolve merged matrices, inheritance, backward compatibility,
 mandatory services, kernel rules or runtime registration. A missing row is a
 review finding. The build and runtime gates below remain open.
 
+`launch17_probe` separately checks allocator V2, composer3 V4, native mapper
+5.0 and AIDL Codec2 V1 with example `default` instances. These four rows are
+listed at 202604. The [pinned interface tree](https://github.com/LineageOS/android_hardware_interfaces/tree/a0221f11248a924532444fc7de85d41998b9fe1e)
+provides AIDL definitions and `graphics/mapper/stable-c` provider utilities.
+This identifies interfaces to evaluate if new providers are needed. No RK3566
+implementation or 6.1 launch compatibility is implied. `--require-sdk` always
+evaluates the original Android 14 proposal, independently of this probe.
+
 Use the [Hardkernel 6.1.172 pin](https://github.com/hardkernel/linux/tree/3d9a2eac47af7496d54715c33045d89e9a27213b), `rockchip_defconfig` + `android-14.config` + [NEXUS fragment](../../kernel/configs/nexus_x88pro.config), and the matching DT and modules. This differs from Radxa's kernel above. Preserve the resolved `.config`, kernel release, compiler and module vermagic. Verify Binder, SELinux, DMA-BUF heaps, VOP2/HDMI, chosen GPU driver, MPP/RKVDEC2, IOMMU and SDIO modules against the actual build. [Compile evidence](../kernel/KERNEL_EVALUATION.md) establishes neither ACK/KMI compliance nor runtime operation.
 
 For a genuine Android 14 vendor baseline evaluate **target FCM 8** and its kernel requirements. [Lineage 17 build rules](https://github.com/LineageOS/android_hardware_interfaces/blob/a0221f11248a924532444fc7de85d41998b9fe1e/compatibility_matrices/Android.bp) and [AOSP QPR2 rules](https://android.googlesource.com/platform/hardware/interfaces/+/ad6c3f901a7d9bcd7129c59c6b2bd59348c8e356/compatibility_matrices/Android.bp) associate matrix 8 with `kernel_config_u_6.1` or 5.15; matrix 202604 lists `kernel_config_c_6.18`. The 6.1 proposal depends on the upgrade path. Document real first API, vendor target and kernel FCM separately; never lower levels to silence failures. Check the generated matrices and actual kernel version/config at each stage.

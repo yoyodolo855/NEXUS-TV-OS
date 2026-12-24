@@ -12,9 +12,22 @@ cc -O2 -o gen_init_cpio "$kernel/usr/gen_init_cpio.c"
 aarch64-linux-gnu-gcc -Os -Wall -Wextra -Werror -static-pie -s -fstack-protector-strong \
   -D_FORTIFY_SOURCE=2 -Wl,-z,now,-z,relro,-z,noexecstack \
   -o init "$root/device/nexus/rk3566_x88pro/diagnostic/init.c"
-aarch64-linux-gnu-readelf -h init | grep 'Machine:.*AArch64'
-aarch64-linux-gnu-readelf -l init > program-headers.txt
-if grep -q INTERP program-headers.txt; then echo 'Unexpected dynamic loader' >&2; exit 1; fi
+export LC_ALL=C
+aarch64-linux-gnu-readelf -h init > elf-header.txt
+grep 'Machine:.*AArch64' elf-header.txt
+grep 'Type:.*DYN ' elf-header.txt
+aarch64-linux-gnu-readelf -lW init > program-headers.txt
+awk '
+  $1 == "INTERP" { bad = 1 }
+  $1 == "GNU_RELRO" { relro++ }
+  $1 == "GNU_STACK" { stack++; if ($7 != "RW" || NF != 8) bad = 1 }
+  $1 == "LOAD" {
+    if ($7 == "R" && $8 == "E" && NF == 9) code++
+    else if ($7 == "RW" && NF == 8) data++
+    else if ($7 != "R" || NF != 8) bad = 1
+  }
+  END { exit (bad || !code || !data || stack != 1 || relro != 1) }
+' program-headers.txt || { echo 'Unexpected init segment permissions or loader' >&2; exit 1; }
 touch -d @0 init
 cat > list <<'EOF'
 dir /dev 0755 0 0

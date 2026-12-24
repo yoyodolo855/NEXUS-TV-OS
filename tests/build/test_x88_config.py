@@ -40,3 +40,24 @@ class ConfigTests(unittest.TestCase):
             with self.subTest(text=text[:20]), self.assertRaises(ValueError):
                 self.config.write_text(text)
                 x88.check(self.config, self.fragments)
+
+    def test_isolated_profile(self):
+        names = '''ARM64 ARCH_ROCKCHIP BLK_DEV_INITRD RD_GZIP BINFMT_ELF SERIAL_AMBA_PL011_CONSOLE
+            SERIAL_8250_CONSOLE SERIAL_8250_DW SERIAL_EARLYCON FORTIFY_SOURCE SLAB_FREELIST_HARDENED
+            INIT_ON_ALLOC_DEFAULT_ON SECURITY_DMESG_RESTRICT RANDOMIZE_KSTACK_OFFSET_DEFAULT'''
+        good = ''.join(f'CONFIG_{key}=y\n' for key in names.split())
+        good += 'CONFIG_CMDLINE=""\nCONFIG_LOCALVERSION="-nexus"\nCONFIG_INITRAMFS_SOURCE=""\n'
+        good += 'CONFIG_SERIAL_8250_NR_UARTS=32\nCONFIG_SERIAL_8250_RUNTIME_UARTS=15\n'
+        self.config.write_text(good)
+        self.assertEqual(x88.isolated(self.config), [])
+        for key in ('BLOCK', 'NET', 'MODULES', 'PSTORE', 'USB_SUPPORT', 'MMC_BLOCK',
+                    'ROCKCHIP_MMC_VENDOR_STORAGE', 'ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER'):
+            for state in ('y', 'm'):
+                self.config.write_text(good + f'CONFIG_{key}={state}\n')
+                self.assertIn(f'CONFIG_{key}: must be off', x88.isolated(self.config))
+        for old, new in [('CONFIG_CMDLINE=""', 'CONFIG_CMDLINE="root=/dev/mmcblk2"'),
+                         ('CONFIG_INITRAMFS_SOURCE=""', 'CONFIG_INITRAMFS_SOURCE="extra.cpio"'),
+                         ('CONFIG_SERIAL_8250_RUNTIME_UARTS=15', 'CONFIG_SERIAL_8250_RUNTIME_UARTS=2'),
+                         ('CONFIG_FORTIFY_SOURCE=y', ''), ('CONFIG_RD_GZIP=y', 'CONFIG_RD_GZIP=n')]:
+            self.config.write_text(good.replace(old, new))
+            self.assertTrue(x88.isolated(self.config))

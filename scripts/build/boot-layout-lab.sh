@@ -13,7 +13,11 @@ cd "$out"
 echo "ffc5c236f742b6f22a27e6c522f8d6571f5dd4f02d95f3ed4fffabb86b29afac  $kernel/scripts/mkbootimg" | sha256sum -c -
 echo "a44445f675d446809a5ac582056080d5bf1c1f52c1a3a9b7739a759c3c7a19cc  $kernel/scripts/resource_tool.c" | sha256sum -c -
 bash "$root/scripts/build/build-nexus-dtb.sh" "$kernel" dt >dt.log 2>&1
-cp dt/rk3566-nexus-x88pro.dtb rk-kernel.dtb
+case ${5:-original} in
+  original) cp dt/rk3566-nexus-x88pro.dtb rk-kernel.dtb ;;
+  uart2) bash "$root/scripts/build/diagnostic-console.sh" dt/rk3566-nexus-x88pro.dtb rk-kernel.dtb ;;
+  *) echo 'Expected original or uart2 console profile' >&2; exit 2 ;;
+esac
 # Isolate storage and wireless nodes in the lab copy only.
 for node in sdhci@fe310000 dwmmc@fe000000 dwmmc@fe2b0000 dwmmc@fe2c0000 vendor-storage \
   wireless-wlan wireless-bluetooth ethernet@fe010000 usbdrd usbhost usb@fd800000 usb@fd840000 \

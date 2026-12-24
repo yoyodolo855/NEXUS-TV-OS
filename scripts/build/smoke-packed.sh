@@ -9,6 +9,9 @@ image=$(realpath "${3:?original diagnostic Image}")
 ram=$(realpath "${4:?original initramfs}")
 out=${5:?fresh output path}
 bash "$root/scripts/build/check-kernel-tree.sh" "$kernel"
+# Only execute the reviewed diagnostic ramdisk. Comparing to a caller-provided
+# file alone cannot distinguish an unrelated init from our console probe.
+echo "fc7957529e3d94b05264c968ddbcf7f2e8b5147a3de07cc3a052a2bcb904df33  $ram" | sha256sum -c -
 echo "a9d260978a63bd06a24b6347e7dee8a28ff96639793caea15dff6aa491316308  $kernel/scripts/unpack_bootimg" | sha256sum -c -
 mkdir -- "$out"
 cd "$out"
