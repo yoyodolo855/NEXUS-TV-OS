@@ -4,6 +4,7 @@
 
 - Read the [engineering policy](docs/project/ENGINEERING_POLICY.md) (device safety, evidence, licensing) and [SECURITY.md](SECURITY.md).
 - Check [PROJECT_STATUS.md](PROJECT_STATUS.md) and [ROADMAP.md](ROADMAP.md) for the current phase and open work.
+- Before each work package, inspect the relevant installed skills and plugins. Record the language choice and why it fits the component's performance, responsiveness, security and platform boundary.
 
 ## Branches and commits
 
@@ -27,4 +28,5 @@
 ## Documentation
 
 - Every hardware statement needs evidence and a confidence level.
+- Every new service, tool, app module and parser needs a language review. Consider Rust first for memory safety, concurrency and low-overhead native work; preserve required Android, kernel and vendor ABIs when another language is the correct boundary.
 - Every user-facing command needs: what it does, where to run it, expected output, what to do on failure.

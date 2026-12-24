@@ -53,6 +53,38 @@ Results use only: **PASS / FAIL / NOT TESTED / NOT SUPPORTED / BLOCKED**, with d
 - Signing keys live outside the repository; see [KEY_MANAGEMENT.md](../security/KEY_MANAGEMENT.md) and [ADR-006](../architecture/ADR-006-release-signing.md).
 - Never commit firmware images, partition dumps or raw inventory archives.
 
+## 4a. Language, performance and tool selection
+
+- For every new component, refactor, build tool, service, app module,
+  diagnostic or host utility, record a short language and implementation review
+  before coding. Consider Rust, C++, Kotlin, Java, Python and shell according to
+  the component's ABI, latency, memory, portability, available toolchain and
+  security requirements.
+- Rust is the default first candidate for new security-sensitive, concurrent,
+  parsing, networking, update, maintenance-service and host-tool code. Prefer a
+  small Rust boundary when it improves memory safety or responsiveness without
+  forcing an unnecessary kernel, bootloader or Android framework rewrite.
+- Use C or C++ when an existing kernel, Rockchip, Android NDK, graphics, media
+  or firmware ABI requires it. Keep the boundary narrow, validate inputs and
+  add tests. Do not rewrite stable code solely because it is written in C or
+  C++.
+- Use Kotlin or Java for Android framework and UI integration when that is the
+  supported platform contract. Move performance-critical or security-sensitive
+  native parts to Rust only when the JNI/NDK boundary, packaging, debugging and
+  measured benefit justify the added complexity.
+- Use Python and shell for orchestration, inventory, reproducibility checks and
+  offline analysis where their startup and runtime costs are acceptable. Do not
+  use them for long-running privileged services when a safer compiled boundary
+  is practical.
+- Every language choice must include a failure model, resource budget, test
+  plan, licensing review and a fallback or migration boundary. A faster
+  language alone is not evidence of better performance; measure it on the
+  target or a clearly identified emulator.
+- At the start of each work package, inspect the installed skills and plugins
+  and use the suitable ones for architecture, security, implementation,
+  accessibility, testing, performance and documentation. Skills and plugins
+  guide the work; they do not replace source review, tests or hardware evidence.
+
 ## 5. Proprietary binaries
 
 - Never commit proprietary blobs (Rockchip rkbin, Mali userspace, Realtek firmware, Google GMS) unless redistribution is explicitly permitted and recorded in `vendor/licenses/`.
