@@ -6,14 +6,14 @@
 
 ## Context
 
-- The stock box runs a Rockchip Android 11 SDK build. The partition layout is reported as non-A/B (S2, metajemo/x88pro-android16, REPORTED). This unit's A/B status is UNKNOWN until the inventory `boot_props` and `partitions` sections are parsed (T21).
+- The stock Android 11 layout is [confirmed non-A/B](../hardware/PARTITION_ANALYSIS.md). Require recovery-based OTA verification unless a different layout is independently proven.
 - Android verifies OTA packages by signature. update_engine (A/B) and recovery (non-A/B) reject packages not signed with the key built into the image. The download URL only decides where packages come from. The signature decides what the box accepts.
 - The project repository `yoyodolo855/NEXUS-TV-OS` is public. A box can download its GitHub Release assets and raw files without a token, so no credential is stored on the box.
 - Rockchip boot chain: BootROM, then idbloader (DDR init + SPL from rkbin), then U-Boot + trust (TF-A, OP-TEE), then boot/vbmeta. A bad idbloader or U-Boot write leaves only MaskROM recovery (rkdeveloptool over USB). [Engineering policy: device safety](../project/ENGINEERING_POLICY.md#1-device-safety) forbids touching bootloader partitions until backup, verified layout, tested recovery and rollback exist.
 
 ## Decision
 
-1. **Update client:** LineageOS Updater (`LineageOS/android_packages_apps_Updater`, Apache-2.0, branch `lineage-24.0`, pinned `e04a2632…` in `docs/research/SOURCES.md`). It reads a JSON build list from the URL in the `lineage.updater.uri` system property or the `updater_server_url` resource, downloads the package, checks SHA-256 and hands it to update_engine. Rename the package and set the URL at build time. The user cannot change the URL.
+1. **Update client:** evaluate LineageOS Updater (`LineageOS/android_packages_apps_Updater`, Apache-2.0, branch `lineage-24.0`, pinned `e04a2632…` in `docs/research/SOURCES.md`). Build in the project URL, verify package integrity and test recovery handoff. A/B payload signing alone cannot validate this path.
 2. **Channel:** the main repository hosts the signed OTA zips as GitHub Release assets and the JSON build list. The box fetches the JSON from a fixed `raw.githubusercontent.com` path of this repository and the zips from Release asset URLs. These URLs are the only update source compiled into the image.
 3. **Trust:** every OTA is signed with the project OTA release key (`sign_target_files_apks` + `ota_from_target_files`), and images are covered by AVB with the project AVB key. Private keys never enter the repository or the build server (ADR-006, `docs/security/KEY_MANAGEMENT.md`). The OTA certificate and AVB public key are committed once generated.
 4. **No other update paths:** remove the Rockchip vendor OTA app (`RKUpdateService` or similar; confirm the name from the inventory package list) and ship no Google update client (D5). Sideload via recovery stays available for maintainer recovery only.
@@ -34,7 +34,7 @@
 
 ## Consequences
 
-- Security comes from the signing keys, not from secrecy. A leaked OTA or AVB key lets an attacker sign updates; rotation needs a new image signed with both keys (RISKS.md R18).
+- A leaked signing key threatens the corresponding trust chain. Suspend publishing and follow the role-specific [rotation plan](../security/KEY_MANAGEMENT.md) (R18).
 - GitHub availability decides update availability. Signed packages could be mirrored without loss of trust if this changes.
 - No automatic bootloader fixes. Bootloader security fixes need a manual, maintainer-approved procedure.
 

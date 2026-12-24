@@ -17,5 +17,9 @@ jobs:
         run: |
           bash tests/build/test_build_guards.sh
           bash tests/host/test_inventory_stdin.sh
+          bash tests/host/test_frame_pacing.sh
+          for suite in host product recovery; do
+            python3 -B -m unittest discover -s "tests/$suite" -v
+          done
       - name: Detached signing test (throw-away keys)
         run: sh tests/signing/test_detached_signing.sh

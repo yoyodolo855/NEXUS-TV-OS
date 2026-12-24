@@ -10,9 +10,8 @@ No keys exist yet. The design is ADR-006 (`docs/architecture/ADR-006-release-sig
 
 ## Where keys live
 
-- Release keys are generated and stored **only on the maintainer's Android phone**, as passphrase-encrypted PKCS#8 files. The passphrase is never written to the repository or to any machine.
-- Private keys are **never** placed on the build server or in CI (GitHub Actions secrets included). The build server sends only the digests to be signed; the phone returns signatures (ADR-006, hash-only signing).
-- Backups: one encrypted copy on the build server (`chmod 600`, private folder) and one on offline media (USB stick or SD card). Both are useless without the passphrase. Losing all copies, or the passphrase, means existing boxes can no longer be updated without a reflash.
+- Production keys must be generated inside an independent signing service with non-exportable keys and separate roles. The VM automates requests under [ADR-006](../architecture/ADR-006-release-signing.md). No production private key or reusable signing credential belongs on the VM, phone or CI.
+- Require provider-supported secure replication or wrapped HSM backups with separate custodians. Restore in isolation and compare public fingerprints before relying on a key. Loss of the trust root can require physical recovery.
 
 ## What the repository holds
 
@@ -22,7 +21,7 @@ No keys exist yet. The design is ADR-006 (`docs/architecture/ADR-006-release-sig
 
 ## Rotation and revocation
 
-AVB and OTA keys are rotated by shipping one update signed with the old key that carries the new public keys. A leaked key must be rotated immediately (RISKS.md R18). The detailed procedure is written together with the signing helpers (ADR-006, implementation steps).
+On suspected compromise suspend releases, revoke access and review the independent audit log. Test recovery OTA certificate transitions, APK signing lineage and APEX key changes separately. AVB root replacement depends on bootloader support; an OTA alone may be insufficient. No rotation path has been proven on this box.
 
 ## Repository access keys
 

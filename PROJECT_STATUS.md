@@ -13,7 +13,7 @@ Updated: 2026-12-24 · Phase: **1 (hardware research) in progress; Phase 2 recov
 | Maintenance app | ADR-003 **Proposed**: SD Maid SE fork + security check (D13) |
 | Sourcing | ADR-004 **Accepted (direction)**: stock is reference only; LineageOS ATV + Rockchip 6.1 + open TF-A + rtw88 + Codec2/MPP; GPU track (Panfrost vs Mali) by test |
 | Build infrastructure | ADR-005 **Accepted**: builds run on a remote Linux build server and CI; no keys on any builder |
-| Release signing | ADR-006 **Accepted**: detached signing, keys kept off the build server (D19). Helper scripts written; end-to-end test with throw-away keys **PASS**. Real keys not generated yet |
+| Release signing | D20: [automated VM AVB rehearsal](scripts/signing/README.md) passed with a disposable key including rejection of modified data. Production blocked on independent authorization and key custody. |
 | Frame-pacing investigation | Plan + read-only script written; NOT TESTED on box |
 | Backup / recovery | **Stock backup verified 2026-12-22** (excludes userdata and RPMB; [BACKUP_RECORD](docs/recovery/BACKUP_RECORD.md)). **Partition restore tested on `misc`: PASS.** Loader-mode / MaskROM restore NOT TESTED |
 | Kernel | Hardkernel `rk35_14.0.0_master` (6.1) + NEXUS config fragment: **compile PASS** (`6.1.172-nexus`). RTL8821CS Wi-Fi: rtw88 SDIO out-of-tree modules **compile PASS**. Bluetooth path open. Boot NOT TESTED ([KERNEL_EVALUATION](docs/kernel/KERNEL_EVALUATION.md)) |
@@ -24,5 +24,5 @@ Updated: 2026-12-24 · Phase: **1 (hardware research) in progress; Phase 2 recov
 
 1. Verify recovery and resolve which DTB the loader uses. A RAM-only kernel + DTB trial still needs maintainer approval and UART or HDMI observation.
 2. Bluetooth: [H5 object compilation passed](docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth). Verify the controller revision and firmware source. The pinned kernel lacks both UART ID and DT matches for RTL8821CS.
-3. Generate the real release keys on the signing device (ADR-006 step 2).
+3. Resolve [platform dependencies](docs/android/PLATFORM_BRINGUP.md), verify Bifrost support and satisfy [production signing gates](docs/architecture/ADR-006-release-signing.md) before generating release keys.
 4. Read root-only kernel data (`/proc/config.gz`, clocks, iomem) in a read-only `adb root` run.

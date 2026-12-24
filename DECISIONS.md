@@ -6,7 +6,7 @@
 | D2 | 2026-12-18 | Inventory tool runs commands from one sections file, sent base64-encoded through `adb shell`; nothing is pushed to the device | No device writes; one source of truth for Linux and Windows; easy to audit | scripts/device/inventory-sections.txt |
 | D3 | 2026-12-18 | Repository write access through a per-repository SSH deploy key | Narrowest scope; revocable; no long-lived tokens | Repository settings |
 | D4 | 2026-12-18 | Rockchip 5.10 kernels are excluded as the final Android 17 kernel | android12/13-5.10 unsupported in Android 17 QPR1+ | source.android.com android-common page |
-| D5 | 2026-12-18 | The project ships without GMS / Play Store | Needs a Google licence and certification | docs/android/GMS_AND_PLAY_STORE.md |
+| D5 | 2026-12-24 | Minimal base; Play and required dependencies only in an authorized licensed profile | Needs a Google licence and certification | docs/android/GMS_AND_PLAY_STORE.md |
 | D6 | 2026-12-20 | Keep the vendor Mali Bifrost + Rockchip MPP/RKVDEC2 stack as default until a tested replacement exists | Works on stock (maintainer ADB diagnostics); mainline has no RK3566 HEVC/VP9 decode | docs/research/SOURCES.md |
 | D7 | 2026-12-20 | ~~Proposed: BSP 6.1 first, then 6.6~~ **Superseded by D11** (6.6 step dropped) | 6.6 EOL 2028-07-01 is earlier than 6.1 EOL 2029-07-01 | docs/architecture/ADR-001-platform-strategy.md |
 | D8 | 2026-12-20 | Evidence classes: CONFIRMED / REPORTED / INFERRED / UNKNOWN / CONFLICTING (INFERRED replaces LIKELY) | Clearer than LIKELY; separates derived facts from guesses | docs/project/ENGINEERING_POLICY.md |
@@ -20,4 +20,5 @@
 | D16 | 2026-12-21 | ~~ADR-002 Q1: separate low-profile public releases repository~~ **Superseded by D18** | Signing, not secrecy, protects the box | docs/architecture/ADR-002-update-channel.md |
 | D17 | 2026-12-21 | **Accepted:** rewrite weak parts on evidence; Rust first for new code; kernel Rust drivers deferred to a 6.12+ kernel; closed DDR blob cannot be rewritten | Memory safety; only rewrite where evidence shows a weakness | ADR-004 "Rewrite policy" |
 | D18 | 2026-12-22 | **Accepted:** one public repository hosts source, documentation and signed releases (GitHub Release assets + JSON build list) | One place to maintain; larger free CI runners for public repositories; security comes from signatures and the AVB rollback index | docs/architecture/ADR-002-update-channel.md |
-| D19 | 2026-12-22 | **Accepted:** detached release signing; private keys are generated and kept encrypted on the maintainer's phone, never on the build server or CI; the build server sends only digests to sign | A compromised build server cannot sign releases on its own | docs/architecture/ADR-006-release-signing.md |
+| D19 | 2026-12-22 | Phone signing superseded by D20 | Owner requested automation | ADR-006 |
+| D20 | 2026-12-24 | VM orchestrates automated signing; independent authorization and key custody required for production | Shared host cannot be the sole release authority | docs/architecture/ADR-006-release-signing.md |

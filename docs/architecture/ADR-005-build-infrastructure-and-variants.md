@@ -33,7 +33,7 @@ Sources: GitHub Docs "GitHub-hosted runners" and "Actions limits" and "Actions r
 1. **GitHub is the storage and the control panel.** Source, build scripts and workflows live in the repository. Releases (signed OTA zips) are published as GitHub Release assets of the same repository (ADR-002).
 2. **GitHub Actions builds the small parts:** kernel + DTB, U-Boot + TF-A, the maintenance app, and all checks.
 3. **Full Android builds** run on the project build server, or on foss.crave.io if access is granted. A rented larger server is the fallback if the build server is too slow.
-4. **Signing keys never go to any builder** (build server or CI). Builds are unsigned or test-signed; release signing follows ADR-006.
+4. **Production signing keys never go to any builder** (build server or CI). The VM orchestrates signing under independent policy (D20, ADR-006). Only disposable AVB rehearsal is operational.
 
 ## One image for all board variants
 

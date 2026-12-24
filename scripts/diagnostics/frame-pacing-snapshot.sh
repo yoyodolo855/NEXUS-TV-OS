@@ -5,28 +5,49 @@
 # no files: output goes to the terminal only.
 #
 # Usage: frame-pacing-snapshot.sh [seconds=60] [adb-serial]
-set -eu
-SECS=${1:-60}
-case "$SECS" in ''|*[!0-9]*) echo "seconds must be a whole number" >&2; exit 2 ;; esac
+set -euo pipefail
+export LC_ALL=C
+SECS=${1-60}
+if [[ ! $SECS =~ ^[0-9]+$ || $SECS =~ ^0+$ ]]; then
+  echo 'seconds must be a positive whole number' >&2
+  exit 2
+fi
 ADB=(adb)
 [ -n "${2:-}" ] && ADB=(adb -s "$2")
 
 read_counters() {
-  "${ADB[@]}" shell dumpsys SurfaceFlinger 2>/dev/null | awk '
-    /Total missed frame count:/ {t=$NF}
-    /HWC missed frame count:/   {h=$NF}
-    /GPU missed frame count:/   {g=$NF}
-    END {printf "%s %s %s\n", t+0, h+0, g+0}'
+  "${ADB[@]}" shell dumpsys SurfaceFlinger | awk '
+    { sub(/\r$/, "") }
+    $1 ~ /^(Total|HWC|GPU)$/ && $2 == "missed" && $3 == "frame" && $4 == "count:" {
+      # Reject values outside the exact integer range of double-precision awk.
+      if (NF != 5 || $5 !~ /^[0-9]+$/ || ($1 in value) || 9007199254740991 < $5) bad=1
+      value[$1]=$5
+    }
+    END {
+      if (bad || !("Total" in value && "HWC" in value && "GPU" in value)) exit 1
+      print value["Total"], value["HWC"], value["GPU"]
+    }' || { echo 'Failed to read SurfaceFlinger: missing or invalid counters or adb error' >&2; return 1; }
 }
 
 echo "== context"
 "${ADB[@]}" shell uptime
-"${ADB[@]}" shell dumpsys SurfaceFlinger 2>/dev/null | grep -iE 'refresh-rate|activeMode|usesClientComposition' | head -10
-"${ADB[@]}" shell 'cat /sys/class/thermal/thermal_zone*/temp' 2>/dev/null | tr '\n' ' '; echo " (thermal, milli-degC)"
+# Drain the entire dump so truncating optional context cannot cause SIGPIPE.
+"${ADB[@]}" shell dumpsys SurfaceFlinger | awk '
+  tolower($0) ~ /refresh-rate|activemode|usesclientcomposition/ && n++ < 10'
+"${ADB[@]}" shell 'cat /sys/class/thermal/thermal_zone*/temp' | tr '\n' ' '; echo " (thermal, milli-degC)"
 
-read -r t1 h1 g1 < <(read_counters)
+first=$(read_counters)
+read -r t1 h1 g1 <<< "$first"
 echo "== counters at start: total=$t1 hwc=$h1 gpu=$g1 ; waiting ${SECS}s (keep the screen idle)"
 sleep "$SECS"
-read -r t2 h2 g2 < <(read_counters)
+last=$(read_counters)
+read -r t2 h2 g2 <<< "$last"
 echo "== counters at end:   total=$t2 hwc=$h2 gpu=$g2"
-echo "== missed per minute: total=$(( (t2-t1)*60/SECS )) hwc=$(( (h2-h1)*60/SECS )) gpu=$(( (g2-g1)*60/SECS ))"
+if (( 10#$t2 < 10#$t1 || 10#$h2 < 10#$h1 || 10#$g2 < 10#$g1 )); then
+  echo 'SurfaceFlinger counter decreased (reset or wrap); discard this interval' >&2
+  exit 1
+fi
+awk -v seconds="$SECS" '
+  { printf "== missed per minute: total=%.3f hwc=%.3f gpu=%.3f\n",
+      ($4-$1)*60/seconds, ($5-$2)*60/seconds, ($6-$3)*60/seconds }
+' <<< "$first $last"
