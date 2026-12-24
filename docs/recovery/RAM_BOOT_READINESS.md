@@ -29,6 +29,14 @@ Separately from the source review, inspected the first U-Boot payload at byte `0
 
 At that stored kernel address, the 35,956,744-byte baseline file alone spans `[0x00a80000, 0x02cca808)`. This intersects the reference download range starting at `0x00c00800`. This comparison excludes BSS, relocation and alignment. Do not try to resolve the uncertainty by changing the bootloader environment.
 
+### ARM64 placement screen
+
+Run `python3 -I -B scripts/build/check-boot-memory.py /path/to/layout.img` on the build host. This offline check intentionally exits **1 (blocked)** after reporting the two hypotheses, or **2** for malformed or unsupported inputs. It cannot authorize boot. It checks uncompressed ARM64 files in this board's Android v2 format only. It uses the larger of file and effective image size and treats touching ranges as disjoint.
+
+The [ARM64 boot protocol](https://github.com/hardkernel/linux/blob/3d9a2eac47af7496d54715c33045d89e9a27213b/Documentation/arm64/booting.rst#L134-L139) requires the kernel at `text_offset` from a 2 MiB aligned base. With the stored `kernel_addr_r` unchanged, the stock `text_offset=0x80000` aligns, but the new baseline's `text_offset=0` fails. The baseline requires 36,962,304 bytes for the kernel, beyond its 35,956,744-byte file. Its hypothetical overlap with the staged 36,544,512-byte lab fixture is 35,387,392 bytes. The stock image also conflicts under the reference USB staging assumption. Normal stock boot from storage cannot validate this USB path.
+
+The offline inventory summary can compare an already collected `iomem_root` Kernel code range to the stored default and stock offset. Masked or missing ranges stay unknown. A running kernel address may differ from initial placement due to relocation. Neither that address nor absence of a warning settles USB staging.
+
 ## Persistent effects to exclude
 
 These are conditional source paths and review questions, **not observed writes on this unit**.

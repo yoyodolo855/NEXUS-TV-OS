@@ -111,6 +111,24 @@ def bluetooth_evidence(config: str, logs: list[str]) -> None:
                 versions == {('08', '000c', '8821')} if versions else None)
 
 
+def placement_evidence(iomem: str, logs: list[str]) -> None:
+    # Linux exposes the running kernel's map, not the earlier USB download buffer.
+    print('\n## Running stock kernel (never boot authorization)')
+    rows = re.findall(r'^\s*([0-9a-f]{8,16})-([0-9a-f]{8,16})\s*:\s*Kernel code\s*$',
+                      iomem, re.M | re.I)
+    ranges = {(int(a, 16), int(b, 16)) for a, b in rows}
+    if len(ranges) > 1:
+        print('- Kernel code start: CONFLICTING')
+    elif ranges and (pair := next(iter(ranges)))[0] > 0 and pair[1] > pair[0]:
+        compare('Kernel code start', 'stored kernel_addr_r', pair[0] == 0xa80000)
+        compare('Stock kernel offset', '512 KiB within 2 MiB', pair[0] % (2 << 20) == 0x80000)
+    else:
+        print('- Kernel code start: UNKNOWN (absent, masked or invalid)')
+    warning = any('kernel image misaligned at boot' in log.lower() for log in logs)
+    print('- Kernel alignment warning: ' + ('seen' if warning else 'UNKNOWN'))
+    print('- Active loader staging and relocation: UNKNOWN; require separate evidence.')
+
+
 def summarize(folder: Path) -> None:
     status = read_text(folder / 'section-status.txt')
     skipped = read_text(folder / 'skipped.txt')
@@ -149,6 +167,8 @@ def summarize(folder: Path) -> None:
     codecs = section('media_codecs_xml')
     bt = section('bluetooth')
     kernel_logs = [section('dmesg'), section('dmesg_root')]
+    iomem = section('iomem_root')
+    placement_evidence(iomem, kernel_logs)
 
     print('\n## Board identity')
     model = field(summary, 'model')

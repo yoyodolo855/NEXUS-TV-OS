@@ -5,22 +5,23 @@ import struct
 import unittest
 
 verify = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-boot-layout.py'))['verify']
+memory = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/check-boot-memory.py'))
 
 
 class LayoutTests(unittest.TestCase):
     def setUp(self):
-        kernel = bytes(56) + b'ARMd'
+        kernel = bytes(56) + b'ARMd' + bytes(4)
         ram = b'\x1f\x8btest'
         dt = bytes.fromhex('d00dfeed00000008')
         self.inputs = kernel, ram, dt
         image = self.image = bytearray(10240)
         image[:8] = b'ANDROID!'
-        struct.pack_into('<9I', image, 8, 60, 0x10008000, 6, 0x11000000, 1536,
+        struct.pack_into('<9I', image, 8, 64, 0x10008000, 6, 0x11000000, 1536,
                          0x10f00000, 0x10000100, 2048, 2)
         image[48:57] = b'NEXUS-LAB'
         image[64:76] = b'rdinit=/init'
         struct.pack_into('<IIQ', image, 1644, 1660, 8, 0x11f00000)
-        image[2048:2108] = kernel
+        image[2048:2112] = kernel
         image[4096:4102] = ram
         image[6144:6160] = bytes.fromhex('52534345000000000101010001000000')
         image[6656:6673] = b'ENTRrk-kernel.dtb'
@@ -32,6 +33,29 @@ class LayoutTests(unittest.TestCase):
 
     def test_layout(self):
         self.assertEqual(verify(self.image, *self.inputs), 10240)
+
+    def test_effective_memory(self):
+        struct.pack_into('<QQQ', self.image, 2056, 0, 36962304, 10)
+        report = memory['screen'](self.image)
+        self.assertIn('reference: kernel base fails 2 MiB alignment', report)
+        self.assertIn('reference: kernel/staged image overlap: 10240 bytes', report)
+        self.assertIn('literal: kernel/ramdisk overlap: 6 bytes', report)
+        struct.pack_into('<Q', self.image, 2056, 0x80000)
+        self.assertNotIn('reference: kernel base fails 2 MiB alignment', memory['screen'](self.image))
+
+    def test_memory_rejects_unknowns(self):
+        for offset, value in ((2056+8, 0), (2056+16, 1), (40, 3), (6144, 0), (8192, 0)):
+            image = self.image.copy()
+            struct.pack_into('<QQQ', image, 2056, 0, 36962304, 10)
+            struct.pack_into('<I', image, offset, value)
+            with self.subTest(offset=offset), self.assertRaises(ValueError):
+                memory['screen'](image)
+
+    def test_touching_ranges(self):
+        check = memory['conflicts']
+        self.assertEqual(check({'kernel': (0, 32), 'dtb': (32, 8)}, 0), [])
+        with self.assertRaises(ValueError):
+            check({'kernel': (0, 32), 'dtb': (2**64 - 1, 8)}, 0)
 
     def test_corruption(self):
         for offset in (0, 40, 576, 2048, 4096, 6144, 6656, 6880, 6912, 7168, 8192, 10239):

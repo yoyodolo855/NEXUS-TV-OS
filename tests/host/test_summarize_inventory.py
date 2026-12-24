@@ -41,6 +41,24 @@ class InventoryTest(unittest.TestCase):
         self.assertNotIn('private-serial-', result.stdout + result.stderr)
         return result.stdout + result.stderr
 
+    def test_running_kernel_map(self) -> None:
+        self.add('iomem_root', '  00a80000-01ffffff : Kernel code\n12345678-abcdef00 : private-serial-\n')
+        self.add('dmesg_root', 'private-serial- Kernel image misaligned at boot, please fix your bootloader!')
+        report = self.report()
+        self.assertIn('Kernel code start: MATCH', report)
+        self.assertIn('Stock kernel offset: MATCH', report)
+        self.assertIn('alignment warning: seen', report)
+        self.assertIn('staging and relocation: UNKNOWN', report)
+        self.assertNotIn('00a80000', report)
+
+    def test_masked_map(self) -> None:
+        self.add('iomem_root', '00000000-00000000 : Kernel code\n')
+        self.assertIn('Kernel code start: UNKNOWN', self.report())
+
+    def test_ambiguous_map(self) -> None:
+        self.add('iomem_root', '00a80000-01ffffff : Kernel code\n02000000-02ffffff : Kernel code\n')
+        self.assertIn('Kernel code start: CONFLICTING', self.report())
+
     def test_stock_signals_and_memory_holes(self) -> None:
         self.add('00_summary', 'model: X88Pro20\ndt_compatible: rockchip,rk3566-box-demo-v10 rockchip,rk3566\n')
         self.add('cpuinfo', 'SoC id\t: 35662000\n')
