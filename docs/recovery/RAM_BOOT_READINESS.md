@@ -23,6 +23,12 @@
 
 **Concrete overlap check (reference only):** [defconfig](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/configs/rk3568_defconfig#L48-L49) stages at `0x00c00800`, limit `0x04000000`. With [environment defaults](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/include/configs/rk3568_common.h#L74-L81), an uncompressed kernel starts at `0x00a80000`, just `0x180800` bytes below the staged header. A larger kernel extends into the source. Reservation may reject this; the RAM copy path uses `memcpy`. [Board setup can change addresses](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/arch/arm/mach-rockchip/board.c#L268-L327). Neither the partition limit nor a successful download resolves overlap. Stop without a verified live memory map.
 
+### Comparison to this unit's stored U-Boot (offline, 2026-12-24)
+
+Separately from the source review, inspected the first U-Boot payload at byte `0xe00`, length `0x1218b0`, in the hash-verified stock FIT. Exact NUL-terminated assignments include `kernel_addr_r=0x00a80000`, `kernel_addr_c=0x04080000`, `fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000`. Strings include `fastboot`, `bootm`, `getvar:`, `download:`, `Booting kernel` and `rk-kernel.dtb`. These are stored strings only. They do not prove the active environment, a reachable handler, staging address, or the DTB source.
+
+At that stored kernel address, the 35,956,744-byte baseline file alone spans `[0x00a80000, 0x02cca808)`. This intersects the reference download range starting at `0x00c00800`. This comparison excludes BSS, relocation and alignment. Do not try to resolve the uncertainty by changing the bootloader environment.
+
 ## Persistent effects to exclude
 
 These are conditional source paths and review questions, **not observed writes on this unit**.
