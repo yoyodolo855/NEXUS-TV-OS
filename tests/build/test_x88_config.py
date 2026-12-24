@@ -23,7 +23,8 @@ class ConfigTests(unittest.TestCase):
         policy = x88.collect(self.fragments)
         for key in ('MODULE_SIG_FORCE', 'MALI_BIFROST', 'FORTIFY_SOURCE', 'MAC80211'):
             self.assertEqual(policy['CONFIG_' + key], 'y')
-        for key in ('BCMDHD', 'MALI_MIDGARD', 'ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER'):
+        for key in ('BCMDHD', 'MALI_MIDGARD', 'ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER',
+                    'ROCKCHIP_MMC_VENDOR_STORAGE'):
             self.assertEqual(policy['CONFIG_' + key], 'n')
 
     def test_missing_or_changed(self):
