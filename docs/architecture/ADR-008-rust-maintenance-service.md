@@ -5,6 +5,12 @@
 Proposed for offline preparation. No Android platform build or device runtime
 test exists.
 
+The [shared performance library](../../platform/performance/) now provides
+host-tested frame-counter, PSI, swap, memory-accounting and display observations.
+Reuse it in a future report adapter. No permissions or daemon are needed for
+the pure calculations. Android data access, workload identity and trusted
+security status inputs remain separate integration gates.
+
 ## Context
 
 NEXUS needs a lightweight maintenance feature covering security status,
@@ -37,8 +43,8 @@ flowchart LR
   UI[TV Java/Kotlin UI] --> A[Small framework adapter]
   A --> R[Rust policy and report core]
   R --> O[Read-only observations]
-  A --> C[Explicit Android cleanup APIs]
-  C --> U[User confirmation]
+  A --> U[User confirmation]
+  U --> C[Explicit Android cleanup APIs]
 ```
 
 The Rust core should initially handle: typed security findings, package-list

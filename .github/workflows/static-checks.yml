@@ -19,6 +19,14 @@ jobs:
           cargo clippy --locked --all-targets --all-features -- -D warnings
           cargo build --frozen --release
           python3 -I -B ../../tests/signing/test_artifact_guard.py target/release/nexus-artifact-guard
+      - name: Check shared performance library
+        working-directory: platform/performance
+        run: |
+          rustfmt --edition 2021 --check lib.rs inspect.rs
+          rustc --edition 2021 --crate-type lib --crate-name nexus_performance -D warnings lib.rs -o "$RUNNER_TEMP/libnexus_performance.rlib"
+          rustc --edition 2021 -D warnings inspect.rs --extern nexus_performance="$RUNNER_TEMP/libnexus_performance.rlib" -o "$RUNNER_TEMP/inspect"
+          rustc --edition 2021 --test -D warnings lib.rs -o "$RUNNER_TEMP/performance-tests"
+          "$RUNNER_TEMP/performance-tests"
       - name: Run static checks
         run: bash tests/build/run_static_checks.sh
       - name: Test build failure handling and inventory collector

@@ -55,6 +55,12 @@ Results use only: **PASS / FAIL / NOT TESTED / NOT SUPPORTED / BLOCKED**, with d
 
 ## 4a. Language, performance and tool selection
 
+Consider Rust across the entire OS, including graphics, media, input, memory
+management, diagnostics, system services, app logic and build infrastructure.
+Prefer it where integration is straightforward and the resulting component
+meets latency and memory budgets. Measure changes; avoid wholesale kernel or
+bootloader rewrites. This preference extends beyond maintenance and security.
+
 - For every new component, refactor, build tool, service, app module,
   diagnostic or host utility, record a short language and implementation review
   before coding. Consider Rust, C++, Kotlin, Java, Python and shell according to

@@ -74,6 +74,19 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check({'kernel': (0, 32), 'dtb': (2**64 - 1, 8)}, 0)
 
+    def test_stock_memory_evidence(self):
+        compare = memory['stock_conflicts']
+        self.assertEqual(compare({'x': (0x200000, 0x8200000)}), [])
+        self.assertEqual(compare({'x': (0x180000000 - 1, 1)}), [])
+        for start, size in [(0x83fffff, 2), (0x8400000, 4096), (0xefffffff, 2),
+                            (0x180000000, 1), (0x8000000, 0x2000000)]:
+            with self.subTest(start=start):
+                self.assertIn('x outside a single stock DT bank', compare({'x': (start, size)}))
+        self.assertEqual(compare({'x': (0xfffffff, 1)}), [])
+        self.assertEqual(compare({'x': (0xfffffff, 2)}), ['x/stock CMA overlap: 1 bytes'])
+        struct.pack_into('<QQQ', self.image, 2056, 0, 36831232, 10)
+        self.assertIn('literal: kernel/stock CMA overlap: 8355840 bytes', memory['screen'](self.image))
+
     def test_corruption(self):
         for offset in (0, 40, 576, 2048, 4096, 6144, 6656, 6880, 6912, 7168, 8192, 10239):
             damaged = self.image.copy()

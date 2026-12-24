@@ -22,7 +22,7 @@ Android SDK kernel ┴─> ADR-001 Accepted ─> Kernel build (compiles) ──�
 |---|---|---|---|---|---|
 | 1 | Hardware inventory (read-only ADB) | none | No | Hardware | Done (E4, E5) |
 | 2 | Parse inventory: hardware, DT, partitions, Wi-Fi | 1 | No | Hardware, device tree, bootloader, wireless | Done |
-| 3 | Frame-pacing baseline on stock | none (ADB) | No | Performance | Pending |
+| 3 | Frame-pacing baseline on stock | none (ADB) | No | Performance | [4K30 observations](../performance/FRAME_PACING_INVESTIGATION.md); controlled 1080p60 comparison pending |
 | 4 | Mali blob source + licence, Android SDK kernel availability | none (desk) | No | GPU / media, platform | Done (kernel source found) |
 | 5 | Accept or revise ADR-001 | 2, 4 | No | Platform | Done (Accepted) |
 | 6 | Backup plan | 2 | No | Bootloader | Done |

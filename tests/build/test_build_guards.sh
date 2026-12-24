@@ -93,6 +93,18 @@ cat > template.dts <<'DTS'
 /dts-v1/;
 / {
   compatible = "nexus,x88pro20", "rockchip,rk3566";
+  aliases { gpio2 = &gpio2; serial1 = &uart1; };
+  pinctrl { gpio2: gpio@fe750000 { gpio-controller; #gpio-cells = <2>; }; };
+  uart1: serial@fe650000 { status = "okay"; };
+  wireless-bluetooth {
+    status = "okay";
+    BT,reset_gpio = <&gpio2 15 0>;
+    BT,wake_gpio = <&gpio2 17 0>;
+    BT,wake_host_irq = <&gpio2 16 0>;
+    uart_rts_gpios = <&gpio2 13 1>;
+  };
+  wireless-wlan { status = "okay"; WIFI,host_wake_irq = <&gpio2 10 0>; };
+  sdio-pwrseq { reset-gpios = <&gpio2 9 1>; };
   dmc: memory-controller { status = "disabled"; };
   rknpu: npu { status = "disabled"; };
   vcc_1v8: rail18 { regulator-min-microvolt = <1800000>; regulator-max-microvolt = <1800000>; };
@@ -105,7 +117,8 @@ cat > template.dts <<'DTS'
   };
 };
 DTS
-for edit in 's/vccio1-supply = <&vcc_1v8>/vccio1-supply = <\&vcc_3v3>/' '/rknpu:/s/disabled/okay/' '/dmc:/s/disabled/okay/' 's/pmu_io_domains://' 's/1800000/1900000/' 's/dts-v1/invalid/'; do
+for edit in 's/15 0/15 1/' 's/17 0/16 0/' 's/9 1/9 0/' 's/fe650000/fe660000/' \
+    's/vccio1-supply = <&vcc_1v8>/vccio1-supply = <\&vcc_3v3>/' '/rknpu:/s/disabled/okay/' '/dmc:/s/disabled/okay/' 's/pmu_io_domains://' 's/1800000/1900000/' 's/dts-v1/invalid/'; do
   sed "$edit" template.dts > "$dts"
   reject "${dt[@]}" dt
   [[ ! -e dt/$board.dtb ]]

@@ -8,6 +8,10 @@ PAGE = 2048
 MAX_BOOT = 64 << 20
 ALIGN = 2 << 20
 GIB = 1 << 30
+STOCK_BANKS = ((0x200000, 0x8200000), (0x9400000, 0xe6c00000), (0x100000000, 0x80000000))
+# E6 static reg tuples. Bootloader fixups and dynamic reservations remain unknown.
+STOCK_RESERVED = {'CMA': (0x10000000, 0x800000), 'ramoops': (0x110000, 0xf0000),
+                  'drm-logo': (0xedf00000, 0x547036), 'drm-lut': (0xeff00000, 0x8000)}
 
 
 def aligned(size):
@@ -45,6 +49,19 @@ def conflicts(regions, text_offset):
     return issues
 
 
+def stock_conflicts(regions):
+    issues = []
+    for name, (start, size) in regions.items():
+        end = start + size
+        if not any(start >= bank and end <= bank + length for bank, length in STOCK_BANKS):
+            issues.append(f'{name} outside a single stock DT bank')
+        for label, (base, length) in STOCK_RESERVED.items():
+            overlap = min(end, base + length) - max(start, base)
+            if overlap > 0:
+                issues.append(f'{name}/stock {label} overlap: {overlap} bytes')
+    return issues
+
+
 def screen(data):
     if not PAGE + 64 <= len(data) <= MAX_BOOT or data[:8] != b'ANDROID!':
         raise ValueError('expected Android boot image up to 64 MiB')
@@ -74,7 +91,9 @@ def screen(data):
     return [f'ARM64 file={k} effective={effective} text_offset={text:#x}',
             f'reference: kernel file copy overlap: {copied} bytes',
             *('literal: ' + issue for issue in conflicts(literal, text)),
-            *('reference: ' + issue for issue in conflicts(reference, text))]
+            *('literal: ' + issue for issue in stock_conflicts(literal)),
+            *('reference: ' + issue for issue in conflicts(reference, text)),
+            *('reference: ' + issue for issue in stock_conflicts(reference))]
 
 
 def main(path):

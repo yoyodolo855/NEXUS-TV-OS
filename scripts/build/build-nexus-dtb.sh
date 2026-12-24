@@ -26,6 +26,21 @@ check() {
 }
 symbol() { fdtget -t s "$dtb" /__symbols__ "$1"; }
 check s / compatible 'nexus,x88pro20 rockchip,rk3566'
+# E6 live DT. Resolve generated phandles; their numeric values vary by build.
+check s /aliases serial1 /serial@fe650000
+check s /serial@fe650000 status okay
+check s /aliases gpio2 /pinctrl/gpio@fe750000
+gpio=$(fdtget -t u "$dtb" /pinctrl/gpio@fe750000 phandle)
+# An absent status is enabled per the DT specification.
+for node in /wireless-bluetooth /wireless-wlan /sdio-pwrseq; do
+  [[ $(fdtget -t s -d okay "$dtb" "$node" status) == okay ]]
+done
+check u /wireless-bluetooth BT,reset_gpio "$gpio 15 0"
+check u /wireless-bluetooth BT,wake_gpio "$gpio 17 0"
+check u /wireless-bluetooth BT,wake_host_irq "$gpio 16 0"
+check u /wireless-bluetooth uart_rts_gpios "$gpio 13 1"
+check u /wireless-wlan WIFI,host_wake_irq "$gpio 10 0"
+check u /sdio-pwrseq reset-gpios "$gpio 9 1"
 io=$(symbol pmu_io_domains)
 check s "$io" status okay
 for domain in dmc rknpu; do

@@ -54,6 +54,12 @@ choice definitions at lines 55, 61 and 68.
 
 ## Before any board integration
 
+The board DT build now checks the compiled serial1 alias, enabled UART,
+GPIO2 controller, reset/wake/host-wake/RTS values and both Wi-Fi control
+lines against [the live stock DT](../../docs/hardware/HARDWARE_INVENTORY.md#stock-revisit-e6).
+The check runs before the packing lab disables wireless nodes. It does not
+drive pins, add a serdev child or authorize two drivers to control the same pin.
+
 * [Stock evidence](../../docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth)
   identifies H5 on `/dev/ttyS1`. Obtain the actual cold controller version
   response, initial UART speed, flow control and negotiated speed. The

@@ -17,6 +17,7 @@ Updated: 2026-12-24 · Phase: **1 hardware evidence open; Phase 2 recovery incom
 | Frame-pacing investigation | Plan + read-only script written; NOT TESTED on box |
 | Backup / recovery | **Stock backup verified 2026-12-22** (excludes userdata and RPMB; [BACKUP_RECORD](docs/recovery/BACKUP_RECORD.md)). **Partition restore tested on `misc`: PASS.** Loader-mode / MaskROM restore NOT TESTED |
 | Kernel | Hardkernel 6.1 baseline compiles; separate Bifrost G52 kernel **links PASS**; revised exact-unit hardened kernel **compiles PASS** with matching RTL8821CS Wi-Fi ABI checks. Android graphics userspace, board runtime and physical boot remain unverified. Bluetooth path open ([KERNEL_EVALUATION](docs/kernel/KERNEL_EVALUATION.md)) |
+| Performance | [Stock 4K30 vs 60 Hz scheduling](docs/performance/FRAME_PACING_INVESTIGATION.md) confirmed. [Memory experiment](docs/performance/MEMORY_PROFILE.md) planned. [Rust performance library](platform/performance/) tested on the host; Android integration pending. |
 | Bootloader / Android / launcher | [Stock boot header and two identical DTBs confirmed offline](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stock-boot-image-layout-2026-12-24-offline). Loader selection unknown. A small dynamic-app Leanback launcher APK now compiles offline; runtime, framework integration and default-home behavior are untested. Full Android build remains blocked by host capacity and hardware gaps. |
 | Firmware image | **None exists** |
 

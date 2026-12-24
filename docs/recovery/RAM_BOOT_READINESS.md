@@ -58,6 +58,26 @@ in the existing offline Python parser: constant-size range arithmetic adds no
 runtime code to the box or new dependencies. Tests cover touching and one-byte
 overlaps, window boundaries and DTB alignment. No live addresses were measured.
 
+## Stock boot and connector evidence (2026-12-24 UTC)
+
+Network ADB shell uid 2000: live `/chosen/linux,initrd-start` and `-end`
+decode as `[0x0a200000, 0x0a2c8cd4)` (822,484 bytes). This agrees with
+the [stock boot ramdisk length](../hardware/BOOT_CHAIN_ANALYSIS.md) and the
+reference ramdisk destination. The chosen arguments report eMMC normal mode,
+DTB/DTBO index zero, `ttyFIQ0` and early console MMIO `0xfe660000`.
+The indices cannot distinguish the identical DTB copies. No USB handoff,
+kernel destination, physical UART header or recovery transport is established.
+
+Both `fe8a0000.usb2-phy` and `fe8b0000.usb2-phy` reported `USB=0`,
+`USB-HOST=1`, `USB_VBUS_EN=1`. UDC state remained `not attached`. This is
+stock software state, not a voltage measurement or physical port map. Avoid
+powered host-to-host cables. No mode switch, USB transfer or reboot performed.
+
+The offline placement screen compares both address hypotheses against all
+three E6 memory banks and the four static stock reservation tuples (CMA,
+ramoops, DRM logo and LUT). A region spanning a bank hole fails even if its
+endpoints fall in RAM. Dynamic carveouts and handoff lifetimes are unknown.
+
 ## Persistent effects to exclude
 
 [E6](../hardware/HARDWARE_INVENTORY.md#stock-revisit-e6) also places the stock

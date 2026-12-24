@@ -61,6 +61,16 @@ GitHub API checks of [Hardkernel repositories](https://api.github.com/users/hard
 
 ## 4. Kernel and VINTF acceptance (T20)
 
+**Stock baseline, 2026-12-24 UTC:** `ro.product.first_api_level` and
+`ro.vendor.build.version.sdk` both report 30. The stock vendor manifest reports
+target level 5. `lshal` showed HIDL graphics allocator and mapper 4.0,
+composer 2.1, Bluetooth HCI 1.0, OMX 1.0 and Codec2 `software` 1.0/1.1.
+The sampled list supplied no hardware Codec2 `default` instance. Vendor files
+included `hwcomposer.rk30board.so` and `android.hardware.graphics.mapper@4.0-impl-bifrost.so`.
+These stock interfaces cannot establish the proposed AIDL composer3 and
+allocator services. No binaries imported. Keep API 30/FCM 5 evidence separate
+from the proposed Android 14 vendor baseline and Android 17 launch rules.
+
 Static comparison with the pinned Android 17 matrix 8 above (XML SHA-256
 `9c9058e7ed1b88454fbbbd7016921bdbb27879ea95f9ad3b17ab61e83c646a1a`):
 the SDK's AIDL allocator V1 falls within V1–2, composer3 V2 matches V2,
