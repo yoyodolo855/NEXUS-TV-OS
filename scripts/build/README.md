@@ -12,7 +12,7 @@ bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" "${IMAGE:?ARM6
 
 Expect `LAYOUT_ONLY_DONE`. Inspect `dt.log` or the first failing check before retrying. The pinned packers create a synthetic Android v2 fixture with one Rockchip resource entry and two copies of a modified lab DTB. The verifier reconstructs the legacy ID, RSCE entry, both tree slots, payloads and padding from the inputs. SHA-1 is required by the historical file format; the separate SHA-256 manifest records artifacts. This lab checks bytes only. **Do not transfer or flash the fixture.** See [loader and memory constraints](../../docs/recovery/RAM_BOOT_READINESS.md).
 
-The lab uses `dtc` to rewrite property padding after `fdtput`, then compares decoded trees and checks that another serialization produces identical bytes. Earlier lab fixtures have different hashes.
+The lab uses `dtc` to rewrite property padding after `fdtput`, then compares decoded trees and checks that another serialization produces identical bytes. `lab-isolation.sh` applies and rechecks the fixed 20-node disabled set before and after packing; run `bash tests/build/test_lab_isolation.sh` for its synthetic regression tests. Earlier lab fixtures have different hashes.
 
 To test the extracted diagnostic payloads with the same original inputs and a fresh output directory:
 

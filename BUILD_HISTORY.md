@@ -16,6 +16,19 @@
   `e1fd6fd694f6cbf5d8cac1dac36a3cb33f7982ac22671e5c07e8c6e523de41ab`.
   Debug directory, SiP memory, DVFS, RGA IOMMU, clock and regulatory database
   errors remain. No Android userspace or X88 hardware was exercised by QEMU.
+- Follow-up section hashing of the two FCM 8 hardened `vmlinux` files found
+  section-content differences only in `.notes` (the 20-byte Build ID) and
+  three debug sections; all other sections matched. The
+  `.debug_str` difference is one `DW_AT_comp_dir` path token (3 bytes longer)
+  at different merged positions; the other 293,309 strings match in order.
+  Clang/LLD mini-builds changed Build ID with debug paths and matched after
+  `--strip-debug` or `-fdebug-prefix-map`. Full-kernel prefix-map rebuild
+  remains untested; both original artifacts and digests were preserved.
+- Diagnostic lab isolation helper: synthetic malformed/tampered-tree tests
+  passed locally and on the VM. The check passed for both VM-built lab DTBs.
+  Re-running `uart2` packing with the reduced kernel and pinned ramdisk
+  reproduced the exact 18,401,280-byte layout SHA-256 `d27d0cfa…`, resource
+  and DTB hashes; no board transfer or boot. Hardware readiness stays blocked.
 
 - Reduced diagnostic `6.1.172-nexus-diagnostic` linked after incremental rebuild
   with RKX110/X120, RK630 and legacy USB PHY removed. Config SHA-256

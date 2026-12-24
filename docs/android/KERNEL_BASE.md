@@ -111,11 +111,29 @@ not establish module loading or production trust. No board boot occurred.
 A second incremental build in another output directory matched `.config`,
 `Module.symvers` and the embedded certificate. Its Image SHA-256 was
 `f69fb766379b5ed530e6610e74a4347391f918b885c6981499ee456d6206c50c`.
-Byte comparison found exactly 20 differing bytes starting at offset 29696956,
-the GNU build ID payload independently identified by `readelf -n`. Both
-DWARF-enabled `vmlinux` files contain their respective absolute output paths.
-This is a possible cause; byte reproducibility remains open. Keep both digests
-distinct and check the whole artifact when verifying integrity.
+Both Images are 35,774,472 bytes and differ in exactly 20 bytes starting at
+offset 29,696,956: the GNU build ID (`e784b5be0e4835ac07c685bbcca0288b41b92c3e`
+versus `93c8c3c5c2afbbddd5d0538107af51f8dcc2d2c0`). The two 438,393,712-byte
+`vmlinux` files have SHA-256 values
+`1998b1ddaa8c7e67c544b91c07488513f0cde1fd1c3e32b36673505c1074fcf1` and
+`fcdcd27ccfb78d62dc30dfd39605eac13745b4747128032315b9a46c57654e3b`.
+
+SHA-256 comparisons of section contents found differences only in `.notes`,
+`.debug_str`, `.debug_info` and `.symtab`; every other section matched,
+including the allocated code and data. `.debug_str` is 6,228,052 versus
+6,228,055 bytes (+3, matching the output directory name length difference).
+Each contains one `DW_AT_comp_dir` path string. Removing that token leaves the
+same 293,309 other strings in identical order, but the token is at index
+183,492 in one table and 27,784 in the other. `.debug_info` has equal size
+(244,600,711 bytes) but 14,020,333 differing bytes; `.symtab` has equal size
+and 3,297 differing local debug-symbol entries (`$d.*` and three
+`__pi_$d.*`). A controlled Clang 18.1.3 /
+LLD 18.1.3 test on the VM produced different `--build-id=sha1` values from
+debug builds in different paths; `--strip-debug` or `-fdebug-prefix-map`
+made those small test Build IDs match. That identifies the debug path as a
+Build ID input in this toolchain, but a full-kernel prefix-map rebuild has
+not been run. Keep both digests distinct, check the whole artifact when
+verifying integrity, and resolve full-kernel reproducibility before release.
 
 This comparison skips recommendations, kernel release and patch level, ACK/GKI/KMI,
 module availability and runtime behavior. It establishes neither the applicable

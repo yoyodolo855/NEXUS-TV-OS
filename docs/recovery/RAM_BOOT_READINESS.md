@@ -93,6 +93,45 @@ The DT cannot confirm the physical header, voltage, loader fixups, console
 registration or usable output. QEMU uses PL011 and a different tree. Require
 passive observation of stock startup before considering any board trial.
 
+### Host-only lab isolation check
+
+Both console profiles require the same 20 root paths for storage, wireless,
+Ethernet, USB, SATA, PCIe and SPI in [lab-isolation.sh](../../scripts/build/lab-isolation.sh).
+The helper checks exact paths before copying, so an addressed sibling cannot
+stand in for a missing node. After packing, the lab verifies both embedded
+copies against the normalized DTB and rechecks every required `status` on
+that DTB. Each must contain exactly `disabled` followed by one NUL.
+
+From the repository root with `dtc`, `fdtget` and `fdtput`, run the synthetic
+test or check existing build VM artifacts offline (`LAB` is the layout output):
+
+```bash
+bash tests/build/test_lab_isolation.sh
+bash scripts/build/lab-isolation.sh check "$LAB/rk-kernel.dtb"
+```
+
+To exercise the edits on the VM-built board DTB without packing, use a fresh copy:
+
+```bash
+scratch=$(mktemp -d)
+bash scripts/build/lab-isolation.sh apply "$LAB/dt/rk3566-nexus-x88pro.dtb" "$scratch/lab.dtb"
+bash scripts/build/lab-isolation.sh check "$scratch/lab.dtb"
+```
+
+An isolated `check` reads only the named DTB. The fixed list cannot detect
+new controllers elsewhere or establish what the loader passes to Linux.
+This check leaves the hardware gate blocked.
+
+On 2026-12-24 it passed on both VM-built lab DTBs and on a fresh `apply`
+copy of the VM-built board tree; the source board DTB stayed unchanged
+(SHA-256 `bfc3942e81a016516a1f720d59fb8ec9233ae8ba86ae1c767933188904322144`).
+Re-running the full `uart2` pack with the reduced diagnostic kernel and pinned
+ramdisk reproduced `layout.img` SHA-256
+`d27d0cfa4a1b9285b62b2b24cd2667b0670fb588fd1fc139473f4578a9f056d9`,
+`resource.img` `1c68fcf699af5ee6245f8e9156724c3633e59b5fe9fddfbbcc72540082fd7ba4`
+and `rk-kernel.dtb` `3b02f0a4e7acc2a3c0481ed6a19f5d5112e8b919187fd08585a5ebfe9fae05a6`.
+Synthetic missing/ambiguous/tampered node tests passed locally and on the VM.
+
 ### Reduced profile result (2026-12-24)
 
 The [reduced kernel](../../BUILD_HISTORY.md) passed the emulator smoke test.

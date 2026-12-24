@@ -35,6 +35,7 @@ jobs:
           bash tests/host/test_inventory_stdin.sh
           bash tests/host/test_frame_pacing.sh
           bash tests/build/test_smoke_qemu.sh
+          bash tests/build/test_lab_isolation.sh
           bash tests/build/test_launcher_core.sh
           for suite in build host product recovery; do
             python3 -B -m unittest discover -s "tests/$suite" -v
