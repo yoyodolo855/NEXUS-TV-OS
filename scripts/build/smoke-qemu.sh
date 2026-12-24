@@ -4,6 +4,11 @@ set -euo pipefail
 kernel=${1:?ARM64 diagnostic Image}
 ramdisk=${2:?diagnostic ramdisk.cpio.gz}
 log=${3:?new console log}
+case ${4:-diagnostic} in
+  diagnostic) release=6.1.172-nexus-diagnostic ;;
+  fcm8-pl011) release=6.1.172-nexus-x88-test ;;
+  *) exit 2 ;;
+esac
 if [[ -e $log || -L $log ]]; then
   echo "Refusing existing console log: $log" >&2
   exit 1
@@ -18,9 +23,9 @@ timeout -k 5 75 qemu-system-aarch64 -no-user-config -nodefaults -machine virt,gi
   </dev/null > "$log" 2>&1 || rc=$?
 # PID 1 deliberately idles. Require one complete boot and scan past IDLE
 # for late crashes. Serial consoles may use CRLF instead of LF.
-if [[ $rc != 124 ]] || ! LC_ALL=C awk '
+if [[ $rc != 124 ]] || ! LC_ALL=C awk -v release="$release" '
   BEGIN {
-    marker[1] = "NEXUS_DIAG: PID=1 machine=aarch64 release=6.1.172-nexus-diagnostic"
+    marker[1] = "NEXUS_DIAG: PID=1 machine=aarch64 release=" release
     marker[2] = "NEXUS_DIAG: IDLE"
   }
   /Kernel panic|Oops:|BUG:|Internal error:|Unable to handle kernel/ { bad = 1 }

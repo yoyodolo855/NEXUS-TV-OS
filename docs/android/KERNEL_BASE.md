@@ -63,7 +63,7 @@ Six groups applied to each resolved config, adding 19 requirements to the 263.
 |---|---|---:|
 | G52 experiment | `0e44acd877e5aa07cb9d5d07e650cb206f93675df4abec83411fc9864c7e8b0c` | 282/282 |
 | Hardened | `cc71e27d5bd1629da97c87b0fe0c16c2ad1dffb8385341821940396a18636690` | 281/282 |
-| Hardened with restricted SysRq, configuration only | `e37f8e73ff5623904512fa7368340336befae6a7fd216c4889c03a0d5d415d2e` | 282/282 |
+| Hardened with restricted SysRq, linked | `e37f8e73ff5623904512fa7368340336befae6a7fd216c4889c03a0d5d415d2e` | 282/282 |
 
 Only `CONFIG_MAGIC_SYSRQ=y` was missing. To reproduce the trial, use a **fresh**
 output directory and copy the resolved hardened config. Leave the original and
@@ -81,8 +81,41 @@ python3 -B scripts/product/check_kernel_base.py --base "$BASE" --conditional "$X
 Only those three settings changed. Zero suppresses keyboard SysRq by default.
 The pinned `drivers/tty/sysrq.c` still supports privileged `/proc/sysrq-trigger`
 and a boot-time override. Review final command line, runtime sysctl, SELinux
-access and recovery requirements before adopting this tradeoff. The trial has
-not been compiled or booted. No release configuration changed.
+access and recovery requirements before adopting this tradeoff. No release
+configuration changed. The stock Android 11 runtime reported `kernel.sysrq=0`
+on 2026-12-24; this says nothing about how Android init will configure NEXUS.
+
+## Incremental compile on the VM
+
+Use only the trusted, stationary `cc71e27d…` hardened output and its original
+disposable public certificate. The wrapper copies that output into a new
+directory, pins both configs, and checks the resolved settings before and after
+linkage. `REFS` contains the pinned decoded files named `base` and
+`conditional.xml`. Use a fresh absolute path for `OUT` and the same pinned
+kernel, host LLVM and ccache setup as the hardened build.
+
+```bash
+bash scripts/build/build-x88-fcm8.sh "$KERNEL" "$KERNEL_OUT" "$OUT" "$REFS"
+bash scripts/build/build-wifi-rtw88.sh "$OUT" "$RTW_REPO" kernel/wifi/rtw88/Kbuild.nexus
+```
+
+On 2026-12-24 the VM linked `__handle_sysrq` and Bifrost g29p1-12eac0.
+The 35,774,472-byte Image SHA-256 is
+`b5ea6d9c2d3b8dbd72f9f5f0ada3dc2d8404b6e93642883c7b36f74f4d64fa89`.
+Keep the original modules separate: both experiments use the same release
+string. All four newly built RTL8821CS modules passed the offline ABI screen.
+Separate copies passed the disposable signature and altered-content tests.
+That disposable signer differs from the embedded certificate. These tests do
+not establish module loading or production trust. No board boot occurred.
+
+A second incremental build in another output directory matched `.config`,
+`Module.symvers` and the embedded certificate. Its Image SHA-256 was
+`f69fb766379b5ed530e6610e74a4347391f918b885c6981499ee456d6206c50c`.
+Byte comparison found exactly 20 differing bytes starting at offset 29696956,
+the GNU build ID payload independently identified by `readelf -n`. Both
+DWARF-enabled `vmlinux` files contain their respective absolute output paths.
+This is a possible cause; byte reproducibility remains open. Keep both digests
+distinct and check the whole artifact when verifying integrity.
 
 This comparison skips recommendations, kernel release and patch level, ACK/GKI/KMI,
 module availability and runtime behavior. It establishes neither the applicable

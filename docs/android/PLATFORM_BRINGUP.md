@@ -141,7 +141,7 @@ For a genuine Android 14 vendor baseline evaluate **target FCM 8** and its kerne
 
 The [offline ARM64 config check](KERNEL_BASE.md) found a SysRq requirement
 in the Android 14 base. A separate configuration experiment matches all 282
-applicable values. Keep the hardened build unchanged pending runtime review.
+applicable values and links successfully. Keep this build separate pending runtime review.
 
 1. After product registration, source `build/envsetup.sh`, select the branch's registered `userdebug` lunch combination, run `m nothing`, then build the selected HAL packages and images. Record errors before changing dependencies.
 2. On 14 run `m check-vintf-all target-files-package` ([build rules](https://android.googlesource.com/platform/build/+/refs/tags/android-14.0.0_r67/core/Makefile)); confirm equivalent targets on later branches. Inspect logs for both framework and device checks, kernel inputs and skipped checks. Run the branch's `check_target_files_vintf.py` against the resulting target-files ZIP. Require checks over system, system_ext, product, vendor and odm, including actual service instances and kernel data. Missing inputs or disabled enforcement leave this gate open.

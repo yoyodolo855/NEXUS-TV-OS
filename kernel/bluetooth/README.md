@@ -52,6 +52,37 @@ choice definitions at lines 55, 61 and 68.
 | Patched `btrtl.c` | `ea71162f3bcf66427233fb111b04e9084c4f1478f0bfa855f0085bf8ab680748` |
 | This build's `btrtl.o` | `ec348b8eb0e3751a805325811e11459b5703513c982dcb44af41955301ea1e75` |
 
+## Offline UART config comparison (2026-12-24)
+
+**Both UART fields match the supplied stock reference.** At linux-firmware
+`b50f6f2c307df1b7338fae0122ba8fc37df819e7`, `WHENCE` links
+`rtl_bt/rtl8821cs_config.bin` to `rtl8761b_config.bin`. The catalogue and
+25-byte target matched the [inventory checksums](../../vendor/firmware-inventory/rtl8821cs.sha256).
+The target SHA-256 is `6ddeb15f23588053e00cb08d25588bd7cf98d60fa93d9478efcef4ae8064a7ac`.
+
+The 16-byte entry at offset `0x000c` has little-endian code `0x04928002`
+and bit 2 of payload byte 12 set (zero-based). [Hardkernel's UART parser](https://github.com/hardkernel/linux/blob/3d9a2eac47af7496d54715c33045d89e9a27213b/drivers/bluetooth/btrtl.c#L956-L1061)
+maps these to **1,500,000 baud, flow control enabled**. This describes
+configured settings only. A read-only ADB stream of the actual 79-byte stock
+`/vendor/etc/firmware/rtl8821cs_config` passed the same checker (SHA-256
+`30642bc57010f0be2a3676d7fbae4151408ab8e4e8450f6d061d6d313806e792`).
+The files differ. Bluetooth was ON and ttyS1 active, but the accessible logs
+did not establish actual loading, cold-start speed or negotiated operation.
+
+After [verifying the checkout](../../vendor/firmware-inventory/README.md#verify-a-local-source-tree),
+run from the repository root:
+
+```sh
+python3 tests/build/test_bt_config.py
+python3 scripts/build/check-bt-config.py "${LINUX_FIRMWARE:?}/rtl_bt/rtl8761b_config.bin"
+```
+
+The offline checker prints size and SHA-256 for separate provenance checks.
+Exit 0 means both UART fields match, 1 means a mismatch, and 2 indicates
+invalid input or a read error. It accepts at most a six-byte header plus
+65,535 payload bytes, requires exact length and one UART entry, and checks
+all record boundaries. Like the driver, it treats a missing flow byte as off.
+
 ## Before any board integration
 
 The board DT build now checks the compiled serial1 alias, enabled UART,

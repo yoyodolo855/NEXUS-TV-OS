@@ -63,6 +63,17 @@ reject() {
 }
 reject PIN=wrong "${kernel[@]}" wrong
 reject DIRTY=modified "${kernel[@]}" dirty
+fcm=(bash "$root/scripts/build/build-x88-fcm8.sh" kernel old)
+mkdir -p refs old/certs
+echo invalid > old/test-cert.pem
+reject "${fcm[@]}" old/nested refs
+[[ ! -e old/nested ]]
+reject "${fcm[@]}" trial refs
+grep -qi 'certificate' result
+[[ ! -e trial ]]
+ln -s absent old/certs/signing_key.pem
+reject "${fcm[@]}" trial refs
+[[ ! -e trial && ! -e old/nested ]]
 reject NEXUS_FRAGMENT=other "${kernel[@]}" other
 reject "${kernel[@]}" old
 reject "${kernel[@]}" new old.build.log

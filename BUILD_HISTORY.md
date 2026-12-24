@@ -2,6 +2,21 @@
 
 ## 2026-12-24 host checks
 
+- [Restricted SysRq FCM 8 experiment](docs/android/KERNEL_BASE.md): two
+  incremental links, 282/282 applicable Android 14 requirements matched.
+  Images differ only at the GNU build ID. New Wi-Fi modules passed 235
+  versioned import checks and disposable signing tests. No loading tested.
+  VM preflight still blocked: 8,319,787,008 bytes physical RAM, 344,662,925,312
+  bytes free on the shared volume, `repo` absent. No platform sync attempted.
+- A separate FCM 8 copy enabled only `SERIAL_AMBA_PL011` and its console for
+  QEMU virt. Config `7060abf59741a438f03b162215f321304c249d435fba77d28b07141e6b385a48`
+  still matched 282/282; Image `ddfeafc5b57abf27770885e5722a2d0436526e857a4820a252a00c46f0a67e27`.
+  With the pinned diagnostic initramfs, `smoke-qemu.sh` profile `fcm8-pl011`
+  observed `6.1.172-nexus-x88-test`, PID 1 and IDLE. Serial SHA-256
+  `e1fd6fd694f6cbf5d8cac1dac36a3cb33f7982ac22671e5c07e8c6e523de41ab`.
+  Debug directory, SiP memory, DVFS, RGA IOMMU, clock and regulatory database
+  errors remain. No Android userspace or X88 hardware was exercised by QEMU.
+
 - Reduced diagnostic `6.1.172-nexus-diagnostic` linked after incremental rebuild
   with RKX110/X120, RK630 and legacy USB PHY removed. Config SHA-256
   `8c0afd7c726753160e81062e01de998f1d2a3e8daf079f22b5ef37f20cd47734`;

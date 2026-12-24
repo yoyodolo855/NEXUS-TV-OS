@@ -35,7 +35,7 @@ check() {
   : > console
   if (( $# )); then printf '%s\n' "$@" > console; fi
   rm -f launched
-  if STATUS=$status bash "$root/scripts/build/smoke-qemu.sh" Image ramdisk "$name.log" > result 2>&1; then
+  if STATUS=$status bash "$root/scripts/build/smoke-qemu.sh" Image ramdisk "$name.log" "${profile:-diagnostic}" > result 2>&1; then
     actual=pass
   fi
   if grep -Fxq "$pass" result; then marker=pass; fi
@@ -48,6 +48,9 @@ check() {
 }
 
 check valid pass 124 'booting' "$pid" 'kernel message' "$idle"
+profile=fcm8-pl011 check hardened pass 124 "${pid/diagnostic/x88-test}" "$idle"
+profile=fcm8-pl011 check hardened-wrong fail 124 "$pid" "$idle"
+check default-wrong fail 124 "${pid/diagnostic/x88-test}" "$idle"
 check serial pass 124 "$pid"$'\r' "$idle"$'\r'
 check reversed fail 124 "$idle" "$pid"
 check prefix fail 124 "noise $pid" "$idle"
