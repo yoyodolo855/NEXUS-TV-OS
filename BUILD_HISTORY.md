@@ -2,6 +2,8 @@
 
 ## 2026-12-24 host checks
 
+- `check-g52.sh` PASS: isolated Bifrost GPU archive contains `mali_kbase_core_linux.o` (g29p1-12eac0) and `platform/rk/mali_kbase_config_rk.o`. Resolved config SHA-256 `0e44acd877e5aa07cb9d5d07e650cb206f93675df4abec83411fc9864c7e8b0c`. Full kernel linkage, EGL/GLES pairing and device rendering remain untested for this profile.
+
 - `5a863fc`: streamed all 39 stock archives on the VM, verified 18 image hashes and sizes including 22 contiguous super pieces. Matching DTBs at offsets 32147456 and 37787648. No restore performed.
 - Diagnostic initramfs: two VM builds matched SHA-256 `fc7957529e3d94b05264c968ddbcf7f2e8b5147a3de07cc3a052a2bcb904df33`. QEMU user mode rejected non-PID-1 execution as expected. This does not establish a kernel boot.
 - VM signing rehearsal: systemd DynamicUser, tmpfs and private network; synthetic 4096-byte input, SHA256_RSA4096 AVB footer verified, one-byte change rejected. No production key or OTA.
