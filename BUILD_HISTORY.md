@@ -2,6 +2,8 @@
 
 ## 2026-12-24 host checks
 
+- Experimental Bifrost G52 kernel linked in `gpu1`: Image 35,774,472 bytes, SHA-256 `08f2d85bd1227369e881cc0fe1c63e9c9092c8439b45ec584f8a50f742c16e84`; config SHA-256 `0e44acd877e5aa07cb9d5d07e650cb206f93675df4abec83411fc9864c7e8b0c`. Linked `vmlinux` contains `g29p1-12eac0`. Matching rtw88 export passed current ABI/dependency/firmware validation: 235 versioned imports. No X88 DT binding or Android EGL/GLES/mapper pairing tested; no runtime rendering.
+
 - Two normalized diagnostic packs compared identical (36,409,344 bytes, SHA-256 `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`). All four extracted components matched. QEMU virt again reached PID 1 and IDLE with the extracted kernel and ramdisk (serial SHA-256 `89fd7b16b28f0acce96d1cf4e1a9bf92d9d01da4869a4d10f80843355fe2b1f1`). No loader or physical DTB test.
 
 - The original diagnostic fixture passed `smoke-packed.sh`: the pinned unpacker recovered kernel, ramdisk, RSCE and DTB byte-for-byte. The extracted kernel and ramdisk reached PID 1 and IDLE on QEMU virt; all four hashes still matched after exit. Serial SHA-256 `3cc80a456dfcdc1b8e727d274501eb449d2a2fec4fe9c58594f43b4d657d15b7`.

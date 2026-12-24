@@ -14,7 +14,8 @@ proot-distro login ubuntu --bind "$PWD/launcher:/launcher" --bind "$tools:/sdk" 
 cd /build
 mkdir classes
 javac -J-Xmx160m -Xlint:all -Werror --release 17 -cp /sdk/android.jar -d classes \
-  /launcher/src/org/nexustv/launcher/GridFocus.java /launcher/probe/GridActivity.java
+  /launcher/src/org/nexustv/launcher/GridFocus.java /launcher/src/org/nexustv/launcher/AppCatalog.java \
+  /launcher/probe/HomeActivity.java
 jar cf code.jar -C classes .
 java -Xmx256m -cp /sdk/extracted/data/data/com.termux/files/usr/share/java/d8.jar \
   com.android.tools.r8.D8 --min-api 30 --lib /sdk/android.jar --output . code.jar
@@ -35,8 +36,11 @@ with ZipFile('base.apk') as apk:
         raise SystemExit('Unaligned resources')
 PY
 aapt2 dump badging base.apk > badging.txt
-grep -F "package: name='org.nexustv.gridprobe'" badging.txt
-grep -F "leanback-launchable-activity: name='org.nexustv.gridprobe.GridActivity'" badging.txt
+grep -F "package: name='org.nexustv.launcher'" badging.txt
+grep -F "leanback-launchable-activity: name='org.nexustv.launcher.HomeActivity'" badging.txt
 if grep -q '^uses-permission' badging.txt; then echo 'Unexpected permission' >&2; exit 1; fi
+aapt2 dump xmltree base.apk --file AndroidManifest.xml > manifest-tree.txt
+grep -F 'android.intent.action.MAIN' manifest-tree.txt
+grep -F 'android.intent.category.LEANBACK_LAUNCHER' manifest-tree.txt
 mv base.apk grid-unsigned.apk
 sha256sum grid-unsigned.apk

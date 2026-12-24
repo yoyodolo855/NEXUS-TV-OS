@@ -16,8 +16,8 @@ Updated: 2026-12-24 · Phase: **1 hardware evidence open; Phase 2 recovery incom
 | Release signing | D20: [automated VM AVB rehearsal](scripts/signing/README.md) passed with a disposable key including rejection of modified data. Production blocked on independent authorization and key custody. |
 | Frame-pacing investigation | Plan + read-only script written; NOT TESTED on box |
 | Backup / recovery | **Stock backup verified 2026-12-22** (excludes userdata and RPMB; [BACKUP_RECORD](docs/recovery/BACKUP_RECORD.md)). **Partition restore tested on `misc`: PASS.** Loader-mode / MaskROM restore NOT TESTED |
-| Kernel | Hardkernel `rk35_14.0.0_master` (6.1) + NEXUS config fragment: **compile PASS** (`6.1.172-nexus`). RTL8821CS Wi-Fi: rtw88 SDIO out-of-tree modules **compile PASS**. Bluetooth path open. Boot NOT TESTED ([KERNEL_EVALUATION](docs/kernel/KERNEL_EVALUATION.md)) |
-| Bootloader / Android / launcher | [Stock boot header and two identical DTBs confirmed offline](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stock-boot-image-layout-2026-12-24-offline). Loader selection unknown. [Standalone launcher navigation](launcher/README.md) prepared for AntiGem; platform and APK builds pending. |
+| Kernel | Hardkernel 6.1 baseline compiles; separate Bifrost G52 kernel **links PASS** and matching RTL8821CS Wi-Fi modules pass ABI checks. Android graphics userspace, board runtime and physical boot remain unverified. Bluetooth path open ([KERNEL_EVALUATION](docs/kernel/KERNEL_EVALUATION.md)) |
+| Bootloader / Android / launcher | [Stock boot header and two identical DTBs confirmed offline](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stock-boot-image-layout-2026-12-24-offline). Loader selection unknown. A small dynamic-app Leanback launcher APK now compiles offline; runtime, framework integration and default-home behavior are untested. Full Android build remains blocked by host capacity and hardware gaps. |
 | Firmware image | **None exists** |
 
 ## Next steps

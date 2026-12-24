@@ -1,5 +1,7 @@
 import org.nexustv.launcher.GridFocus;
+import org.nexustv.launcher.AppCatalog;
 import static org.nexustv.launcher.GridFocus.Direction.*;
+import java.util.List;
 
 public final class GridFocusTest {
     private static void expect(int expected, int actual) {
@@ -32,6 +34,18 @@ public final class GridFocusTest {
                 }
             }
         }
-        System.out.println("GridFocus PASS: 60,600 positions plus empty, resize and removal cases");
+        AppCatalog catalog = new AppCatalog();
+        List<AppCatalog.App> ordered = catalog.order(List.of(
+            new AppCatalog.App("z.pkg", "z.pkg.Main", "alpha"),
+            new AppCatalog.App("a.pkg", "a.pkg.Other", "Alpha"),
+            new AppCatalog.App("a.pkg", "a.pkg.Main", "Beta")));
+        expect(2, catalog.retainedIndex(ordered, "a.pkg", "a.pkg.Main"));
+        if (!ordered.get(0).activityName.equals("a.pkg.Other")) throw new AssertionError("stable tie order");
+        expect(-1, catalog.retainedIndex(ordered, "removed.pkg", "removed.pkg.Main"));
+        try {
+            catalog.order(null);
+            throw new AssertionError("null list accepted");
+        } catch (IllegalArgumentException expected) { /* expected */ }
+        System.out.println("GridFocus and AppCatalog PASS: 60,600 positions plus ordering and removal cases");
     }
 }

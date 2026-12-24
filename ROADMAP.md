@@ -8,9 +8,9 @@ Each phase has a gate. The next phase does not start until the gate is met.
 | 1 Hardware research | Evidence-backed hardware spec | SoC, DRAM type, eMMC, PCB, Wi-Fi/BT, partition layout CONFIRMED | In progress: most hardware CONFIRMED (SoC, eMMC, partition layout, Wi-Fi/BT); DRAM type REPORTED; PCB UNKNOWN |
 | 2 Stock backup | Verified backup + restore procedure | Every partition backed up, SHA-256 verified by re-read, restore guide reviewed | [Backup scope](docs/recovery/BACKUP_RECORD.md) excludes userdata and RPMB; `misc` restore PASS, full recovery NOT TESTED |
 | 3 Feasibility | Kernel / GPU / VPU / Wi-Fi / Android target decision | Decision report approved by maintainers | Desk study done; ADR-001 accepted (Rockchip BSP 6.1) |
-| 4 Boot + kernel | Board kernel + DT, RAM-boot tests | Boots via non-persistent method; recovery proven | Diagnostic kernel reached PID 1 on QEMU virt. Physical boot and independent recovery unproven; [RAM boot blocked](docs/recovery/RAM_BOOT_READINESS.md) |
-| 5 Android platform | Reproducible AOSP build | Build reproducible from manifest; boots | Not started |
-| 6 TV interface | Launcher + settings | UI tests pass on device | Not started |
+| 4 Boot + kernel | Board kernel + DT, RAM-boot tests | Boots via non-persistent method; recovery proven | Baseline and separate G52 kernels compile/link; diagnostic reaches PID 1 on QEMU virt. Physical boot and independent recovery unproven; [RAM boot blocked](docs/recovery/RAM_BOOT_READINESS.md) |
+| 5 Android platform | Reproducible AOSP build | Build reproducible from manifest; boots | Source and product preparation may proceed offline; full build host is below required RAM/disk and board integration depends on Phase 4 |
+| 6 TV interface | Launcher + settings | UI tests pass on device | Minimal permission-free launcher APK and host focus/catalog tests pass; integration, accessibility and hardware acceptance pending |
 | 7 Security + performance | Hardening, baselines vs stock | Report with measured data | Not started |
 | 8 Hardware validation | Full test matrix | All required rows PASS | Not started |
 | 9 Release | Signed release + guides | Release quality gates met | Not started |

@@ -29,12 +29,12 @@ Android SDK kernel ┴─> ADR-001 Accepted ─> Kernel build (compiles) ──�
 | 7 | Backup, SHA-256 verified by re-read | 6 | No (reads; `adb root` with approval) | Bootloader | Done 2026-12-22 |
 | 8 | Partition restore test; restore guide | 7 | Yes, approval per operation | Bootloader | `misc` passed; independent recovery not proven |
 | 9 | Build server setup | none | No | Build | Done |
-| 10 | Kernel 6.1 Android config + NEXUS DT, built on the build server | 2, 5, 9 | No | Kernel, device tree | Compiles; boot NOT TESTED |
+| 10 | Kernel 6.1 Android config + NEXUS DT, built on the build server | 2, 5, 9 | No | Kernel, device tree | Baseline compiles; separate G52 kernel links and matching Wi-Fi ABI passes; board boot/runtime NOT TESTED |
 | 11 | RTL8821CS Wi-Fi/BT driver on 6.1 | 10 | No | Wireless | Wi-Fi ABI and isolated Bluetooth UART matcher passed; board binding and runtime pending |
 | 12 | Release signing helpers (ADR-006) | Independent policy and key custody | No | Security | Disposable VM AVB test passed; production blocked |
 | 13 | [RAM-only kernel boot](../recovery/RAM_BOOT_READINESS.md) | 8, 10 | Approval per run | Bootloader, kernel | Blocked. Loader download is not Linux boot. |
-| 14 | AOSP / LineageOS device tree + vendor HALs, first Android boot | 13 | Approval per flash | Platform | Pending |
+| 14 | [Offline Android product and launcher preparation](../../device/nexus/rk3566_x88pro/README.md) | 10, 11, 13 for integration | No for preparation; approval for device | Platform, UI | Product integration blocked on platform source/capacity and hardware evidence; standalone launcher APK/core prepared and host-tested |
 
 ## Not started on purpose
 
-Bootloader replacement, Android platform and launcher implementation. Each waits for its gate.
+Bootloader replacement and complete Android platform integration wait for their gates. Launcher source, standalone packaging and host tests can proceed in parallel; Android framework runtime and default-home acceptance remain device/platform gates.
