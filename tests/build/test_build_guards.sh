@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Exercise the wrappers with fake build tools, no downloads or actual kernel.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+cd "$tmp"
+mkdir -p bin kernel/scripts/kconfig kernel/arch/arm64/configs old/arch/arm64/boot wifi
+echo keep > kernel/arch/arm64/configs/nexus_x88pro.config
+echo keep > wifi/Kbuild
+echo keep > wifi/untracked
+echo stale > old/arch/arm64/boot/Image
+echo keep > old.build.log
+cat > kernel/scripts/kconfig/merge_config.sh <<'SH'
+cp "$3" .config
+SH
+cat > bin/git <<'SH'
+case "$3" in
+  rev-parse)
+    if [[ $4 == --show-toplevel ]]; then realpath "$2"; else echo "${PIN:-3d9a2eac47af7496d54715c33045d89e9a27213b}"; fi ;;
+  status) echo "${DIRTY:-}" ;;
+  archive) tar -cf - -C "$2" Kbuild ;;
+  *) exit 2 ;;
+esac
+SH
+cat > bin/make <<'SH'
+set -eu
+out=${3#O=}
+case "$*" in
+  *rockchip_defconfig*) exit "${CONFIG_RC:-0}" ;;
+  *olddefconfig*) if [[ ${DRIFT:-0} == 1 ]]; then : > "$out/.config"; fi ;;
+  *Image*)
+    if [[ -n ${BUILD_RC:-} ]]; then exit "$BUILD_RC"; fi
+    mkdir -p "$out/arch/arm64/boot" "$out/include/config"
+    echo fresh > "$out/arch/arm64/boot/Image"
+    echo 6.1.172-nexus > "$out/include/config/kernel.release"
+    echo symbols > "$out/Module.symvers" ;;
+  *M=*) for m in rtw_core rtw_sdio rtw_8821c rtw_8821cs; do echo ok > "${3#M=}/$m.ko"; done ;;
+  *) exit 2 ;;
+esac
+SH
+cat > bin/modinfo <<'SH'
+if [[ $2 == vermagic ]]; then echo "${RELEASE:-6.1.172-nexus} SMP"; else echo "${ALIAS:-sdio:c*v024CdC821*}"; fi
+SH
+for f in bin/*; do
+  sed -i "1i#!$(command -v bash)" "$f"
+  chmod +x "$f"
+done
+export PATH="$tmp/bin:$PATH"
+unset NEXUS_FRAGMENT
+kernel=(bash "$root/scripts/build/build-kernel-nexus.sh" kernel)
+wifi=(bash "$root/scripts/build/build-wifi-rtw88.sh" out wifi "$root/kernel/wifi/rtw88/Kbuild.nexus")
+reject() {
+  if env "$@" > result 2>&1 || grep -q '_DONE' result; then
+    cat result >&2
+    echo "Unexpected success for $1" >&2
+    exit 1
+  fi
+}
+reject PIN=wrong "${kernel[@]}" wrong
+reject DIRTY=modified "${kernel[@]}" dirty
+reject NEXUS_FRAGMENT=other "${kernel[@]}" other
+reject "${kernel[@]}" old
+reject "${kernel[@]}" new old.build.log
+grep -Fxq stale old/arch/arm64/boot/Image
+grep -Fxq keep old.build.log
+reject CONFIG_RC=2 "${kernel[@]}" config
+reject DRIFT=1 "${kernel[@]}" drift
+grep -q 'Unmet kernel setting' result
+reject BUILD_RC=2 "${kernel[@]}" failed
+reject BUILD_RC=0 "${kernel[@]}" noop
+grep -q 'Missing kernel output' result
+"${kernel[@]}" out > result
+grep -Fx KERNEL_DONE result
+reject RELEASE=wrong "${wifi[@]}"
+reject ALIAS=wrong "${wifi[@]}"
+"${wifi[@]}" > result
+grep -Fx WIFI_DONE result
+for f in kernel/arch/arm64/configs/nexus_x88pro.config wifi/Kbuild wifi/untracked; do grep -Fxq keep "$f"; done
+
+# Real cpp/dtc/fdtget, with a small fixture in place of the downstream DTS.
+board=rk3566-nexus-x88pro
+mkdir -p fixture/{scripts/build,device/nexus/rk3566_x88pro/dts}
+cp "$root"/scripts/build/{build-nexus-dtb,check-kernel-tree}.sh fixture/scripts/build/
+dts=fixture/device/nexus/rk3566_x88pro/dts/$board.dts
+dt=(bash fixture/scripts/build/build-nexus-dtb.sh kernel)
+cat > template.dts <<'DTS'
+/dts-v1/;
+/ {
+  compatible = "nexus,x88pro20", "rockchip,rk3566";
+  dmc: memory-controller { status = "disabled"; };
+  rknpu: npu { status = "disabled"; };
+  vcc_1v8: rail18 { regulator-min-microvolt = <1800000>; regulator-max-microvolt = <1800000>; };
+  vcc_3v3: rail33 { regulator-min-microvolt = <3300000>; regulator-max-microvolt = <3300000>; };
+  pmu_io_domains: domains {
+    status = "okay";
+    vccio1-supply = <&vcc_1v8>; vccio4-supply = <&vcc_1v8>; vccio6-supply = <&vcc_1v8>;
+    pmuio1-supply = <&vcc_3v3>; pmuio2-supply = <&vcc_3v3>; vccio3-supply = <&vcc_3v3>;
+    vccio5-supply = <&vcc_3v3>; vccio7-supply = <&vcc_3v3>;
+  };
+};
+DTS
+for edit in 's/vccio1-supply = <&vcc_1v8>/vccio1-supply = <\&vcc_3v3>/' '/rknpu:/s/disabled/okay/' '/dmc:/s/disabled/okay/' 's/pmu_io_domains://' 's/1800000/1900000/' 's/dts-v1/invalid/'; do
+  sed "$edit" template.dts > "$dts"
+  reject "${dt[@]}" dt
+  [[ ! -e dt/$board.dtb ]]
+done
+cp template.dts "$dts"
+"${dt[@]}" dt > result
+grep -Fx DTB_DONE result
+echo keep > "dt/$board.dtb"
+reject "${dt[@]}" dt
+grep -Fxq keep "dt/$board.dtb"
+echo 'Build wrapper tests: PASS'

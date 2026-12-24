@@ -5,3 +5,23 @@
 | 2026-12-21 | kernel-toolchain-1 | Rockchip `develop-6.1` `77168c8d` | `rockchip_defconfig` | PASS (compile only) | Linux 6.1.172, clang/LLVM, 33:42 wall, 1.8 GB peak RSS. Toolchain check, not a product build. Boot NOT TESTED |
 | 2026-12-21 | kernel-android14-1 | Hardkernel `rk35_14.0.0_master` `3d9a2eac` | `rockchip_defconfig` + `android-14.config` | PASS (compile only) | Linux 6.1.172, clang 18.1.3, 39:46 wall, 2.36 GB peak RSS, `Image` 36,827,144 bytes, 4 modules. Boot NOT TESTED |
 | 2026-12-22 | kernel-nexus-1 | Hardkernel `rk35_14.0.0_master` `3d9a2eac` | `rockchip_defconfig` + `android-14.config` + `nexus_x88pro.config` | PASS (compile only) | `6.1.172-nexus`, `Image` 35,956,744 bytes, peak RSS 2.29 GB. Plus rtw88 SDIO modules (`lwfinger/rtw88` `f1dd7c3a`): 4 modules, 0 warnings. Boot NOT TESTED |
+| 2026-12-22 | npu-module-experiment | Hardkernel `3d9a2eac` | Server-only NPU module | FAIL | `modpost`: undefined `iommu_get_dma_cookie` in `rknpu.ko` (server build log 2). |
+| 2026-12-22 | npu-builtin-experiment | Hardkernel `3d9a2eac` | Server-only NPU built in, NPU enabled in DT | PASS (compile only) | Server run 3: `Image` 35,958,792 bytes, SHA-256 `51540600f1c543fc6e844737c1b4af3c072a85e980d772d5f1c579f9e7d73a3a`. Same release string as `kernel-nexus-1`. Keep separate from the NPU-off repository configuration. Boot NOT TESTED. |
+| 2026-12-24 | dtb-guards-1 | Hardkernel `3d9a2eac`, NEXUS DTS `e61f118` | [Board checks](scripts/build/README.md), dtc 1.7.0 | PASS (compile only) | 158,305 bytes, SHA-256 `bfc3942e81a016516a1f720d59fb8ec9233ae8ba86ae1c767933188904322144`. 16 warnings in included SoC files. A disposable DTS with `vccio1` on 3.3 V was rejected. Boot NOT TESTED. |
+| 2026-12-24 | bt-h5-objects-1 | Hardkernel `3d9a2eac` | [Isolated serdev + Realtek H5 experiment](docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth) | PASS (four objects only) | UART controller ID and DT matching unresolved. Kernel link and device NOT TESTED for this config. |
+| 2026-12-24 | kernel-nexus-2 | Hardkernel `3d9a2eac`, rtw88 `f1dd7c3a` | NPU off, Android 14 + repository fragment | PASS (compile only) | `6.1.172-nexus`, four in-tree modules and four Wi-Fi modules. [Artifact checks](#kernel-nexus-2). Boot and Wi-Fi loading NOT TESTED. |
+
+## kernel-nexus-2
+
+Fresh output directory, Clang 18.1.3, exit 0. The build started before the final wrapper safeguards landed. The fragment and Kbuild matched `cd10801` byte for byte. The compile log had three `cyttsp5` touchscreen Kconfig warnings. `Image` has the same size as `kernel-nexus-1` but a different digest. Bit-for-bit reproducibility remains unverified.
+
+All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `sdio:c*v024CdC821*`. All 235 versioned imports from `modprobe --dump-modversions` matched the kernel and rtw88 `Module.symvers` files. Re-reading the image and modules reproduced the build log digests.
+
+| Artifact | SHA-256 |
+|---|---|
+| Resolved `.config` | `333f8e98d3492168805d64cf5a900fb8e5b1b2b3358db2a12a75ef0a64457a9e` |
+| `Image` (35,956,744 bytes) | `90663c32f54c888e2fff9058eaa72c3b1672fe2496f0e1621806a0d91a35e014` |
+| `rtw_core.ko` | `acda41b03a0acd47a9a3601bc371acfb08c2b2612ddf8af4aa5df4d5ce6f0a4b` |
+| `rtw_sdio.ko` | `21d6ac2c76ead1407a68eb39d8395afb1f616f12d476c0a6571ac3ebb8e2e6db` |
+| `rtw_8821c.ko` | `629b50147008e699e9865120342de4041c78c89877c878f737bcdee052b2cfe6` |
+| `rtw_8821cs.ko` | `efba3901418fc0a39ae60b58c161e293a4521c34b5910dd47709224cef6587ca` |

@@ -1,17 +1,41 @@
-#!/bin/bash
-# Usage: build-kernel-nexus.sh [kernel-tree] [output-dir] [log]  (NEXUS_FRAGMENT = path to nexus_x88pro.config)
-# NEXUS kernel: Android 14 base + NEXUS fragment, then rtw88 SDIO out-of-tree modules.
-set -uo pipefail
-K=${1:-$HOME/nexus/kernel-hk-a14}; O=${2:-$HOME/nexus/out/nexus-a14}; LOG=${3:-$O.build.log}
+#!/usr/bin/env bash
+# Compile only. See scripts/build/README.md for inputs and outputs.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+kernel=$(realpath "${1:-$HOME/nexus/kernel-hk-a14}")
+fragment=$root/kernel/configs/nexus_x88pro.config
+bash "$root/scripts/build/check-kernel-tree.sh" "$kernel"
+[[ -z ${NEXUS_FRAGMENT:-} ]] || { echo 'Unset NEXUS_FRAGMENT; this build uses the repository fragment' >&2; exit 1; }
+[[ -s $fragment ]] || { echo 'Missing or empty kernel fragment' >&2; exit 1; }
 export ARCH=arm64 LLVM=1 LLVM_IAS=1 CCACHE_DIR=${CCACHE_DIR:-$HOME/.ccache}
-mkdir -p "$O"; cd "$K" || exit 1; echo "kernel commit: $(git rev-parse HEAD)"
-cp "${NEXUS_FRAGMENT:-$HOME/nexus/nexus_x88pro.config}" arch/arm64/configs/nexus_x88pro.config
-make O=$O rockchip_defconfig android-14.config nexus_x88pro.config >/dev/null
-rm -f arch/arm64/configs/nexus_x88pro.config
-for s in LOCALVERSION ROCKCHIP_RKNPU VIDEO_ROCKCHIP_CIF VIDEO_ROCKCHIP_ISP VIDEO_ROCKCHIP_ISPP MAC80211 CFG80211 BCMDHD; do grep -E "^(# )?CONFIG_${s}[= ]" "$O/.config"; done
-/usr/bin/time -v nice -n 10 make O=$O -j4 CC="ccache clang" Image modules > $LOG 2>&1; echo "kernel make exit: $?"
-grep -E "Elapsed|Maximum resident|Exit status" $LOG; grep -c "warning:" $LOG
-ls -l $O/arch/arm64/boot/Image && sha256sum $O/arch/arm64/boot/Image; cat $O/include/config/kernel.release
-echo "in-tree modules: $(find $O -name '*.ko' | wc -l)"
+unset KCONFIG_CONFIG
+if [[ -n ${2:-} ]]; then
+  mkdir -p -- "$(dirname -- "$2")"
+  mkdir -- "$2"
+  out=$(realpath "$2")
+else
+  mkdir -p "$HOME/nexus/out"
+  out=$(mktemp -d "$HOME/nexus/out/nexus-a14.XXXXXXXX")
+fi
+log=${3:-$out.build.log}
+echo "Kernel output: $out; log: $log"
+set -C
+[[ ! -e $log && ! -L $log ]] || { echo 'Refusing to replace a build log' >&2; exit 1; }
+exec 3> "$log"
+# Match scripts/kconfig/Makefile's %.config rule without writing the source tree.
+make -C "$kernel" O="$out" rockchip_defconfig android-14.config
+(cd "$out" && sh "$kernel/scripts/kconfig/merge_config.sh" -m .config "$fragment")
+make -C "$kernel" O="$out" olddefconfig
+while IFS= read -r line || [[ -n $line ]]; do
+  case $line in
+    CONFIG_*=*|'# CONFIG_'*' is not set')
+      grep -Fxq -- "$line" "$out/.config" || { echo "Unmet kernel setting: $line" >&2; exit 1; } ;;
+  esac
+done < "$fragment"
+grep -Fxq '# CONFIG_ROCKCHIP_RKNPU is not set' "$out/.config" || { echo 'Expected NPU disabled' >&2; exit 1; }
+nice -n 10 make -C "$kernel" O="$out" -j4 CC='ccache clang' Image modules >&3 2>&1
+image=$out/arch/arm64/boot/Image
+[[ -s $image && -s $out/include/config/kernel.release && -s $out/Module.symvers ]] || { echo 'Missing kernel output' >&2; exit 1; }
+cat "$out/include/config/kernel.release"
+sha256sum "$image"
 echo KERNEL_DONE
-# Wi-Fi modules: scripts/build/build-wifi-rtw88.sh $O <rtw88 checkout> kernel/wifi/rtw88/Kbuild.nexus

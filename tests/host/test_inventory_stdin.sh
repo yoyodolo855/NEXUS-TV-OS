@@ -12,8 +12,8 @@ TMP=$(mktemp -d) || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$TMP/bin"
-cat > "$TMP/bin/adb" <<'EOF'
-#!/usr/bin/env bash
+printf '#!%s\n' "$(command -v bash)" > "$TMP/bin/adb"
+cat >> "$TMP/bin/adb" <<'EOF'
 [ "${1:-}" = "-s" ] && shift 2
 case "${1:-}" in
   get-state) echo device ;;

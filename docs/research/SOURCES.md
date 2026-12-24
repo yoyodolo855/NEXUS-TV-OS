@@ -18,7 +18,7 @@ Checked: **2026-12-18** with `git ls-remote` and official documentation. Commit 
 | rkbin | https://github.com/rockchip-linux/rkbin | `master` | `3e288fe814e059dd06833495f845cab04ac20a5c` | Proprietary binaries (check `LICENSE` in repo before redistribution) | Vendor | DDR init, BL31, BL32, loaders |
 | Rockchip MPP | https://github.com/rockchip-linux/mpp | `develop` | `9b56348cc61393c84662e6d6dd78feae67773a36` | Verify in source headers | Vendor | Video decode userspace |
 | rkdeveloptool | https://github.com/rockchip-linux/rkdeveloptool | `master` | `304f073752fd25c854e1bcf05d8e7f925b1f4e14` | GPL-2.0 | Low activity | MaskROM/loader backup and recovery |
-| Mainline Linux | https://git.kernel.org/ (mirror github.com/torvalds/linux) | master | v7.4-rc7 seen 2026-12-18 | GPL-2.0 | Active | Reference for rtw88, VOP2, Panfrost |
+| Mainline Linux | https://git.kernel.org/ (mirror github.com/torvalds/linux) | `v7.4-rc7` | `0c2bc7e77f8a46125d6da37a048612fe7dd4be24` (2026-12-24) | GPL-2.0 | Active | Reference for rtw88, VOP2, Panfrost and Bluetooth UART matching |
 | TF-A | https://trustedfirmware-a.readthedocs.io/ | TBD | TBD | BSD-3-Clause | Active | BL31 candidate |
 | OP-TEE | https://optee.readthedocs.io/ | TBD | TBD | BSD-2-Clause | Active | BL32 candidate |
 | Mesa (Panfrost/PanVK) | https://docs.mesa3d.org/drivers/panfrost.html | TBD | TBD | MIT | Active | Evaluation only |

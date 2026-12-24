@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-22 · Phase: **1 (hardware research) in progress; Phase 2 backup done; Phase 4 kernel compile work started**
+Updated: 2026-12-24 · Phase: **1 (hardware research) in progress; Phase 2 recovery incomplete; Phase 4 compile checks only**
 
 | Area | Status |
 |---|---|
@@ -15,14 +15,14 @@ Updated: 2026-12-22 · Phase: **1 (hardware research) in progress; Phase 2 backu
 | Build infrastructure | ADR-005 **Accepted**: builds run on a remote Linux build server and CI; no keys on any builder |
 | Release signing | ADR-006 **Accepted**: detached signing, keys kept off the build server (D19). Helper scripts written; end-to-end test with throw-away keys **PASS**. Real keys not generated yet |
 | Frame-pacing investigation | Plan + read-only script written; NOT TESTED on box |
-| Backup / recovery | **Full eMMC backup taken and verified 2026-12-22** (all partitions except userdata; [BACKUP_RECORD](docs/recovery/BACKUP_RECORD.md)). **Partition restore tested on `misc`: PASS.** Loader-mode / MaskROM restore NOT TESTED |
+| Backup / recovery | **Stock backup verified 2026-12-22** (excludes userdata and RPMB; [BACKUP_RECORD](docs/recovery/BACKUP_RECORD.md)). **Partition restore tested on `misc`: PASS.** Loader-mode / MaskROM restore NOT TESTED |
 | Kernel | Hardkernel `rk35_14.0.0_master` (6.1) + NEXUS config fragment: **compile PASS** (`6.1.172-nexus`). RTL8821CS Wi-Fi: rtw88 SDIO out-of-tree modules **compile PASS**. Bluetooth path open. Boot NOT TESTED ([KERNEL_EVALUATION](docs/kernel/KERNEL_EVALUATION.md)) |
-| Bootloader / Android / launcher | Not started (by design) |
+| Bootloader / Android / launcher | [Stock boot header and two identical DTBs confirmed offline](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stock-boot-image-layout-2026-12-24-offline). Loader selection unknown. Platform and launcher builds have not started. |
 | Firmware image | **None exists** |
 
 ## Next steps
 
-1. RAM-only boot test of the NEXUS kernel + DTB (`fastboot boot` or loader mode); needs maintainer approval and a UART or HDMI to observe.
-2. Bluetooth path for the RTL8821CS (rfkill + userspace H5, or serdev `hci_h5`).
+1. Verify recovery and resolve which DTB the loader uses. A RAM-only kernel + DTB trial still needs maintainer approval and UART or HDMI observation.
+2. Bluetooth: [H5 object compilation passed](docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth). Verify the controller revision and firmware source. The pinned kernel lacks both UART ID and DT matches for RTL8821CS.
 3. Generate the real release keys on the signing device (ADR-006 step 2).
 4. Read root-only kernel data (`/proc/config.gz`, clocks, iomem) in a read-only `adb root` run.

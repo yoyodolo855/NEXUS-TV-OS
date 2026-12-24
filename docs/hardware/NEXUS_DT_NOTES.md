@@ -59,4 +59,4 @@ Kept from the SoC dtsi instead of stock:
 
 ## Next step
 
-Build it inside the kernel tree with the Android config, then a RAM-only boot test (`fastboot boot` or the recovery partition method). That needs a verified backup and maintainer approval (`docs/project/ENGINEERING_POLICY.md`, safety rules 1 and 7).
+Use the [out-of-tree compiler and checks](../../scripts/build/README.md). Resolve [stock DTB selection](BOOT_CHAIN_ANALYSIS.md#stock-boot-image-layout-2026-12-24-offline) and verify a recovery path before proposing a RAM-only test with maintainer approval and observable boot output. Writing the recovery partition is a separate WRITE operation.
