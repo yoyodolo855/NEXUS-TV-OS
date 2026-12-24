@@ -20,4 +20,5 @@ for m in rtw_core rtw_sdio rtw_8821c rtw_8821cs; do
   sha256sum "$module"
 done
 modinfo -F alias "$work/rtw_8821cs.ko" | grep -ixF 'sdio:c*v024CdC821*'
+python3 -I -B "$(dirname "$0")/check-wifi-abi.py" "$out" "$work"
 echo WIFI_DONE

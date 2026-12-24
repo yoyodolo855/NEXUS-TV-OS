@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-24 · Phase: **1 (hardware research) in progress; Phase 2 recovery incomplete; Phase 4 compile checks only**
+Updated: 2026-12-24 · Phase: **1 hardware evidence open; Phase 2 recovery incomplete; Phase 4 diagnostic PID 1 reached in QEMU only**
 
 | Area | Status |
 |---|---|

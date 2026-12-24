@@ -56,7 +56,7 @@ Require exit status zero at every stage. On failure, stop, read the first error 
 |---|---|---|
 | `DTB_DONE` | Board identity, disabled DDR scaling and NPU, both fixed voltages and all eight I/O domain supplies in the compiled DTB | `dt/rk3566-nexus-x88pro.dtb` |
 | `KERNEL_DONE` | Android 14 base, repository fragment settings, `Image modules`, nonempty release and symbol table | `out/arch/arm64/boot/Image`, `out/Module.symvers` |
-| `WIFI_DONE` | Four module release strings and the RTL8821CS SDIO alias | `out.rtw88.<random>/` next to `out`; the script prints the path |
+| `WIFI_DONE` | Release, SDIO alias, versioned imports, dependencies and firmware hash ([requires kmod and Python 3.9+](../../kernel/wifi/README.md)) | `out.rtw88.<random>/` next to `out`; the script prints the path |
 
 The kernel wrapper defaults to a new directory under `~/nexus/out` if no output path is supplied. An explicit output path must be new. Existing logs and DTBs are protected. Leave `NEXUS_FRAGMENT` unset: the wrapper now always uses `kernel/configs/nexus_x88pro.config`. It merges the fragment in the output directory. The Wi-Fi wrapper builds a Git archive of the pin, so local rtw88 edits and untracked files stay outside the build.
 

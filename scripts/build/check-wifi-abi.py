@@ -2,6 +2,7 @@
 """Check the pinned RTL8821CS module set against existing kernel outputs."""
 
 import argparse
+import hashlib
 from pathlib import Path
 import re
 import subprocess
@@ -15,6 +16,8 @@ DEPS = {
     'rtw_8821cs': {'rtw_sdio', 'rtw_8821c'},
 }
 ALIAS = 'sdio:c*v024CdC821*'
+FIRMWARE = 'rtw88/rtw8821c_fw.bin'
+FW_SHA256 = '2ef409bc418549fcf294061dd0cae1fc22fd9da79b60524950b25de18732f3f0'
 SYMBOL = r'[A-Za-z_][A-Za-z_0-9]*'
 
 
@@ -60,6 +63,12 @@ def metadata(path, name, release):
 
     if field('name') != name:
         raise ValueError(f'{path}: wrong module name')
+    depends = field('depends')
+    if sorted(depends.split(',') if depends else []) != sorted(DEPS[name]):
+        raise ValueError(f'{path}: unexpected module dependencies')
+    firmware = inspect(path, 'modinfo', '-F', 'firmware').splitlines()
+    if firmware != ([FIRMWARE] if name == 'rtw_8821c' else []):
+        raise ValueError(f'{path}: unexpected firmware declaration')
     magic = field('vermagic').split()
     if magic[:1] != [release] or 'modversions' not in magic or 'aarch64' not in magic:
         raise ValueError(f'{path}: expected {release} modversions aarch64, got {magic}')
@@ -69,6 +78,11 @@ def metadata(path, name, release):
 
 
 def check(kernel, wifi):
+    candidate = wifi / 'firmware' / Path(FIRMWARE).name
+    if (candidate.parent.is_symlink() or candidate.is_symlink() or not candidate.is_file()
+            or candidate.stat().st_size != 139472
+            or hashlib.sha256(candidate.read_bytes()).hexdigest() != FW_SHA256):
+        raise ValueError('missing or unexpected RTL8821C firmware in driver export')
     release = (kernel / 'include/config/kernel.release').read_text().removesuffix('\n')
     if not re.fullmatch(r'[0-9][A-Za-z0-9._+-]{0,63}', release):
         raise ValueError(f'invalid kernel release: {release!r}')
@@ -117,7 +131,7 @@ def check(kernel, wifi):
         if providers != dependencies:
             raise ValueError(f'{path}: expected providers {sorted(dependencies)}, got {sorted(providers)}')
         report.append(f'{name}: {len(imports) - peers} kernel, {peers} inter-module imports')
-    return [*report, f'Wi-Fi ABI PASS: {release} {ALIAS}']
+    return [*report, f'Wi-Fi ABI PASS: {release} {ALIAS} firmware={FIRMWARE} {FW_SHA256}']
 
 
 def main():

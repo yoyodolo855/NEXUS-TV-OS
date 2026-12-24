@@ -16,6 +16,8 @@ SH
 printf '#!%s\n' "$(command -v bash)" > bin/qemu-system-aarch64
 cat >> bin/qemu-system-aarch64 <<'SH'
 touch launched
+[[ " $* " == *' -machine virt,gic-version=3,virtualization=on '* ]] || exit 2
+[[ " $* " == *' -nic none -no-reboot '* ]] || exit 2
 cat console
 exit "$STATUS"
 SH

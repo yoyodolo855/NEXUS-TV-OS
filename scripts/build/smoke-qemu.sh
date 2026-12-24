@@ -10,7 +10,8 @@ if [[ -e $log || -L $log ]]; then
 fi
 set -C
 rc=0
-timeout -k 5 75 qemu-system-aarch64 -no-user-config -nodefaults -machine virt,gic-version=3 \
+# Expose EL2 so virt uses SMC for PSCI. The BSP issues SMC during DRM init.
+timeout -k 5 75 qemu-system-aarch64 -no-user-config -nodefaults -machine virt,gic-version=3,virtualization=on \
   -cpu cortex-a55 -smp 2 -m 1024 -display none -monitor none -serial stdio \
   -nic none -no-reboot -kernel "$kernel" -initrd "$ramdisk" \
   -append 'console=ttyAMA0 earlycon=pl011,0x9000000 rdinit=/init panic=-1' \

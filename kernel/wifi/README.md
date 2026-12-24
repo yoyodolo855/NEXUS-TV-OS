@@ -12,6 +12,11 @@ python3 -B -m unittest discover -s tests/build -p test_wifi_abi.py
 
 Keep both `Module.symvers` files, the kernel's `include/config/kernel.release`,
 and all four uncompressed `.ko` files together with their respective outputs.
+Retain `firmware/rtw8821c_fw.bin` in the driver export. Its 139,472 bytes
+must match the [upstream pin](../../vendor/firmware-inventory/rtl8821cs.sha256).
+Only `rtw_8821c` should declare `rtw88/rtw8821c_fw.bin`. The checker also
+compares `modinfo` dependencies with the expected module graph. This does
+not copy firmware into an Android partition or establish runtime loading.
 The checker reads module names, compares the release and full vermagic across
 the arm64 modules, and requires the literal SDIO alias `sdio:c*v024CdC821*`
 (case-insensitive) on `rtw_8821cs`.

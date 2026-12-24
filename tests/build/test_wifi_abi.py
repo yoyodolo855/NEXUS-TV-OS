@@ -19,6 +19,13 @@ class WifiTests(unittest.TestCase):
         self.kernel = Path(tmp.name) / 'out'
         self.wifi = Path(tmp.name) / 'wifi'
         self.wifi.mkdir()
+        self.firmware = self.wifi / 'firmware/rtw8821c_fw.bin'
+        self.firmware.parent.mkdir()
+        self.firmware.write_bytes(bytes(139472))
+        self.pin = abi.FW_SHA256
+        digest = patch.object(abi, 'FW_SHA256', abi.hashlib.sha256(self.firmware.read_bytes()).hexdigest())
+        digest.start()
+        self.addCleanup(digest.stop)
         self.release = self.kernel / 'include/config/kernel.release'
         self.release.parent.mkdir(parents=True)
         self.release.write_text('6.1-nexus\n')
@@ -35,6 +42,8 @@ class WifiTests(unittest.TestCase):
             (self.wifi / (name + '.ko')).write_bytes(b'fixture')
             self.data[name] = {
                 'name': name,
+                'depends': ','.join(sorted(deps)) + '\n',
+                'firmware': 'rtw88/rtw8821c_fw.bin\n' if name == 'rtw_8821c' else '',
                 'alias': 'SDIO:c*v024CdC821*',
                 'vermagic': '6.1-nexus SMP modversions aarch64\n',
                 '--show-exports': exports.get(name),
@@ -53,6 +62,32 @@ class WifiTests(unittest.TestCase):
         self.assertEqual(len(report), 5)
         self.assertIn('rtw_8821cs: 2 kernel, 2 inter-module imports', report)
         self.assertIn('PASS', report[-1])
+
+    def test_upstream_pin(self):
+        pins = (ROOT / 'vendor/firmware-inventory/rtl8821cs.sha256').read_text().splitlines()
+        self.assertIn(f'{self.pin}  {abi.FIRMWARE}', pins)
+
+    def test_firmware_content(self):
+        for data in (b'', bytes(139471), bytes(139471) + b'x'):
+            self.firmware.write_bytes(data)
+            with self.assertRaisesRegex(ValueError, 'firmware'):
+                self.check()
+        self.firmware.unlink()
+        with self.assertRaisesRegex(ValueError, 'firmware'):
+            self.check()
+        target = self.wifi / 'other'
+        target.write_bytes(bytes(139472))
+        self.firmware.symlink_to(target)
+        with self.assertRaisesRegex(ValueError, 'firmware'):
+            self.check()
+
+    def test_declared_dependencies(self):
+        for name, key, value in [('rtw_8821c', 'firmware', ''), ('rtw_core', 'firmware', abi.FIRMWARE),
+                                 ('rtw_8821cs', 'depends', 'rtw_sdio'),
+                                 ('rtw_sdio', 'depends', 'rtw_core,rtw_core')]:
+            with self.subTest(name=name), patch.dict(self.data[name], {key: value}):
+                with self.assertRaises(ValueError):
+                    self.check()
 
     def test_imports(self):
         leaf = self.data['rtw_8821cs']

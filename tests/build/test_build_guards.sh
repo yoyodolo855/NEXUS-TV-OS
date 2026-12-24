@@ -42,6 +42,10 @@ SH
 cat > bin/modinfo <<'SH'
 if [[ $2 == vermagic ]]; then echo "${RELEASE:-6.1.172-nexus} SMP"; else echo "${ALIAS:-sdio:c*v024CdC821*}"; fi
 SH
+cat > bin/python3 <<'SH'
+[[ $3 == */check-wifi-abi.py && -s $4/Module.symvers && -s $5/rtw_8821cs.ko ]] || exit 2
+exit "${ABI_RC:-0}"
+SH
 for f in bin/*; do
   sed -i "1i#!$(command -v bash)" "$f"
   chmod +x "$f"
@@ -74,6 +78,7 @@ grep -q 'Missing kernel output' result
 grep -Fx KERNEL_DONE result
 reject RELEASE=wrong "${wifi[@]}"
 reject ALIAS=wrong "${wifi[@]}"
+reject ABI_RC=1 "${wifi[@]}"
 "${wifi[@]}" > result
 grep -Fx WIFI_DONE result
 for f in kernel/arch/arm64/configs/nexus_x88pro.config wifi/Kbuild wifi/untracked; do grep -Fxq keep "$f"; done
