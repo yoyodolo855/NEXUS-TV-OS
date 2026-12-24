@@ -22,6 +22,8 @@ Updated: 2026-12-24 · Phase: **1 (hardware research) in progress; Phase 2 recov
 
 ## Next steps
 
+Host preparation on 2026-12-24: [stored loader versions](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stored-loader-evidence-2026-12-24) identified, [exact-unit kernel configuration and disposable module signing](docs/security/SECURITY_ARCHITECTURE.md#exact-unit-kernel-experiment-2026-12-24) checked. The [full Android host screen](docs/setup/HOST_REQUIREMENTS.md) failed RAM and free-space requirements. No device boot or platform sync.
+
 1. Verify recovery and resolve which DTB the loader uses. A RAM-only kernel + DTB trial still needs maintainer approval and UART or HDMI observation.
 2. Bluetooth: [H5 object compilation passed](docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth). Verify the controller revision and firmware source. The pinned kernel lacks both UART ID and DT matches for RTL8821CS.
 3. Resolve [platform dependencies](docs/android/PLATFORM_BRINGUP.md), verify Bifrost support and satisfy [production signing gates](docs/architecture/ADR-006-release-signing.md) before generating release keys.

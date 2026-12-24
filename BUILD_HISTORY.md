@@ -2,6 +2,10 @@
 
 ## 2026-12-24 host checks
 
+- `configure-x88.sh` PASS on Hardkernel `3d9a2eac`: exact-unit Bifrost + hardening `.config` SHA-256 `65270243db6fce05599b5edbf35822b370a18d0848591ae4c97d423f99a81f8c`. Unhardened G52 configuration correctly rejected on 19 settings. Configuration only; no linked hardened kernel yet.
+- `test_wifi_modules.sh` PASS: four existing unsigned baseline rtw88 modules signed as temporary copies. All original payloads compared byte-for-byte; four valid signatures accepted and four altered payloads rejected offline. Kernel trust and module loading untested.
+- [Early boot investigation](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stored-loader-evidence-2026-12-24): both stock FIT copies identical, all 12 component SHA-256 checks passed. No device access.
+
 - `check-g52.sh` PASS: isolated Bifrost GPU archive contains `mali_kbase_core_linux.o` (g29p1-12eac0) and `platform/rk/mali_kbase_config_rk.o`. Resolved config SHA-256 `0e44acd877e5aa07cb9d5d07e650cb206f93675df4abec83411fc9864c7e8b0c`. Full kernel linkage, EGL/GLES pairing and device rendering remain untested for this profile.
 
 - `5a863fc`: streamed all 39 stock archives on the VM, verified 18 image hashes and sizes including 22 contiguous super pieces. Matching DTBs at offsets 32147456 and 37787648. No restore performed.

@@ -4,6 +4,10 @@ set -euo pipefail
 kernel=${1:?ARM64 diagnostic Image}
 ramdisk=${2:?diagnostic ramdisk.cpio.gz}
 log=${3:?new console log}
+if [[ -e $log || -L $log ]]; then
+  echo "Refusing existing console log: $log" >&2
+  exit 1
+fi
 set -C
 rc=0
 timeout -k 5 75 qemu-system-aarch64 -no-user-config -nodefaults -machine virt,gic-version=3 \
@@ -11,11 +15,25 @@ timeout -k 5 75 qemu-system-aarch64 -no-user-config -nodefaults -machine virt,gi
   -nic none -no-reboot -kernel "$kernel" -initrd "$ramdisk" \
   -append 'console=ttyAMA0 earlycon=pl011,0x9000000 rdinit=/init panic=-1' \
   </dev/null > "$log" 2>&1 || rc=$?
-# PID 1 deliberately idles. Reject a crash, early shutdown, or silent timeout.
-if [[ $rc != 124 ]] || grep -Eq 'Kernel panic|Oops:|BUG:' "$log"; then
-  tail -15 "$log" >&2
+# PID 1 deliberately idles. Require one complete boot and scan past IDLE
+# for late crashes. Serial consoles may use CRLF instead of LF.
+if [[ $rc != 124 ]] || ! LC_ALL=C awk '
+  BEGIN {
+    marker[1] = "NEXUS_DIAG: PID=1 machine=aarch64 release=6.1.172-nexus-diagnostic"
+    marker[2] = "NEXUS_DIAG: IDLE"
+  }
+  /Kernel panic|Oops:|BUG:|Internal error:|Unable to handle kernel/ { bad = 1 }
+  /NEXUS_DIAG:/ {
+    sub(/\r$/, "")
+    if ($0 != marker[++seen]) bad = 1
+  }
+  END {
+    if (bad || seen != 2) exit 1
+    print marker[1]
+    print marker[2]
+  }
+' < "$log"; then
+  tail -n 15 < "$log" >&2
   exit 1
 fi
-grep -F 'NEXUS_DIAG: PID=1 machine=aarch64 release=6.1.172-nexus-diagnostic' "$log"
-grep -F 'NEXUS_DIAG: IDLE' "$log"
 echo 'QEMU virt smoke: PASS (emulation only)'

@@ -1,6 +1,6 @@
 # Boot Chain Analysis: RK3566
 
-Status: **Stock boot image layout confirmed. Early loader versions and runtime DTB selection remain unknown.**
+Status: **Stored versions and boot layout confirmed. Active boot path and runtime DTB selection remain unknown.** The table below separates runtime unknowns from stored evidence.
 
 ## Generic RK3566 boot flow (documented by Rockchip)
 
@@ -17,14 +17,22 @@ Status: **Stock boot image layout confirmed. Early loader versions and runtime D
 
 Note: the newest rkbin RK3566 release notes (master at `3e288fe814e0`, checked 2026-12-18) list several DDR blobs for different DRAM types and board templates (LPDDR4/4X mixed-mode v1.26, LP3 2x178ball v1.25, DDR3/LP3/DDR4/LP4 test bins v1.24). **The correct blob depends on this board's DRAM, which is UNKNOWN.**
 
+## Stored loader evidence (2026-12-24)
+
+Read `head`, `uboot` and `trust` gzip backups in memory and checked their [raw hashes](../recovery/BACKUP_RECORD.md). DDR `V1.06 20210326` and U-Boot SPL `2017.09-ga1f6fc00a0-210413` banners occur at byte offsets 68026 and 262919 respectively, repeated at 524288-byte intervals for five occurrences each. The DDR banner cannot establish memory technology or capacity.
+
+The two 2 MiB halves of `uboot` are byte-identical. Decoded each FIT header with `dtc -I dtb -O dts`. For `uboot`, `atf-1`, `atf-2`, `atf-3`, `optee` and `fdt`, SHA-256 over each `data-position` and `data-size` range matched the corresponding `hash/value` (12 checks). `trust` contains only zeros. FIT configuration `conf` names `atf-1` as firmware and `uboot`, `atf-2`, `atf-3`, `optee` as loadables. Its `rk3568-evb` label cannot identify the PCB.
+
+Stored banners: U-Boot `2017.09-gda9cccb-210610`, TF-A `v2.3-134-gc2d509965-dirty`, OP-TEE `3.6.0-307-g0b06ae94`. Signature enforcement, actual execution, secure storage and recovery compatibility require separate evidence.
+
 ## What we need from this board
 
 | Question | How | Status |
 |---|---|---|
 | DDR blob version and DRAM type | UART boot log banner (`DDR Version ... LPDDR4 ...`) | NOT TESTED |
-| SPL/miniloader vs U-Boot SPL | UART log, idblock dump (Phase 2) | NOT TESTED |
-| TF-A and OP-TEE versions | UART log, `uboot`/`trust` partition backup | NOT TESTED |
-| U-Boot version | `ro.bootloader`, UART log | NOT TESTED |
+| SPL/miniloader vs U-Boot SPL | UART log, idblock dump (Phase 2) | SPL stored; UART pending |
+| TF-A and OP-TEE versions | UART log, `uboot`/`trust` partition backup | Stored versions above; UART pending |
+| U-Boot version | `ro.bootloader`, UART log | Stored version above; runtime pending |
 | Fastboot available? | UART log / `adb reboot bootloader` **(needs approval: reboots box)** | NOT TESTED |
 | AVB enforced? | `ro.boot.verifiedbootstate`, `vbmeta` presence | NOT TESTED |
 | Secure-boot fuse burned? | UART log; Rockchip SecureBootTool not to be used | UNKNOWN, may not be determinable safely |
