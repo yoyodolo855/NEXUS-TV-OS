@@ -17,7 +17,7 @@ Updated: 2026-12-24 · Phase: **1 (hardware research) in progress; Phase 2 recov
 | Frame-pacing investigation | Plan + read-only script written; NOT TESTED on box |
 | Backup / recovery | **Stock backup verified 2026-12-22** (excludes userdata and RPMB; [BACKUP_RECORD](docs/recovery/BACKUP_RECORD.md)). **Partition restore tested on `misc`: PASS.** Loader-mode / MaskROM restore NOT TESTED |
 | Kernel | Hardkernel `rk35_14.0.0_master` (6.1) + NEXUS config fragment: **compile PASS** (`6.1.172-nexus`). RTL8821CS Wi-Fi: rtw88 SDIO out-of-tree modules **compile PASS**. Bluetooth path open. Boot NOT TESTED ([KERNEL_EVALUATION](docs/kernel/KERNEL_EVALUATION.md)) |
-| Bootloader / Android / launcher | [Stock boot header and two identical DTBs confirmed offline](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stock-boot-image-layout-2026-12-24-offline). Loader selection unknown. Platform and launcher builds have not started. |
+| Bootloader / Android / launcher | [Stock boot header and two identical DTBs confirmed offline](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stock-boot-image-layout-2026-12-24-offline). Loader selection unknown. [Standalone launcher navigation](launcher/README.md) prepared for AntiGem; platform and APK builds pending. |
 | Firmware image | **None exists** |
 
 ## Next steps

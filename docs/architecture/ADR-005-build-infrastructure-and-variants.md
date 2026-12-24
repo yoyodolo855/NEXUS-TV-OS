@@ -6,14 +6,15 @@
 
 ## Context
 
-Development is done without a desktop PC. Code is written on an Android device, and builds run on a remote Linux build server plus GitHub Actions. An Android device is enough to write code and drive builds, but not to run them:
+Revised 2026-12-24: split by component. AntiGem handles lightweight app compilation, UI logic and local tests. Use the existing Ubuntu JDK for standalone Java. Check free storage and ARM-compatible tooling before SDK, Gradle or APK work. The VM handles cross-compilation, kernel, drivers, emulation and larger app jobs. CI repeats portable checks. Exchange reviewed source through Git and keep caches and keys separate.
 
 | Build | Needs (approx.) | Fits an Android device? |
 |---|---|---|
 | Kernel 6.1 + DTB | 3–5 GB disk, 30–90 min on 2–4 cores | No room to spare; possible but impractical |
 | U-Boot, TF-A | under 2 GB | Possible, but a remote builder is simpler |
-| Maintenance app (Gradle) | 4–8 GB | No |
-| Full LineageOS / AOSP | 300+ GB disk, 32 GB+ RAM, hours on 16+ cores | **No** |
+| Standalone launcher navigation | JDK, temporary classes | Yes, tested on AntiGem |
+| Maintenance app (Gradle) | 4–8 GB estimate | Only with sufficient storage and compatible SDK tools |
+| Full LineageOS / AOSP | 400 GB free, 64 GB RAM baseline | **No** |
 
 ## Build options (sources read 2026-12-21)
 
@@ -26,7 +27,7 @@ Development is done without a desktop PC. Code is written on an Android device, 
 
 Sources: GitHub Docs "GitHub-hosted runners" and "Actions limits" and "Actions runner pricing" (docs.github.com, read 2026-12-21); crave.io open-source page and foss.crave.io docs.
 
-- **Project build server** (measured 2026-12-21, details in `docs/setup/HOST_REQUIREMENTS.md`): Ubuntu, 4 vCPU, 7.7 GiB RAM, about 400 GB free disk. Disk is enough. Kernel, U-Boot, TF-A and app builds: fine. Full LineageOS: needs at least 32 GB swap added; expected to take most of a day per clean build (estimate, NOT TESTED).
+- **Project build server**: see [current preflight](../setup/HOST_REQUIREMENTS.md). The VM falls short of full Android RAM and disk requirements. Swap and separate phone storage do not satisfy them.
 
 ## Decision
 

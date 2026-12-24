@@ -1,6 +1,6 @@
 # Build host requirements
 
-The TV box is the target, **not** the build machine. Development is done without a desktop PC: code and documentation are written on an ARM-based Android device, which cannot build AOSP. All builds run on a remote Linux build server (ADR-005).
+The TV box is the target. AntiGem builds lightweight app components locally using its Ubuntu JDK ([launcher test](../../launcher/README.md)). The VM handles kernel and driver builds. The requirements below apply to a full Android platform build (ADR-005).
 
 | Item | Minimum (official AOSP) | Recommended |
 |---|---|---|
