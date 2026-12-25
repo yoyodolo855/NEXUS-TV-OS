@@ -21,7 +21,7 @@ route analysis and the full DO-NOT list.
 |---|---|
 | A PC with a USB-A port and `fastboot` installed (Android platform-tools) | Operator provides |
 | A **data** USB-A ↔ USB-A cable (or C-to-A) that fits the box's OTG port | Port is **INFERRED** to be the OTG/MaskROM port; confirm physically |
-| The box reachable over ADB now (so you can read pstore after it returns) | `adb connect 192.168.1.173:5555` works |
+| The box reachable over ADB now (so you can read pstore after it returns) | `adb connect 192.168.100.8:5555` works |
 | The exact artifact hashes recorded | `layout.img` SHA-256 `5b25daf7…` (relocated pack, see §2) |
 | Owner sign-off on placement | **You are giving this by choosing to run §4** |
 | BCB clean | Checked in §1 |
@@ -33,16 +33,16 @@ If any row is missing, stop.
 ## 1. Pre-flight (read-only, run from your PC while the box is in Android)
 
 ```bash
-adb -s 192.168.1.173:5555 root
-adb -s 192.168.1.173:5555 shell 'getprop ro.boot.bootreason; getprop ro.bootmode'
+adb -s 192.168.100.8:5555 root
+adb -s 192.168.100.8:5555 shell 'getprop ro.boot.bootreason; getprop ro.bootmode'
 # expect: bootreason is anything; bootmode = normal
 
 # BCB must be all-zero (32 bytes at misc+0x4000):
-adb -s 192.168.1.173:5555 shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' | xxd
+adb -s 192.168.100.8:5555 shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' | xxd
 # expect 32 x "00"
 
 # Record the partition hashes to compare afterwards:
-adb -s 192.168.1.173:5555 shell 'sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/misc' | tee before-hashes.txt
+adb -s 192.168.100.8:5555 shell 'sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/misc' | tee before-hashes.txt
 ```
 
 Save `before-hashes.txt`. If the BCB is not zero, **stop** and escalate — do
@@ -94,7 +94,7 @@ If your rebuilt hash differs, that is fine **only** if `SHA256SUMS` and the
 Connect the USB-A↔A cable to the PC and the box **first**. Then, from the PC:
 
 ```bash
-adb -s 192.168.1.173:5555 reboot bootloader
+adb -s 192.168.100.8:5555 reboot bootloader
 ```
 
 What happens:
@@ -176,33 +176,33 @@ If you ever attach UART2 at 1,500,000 8N1, you would see the kernel banner and
 ## 6. Post-run verification (from the PC, once Android is back)
 
 ```bash
-adb connect 192.168.1.173:5555
-adb -s 192.168.1.173:5555 root
-adb -s 192.168.1.173:5555 shell 'ls -la /sys/fs/pstore/'
+adb connect 192.168.100.8:5555
+adb -s 192.168.100.8:5555 root
+adb -s 192.168.100.8:5555 shell 'ls -la /sys/fs/pstore/'
 ```
 
 Two evidence paths:
 
 **6a. Did our kernel run?** Look for the banner:
 ```bash
-adb -s 192.168.1.173:5555 shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
-adb -s 192.168.1.173:5555 shell 'grep -a NEXUS_DIAG /sys/fs/pstore/console-ramoops-0 /sys/fs/pstore/pmsg-ramoops-0'
+adb -s 192.168.100.8:5555 shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
+adb -s 192.168.100.8:5555 shell 'grep -a NEXUS_DIAG /sys/fs/pstore/console-ramoops-0 /sys/fs/pstore/pmsg-ramoops-0'
 ```
 Note: today's init writes to stdout, not kmsg, so these may be absent even on
 success — that limitation is being fixed (see `init-proposal.md`).
 
 **6b. Did anything persistent change?**
 ```bash
-adb -s 192.168.1.173:5555 shell 'sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/misc' | tee after-hashes.txt
+adb -s 192.168.100.8:5555 shell 'sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/misc' | tee after-hashes.txt
 diff before-hashes.txt after-hashes.txt
-adb -s 192.168.1.173:5555 shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' | xxd
+adb -s 192.168.100.8:5555 shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' | xxd
 # BCB must still be 32 x "00"
 ```
 
 Then pull the ramoops files for the record:
 ```bash
-adb -s 192.168.1.173:5555 pull /sys/fs/pstore/console-ramoops-0 ./
-adb -s 192.168.1.173:5555 pull /sys/fs/pstore/pmsg-ramoops-0 ./
+adb -s 192.168.100.8:5555 pull /sys/fs/pstore/console-ramoops-0 ./
+adb -s 192.168.100.8:5555 pull /sys/fs/pstore/pmsg-ramoops-0 ./
 ```
 
 ---
