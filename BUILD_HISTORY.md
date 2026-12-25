@@ -28,7 +28,7 @@
   incorrect `dump_oops=1` cmdline requirement (it is the ramoops parameter
   default, not a DT property), and validated the fragment against the real
   stock `/proc/config.gz` merged config. Regression tests pass. The hardware
-  boot gate is unchanged: stock 4.19 has no `CONFIG_KEXEC`, and this session
+  boot gate is unchanged: stock 4.19 has no `CONFIG_KEXEC`, and the work so far
   has no USB fastboot host bridge or serial console.
 - **6.1 diagnostic profile policy/checker (host-only):** explicitly pinned
   the FIQ debugger (`ttyFIQ0`), PSTORE/ramoops, legacy KEXEC and NETCONSOLE
@@ -284,3 +284,20 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   are masked, because 128–255 extensions carry that bit in the code itself.
   Re-validated all three `display.rs` test cases against a faithful Python model
   of `inspect` (fixture construction, CTA walking, checksums) before re-push.
+
+- **Diagnostic ramdisk reproducibility PASS (two independent builds).** Two
+  fresh source exports into fresh output directories produced byte-identical
+  artifacts: `init` SHA-256
+  `0c7b08f2fa79a1ac55bb0867d479b25fc6dca2a2b97da0e09145a05a8d5f3bef` and
+  `ramdisk.cpio.gz` `718edf931149cd63fc260b01e94121e2c516f6a989a51aae8ad04fab95b8753e`,
+  matching the earlier fixture. Mechanisms confirmed rather than assumed: gzip
+  `-n` (removing it changes the hash) and `gen_init_cpio -t 0` (the cpio entry
+  mtime is the only field that varied in a control run). The ELF build-id is a
+  content hash, stable across cwd, TZ, umask, HOME, TMPDIR and
+  `SOURCE_DATE_EPOCH`; `-Wl,--build-id=none` is therefore unnecessary and would
+  only discard an identifier useful when grepping a captured log.
+- **Public-repo hygiene review.** Removed the reference unit's live LAN address,
+  operator host address, private working-directory name, build-host absolute
+  path and session-narration wording from the recovery documents; the README
+  host description is now generic. No device serial, MAC address, key material
+  or personal name has ever been committed.

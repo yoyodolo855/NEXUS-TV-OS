@@ -67,14 +67,14 @@ error path is `"No memory for image(%d)"`.
 
 Step 1 needs either a U-Boot console or a `getvar`. A `getvar` cannot print
 environment variables, so this most likely needs the serial/U-Boot console
-that this session does not have.
+that is not available on this unit.
 
 ---
 
 ## 4. Current honest conclusion
 
 **There is no established, evidence-backed way to run our kernel on this unit
-from this session.** Route A's premise (fastboot `boot` runs the image) is
+from this environment.** Route A's premise (fastboot `boot` runs the image) is
 disproved. Route B (kexec) is impossible on stock 4.19. That leaves:
 
 - a U-Boot console (`printenv`, `setenv` is a persistent change → needs

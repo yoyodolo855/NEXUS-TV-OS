@@ -5,7 +5,7 @@
 ## Why there is a problem to solve
 
 The unit runs stock Linux 4.19.172 (build #87) and is only reachable over Wi-Fi
-ADB at `192.168.100.8:5555`; `eth0` is DOWN and there is no verified reachable
+ADB at `$DEVICE_ADB`; `eth0` is DOWN and there is no verified reachable
 UART header. Stock already captures post-panic output, but it cannot *start* a
 diagnostic kernel and cannot stream logs while one runs:
 
@@ -51,9 +51,9 @@ Practical notes:
 After an approved warm return, check for the diagnostic kernel banner:
 
 ```bash
-adb -s 192.168.100.8:5555 shell 'ls -la /sys/fs/pstore/'
-adb -s 192.168.100.8:5555 shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
-adb -s 192.168.100.8:5555 pull /sys/fs/pstore/console-ramoops-0 ./
+adb -s "$DEVICE_ADB" shell 'ls -la /sys/fs/pstore/'
+adb -s "$DEVICE_ADB" shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
+adb -s "$DEVICE_ADB" pull /sys/fs/pstore/console-ramoops-0 ./
 ```
 
 The banner identifies the release only. Both profiles share that release.

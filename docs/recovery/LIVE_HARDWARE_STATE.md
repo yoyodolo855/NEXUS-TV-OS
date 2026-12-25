@@ -1,6 +1,6 @@
 # Live Hardware State — X88 Pro 20 (RK3566)
 
-Captured over root ADB at `192.168.100.8:5555` (Wi-Fi `wlan0`; `eth0` DOWN).
+Captured over root ADB at `$DEVICE_ADB` (Wi-Fi `wlan0`; `eth0` DOWN).
 This document records verified on-device facts used to gate the RAM-only
 diagnostic boot. No partition was written or flashed; one warm reboot was
 performed on 2026-12-25 to validate the ramoops log-capture path (§ Live
@@ -147,7 +147,7 @@ as shell (group `log`), but block-device reads need root.
 
 ## Network
 
-* `wlan0` UP `192.168.100.8/24` — this is the only reachable channel.
+* `wlan0` UP at a private /24 address — this is the only reachable channel.
 * `eth0` DOWN; GMAC controller `ethernet@fe010000` present in `/proc/iomem`
   but no link. Netconsole over Ethernet would require bringing `eth0` up
   and a static IP on the cable.
@@ -187,7 +187,6 @@ operator procedures derived from these facts.
 
 ## Reconnect note (2026-12-25)
 
-The box's LAN address changed; the current ADB target is
-`192.168.100.8:5555` (this host is `192.168.100.23/24`). Docs here use that
-address. If DHCP moves it again, `adb connect <ip>:5555` and update these
-references. The configured Wi-Fi ADB port stays 5555.
+The box is reached by DHCP over Wi-Fi, so its address can change between
+sessions. Set `DEVICE_ADB` to the current `host:5555` value before running any
+command in these documents. The ADB port stays 5555.

@@ -346,7 +346,7 @@ and the hardware path remains blocked.**
   `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`.
   QEMU reached PID 1/IDLE; physical boot is still untested.
 - **Remaining gates are not DT gaps:** hardware RAM-boot path (no USB fastboot
-  host bridge or serial console in this session; stock kernel lacks
+  host bridge or serial console has been available; the stock kernel lacks
   `CONFIG_KEXEC`), a cleared boot-memory placement (`check-boot-memory.py`
   reports BLOCKED), and actual runtime validation of the 6.1 DTB (UART,
   pstore/ramoops, cold-cycle persistence, recovery return). Do not represent

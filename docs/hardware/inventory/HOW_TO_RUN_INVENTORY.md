@@ -76,7 +76,7 @@ adb devices
 List of devices attached
 192.168.1.50:5555   device
 ```
-- If **`unauthorized`** appears, approve only your own host on the TV for this session and run `adb devices` again.
+- If **`unauthorized`** appears, approve only your own host on the TV for that connection and run `adb devices` again.
 - If the list is empty or connection fails, check the network, address and connection port. Stop if you cannot identify the intended box.
 
 ## Step 5: Run the inventory tool

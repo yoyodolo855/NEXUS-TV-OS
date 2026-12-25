@@ -1,6 +1,6 @@
 # Cable RAM-boot procedure (nonpersistent kernel trial)
 
-**Status: DRAFT · operator procedure · NOT TESTED · 2026-12-24.** This document exists because the agent's only channel is ADB over Wi-Fi (`192.168.100.8:5555`). Entering U-Boot fastboot or MaskROM drops that channel and there is no serial console or host USB bridge in this session. Every action below is therefore written for a **human operator with a PC, a USB cable and the board in hand**. The agent verified no step by running it; nothing on the device is rebooted or flashed from this procedure document.
+**Status: DRAFT · operator procedure · NOT TESTED · 2026-12-24.** The reference unit is reached over Wi-Fi ADB. Entering U-Boot fastboot or MaskROM drops that channel, and no serial console or host USB bridge has been available. Every action below is therefore written for a **human operator with a PC, a USB cable and the board in hand**. No step in this procedure has been executed; nothing on the device is rebooted or flashed by this document.
 
 Read first:
 - [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md) — the T13 gate that keeps RAM boot BLOCKED until evidence closes.
@@ -48,7 +48,7 @@ So the correct gate is:
 ```bash
 # On any Linux PC (or the build server) with the live synth dump, OR over ADB:
 # Expected: 32 zero bytes at offset 0x4000.
-adb -s 192.168.100.8:5555 shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' \
+adb -s "$DEVICE_ADB" shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' \
   | xxd | head -2
 ```
 
@@ -79,7 +79,7 @@ EOF
 | RAM destinations (stored U-Boot strings) | `kernel_addr_r=0x00a80000`, `fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000` | INFERRED (strings, not measured) |
 | Live `/chosen/linux,initrd-start` | `0x0a200000` — agrees with `ramdisk_addr_r` | CONFIRMED |
 | USB gadget | `fcc00000.dwc3` present, `not attached` | CONFIRMED |
-| Network / only channel | `wlan0` `192.168.100.8/24`; `eth0` down | CONFIRMED |
+| Network / only channel | `wlan0` the LAN address of the host; `eth0` down | CONFIRMED |
 
 ---
 
@@ -107,11 +107,11 @@ From the **PC** (ADB drops the moment the board leaves Android):
 
 ```bash
 # Confirm the board is currently in Android first, from anywhere:
-adb -s 192.168.100.8:5555 shell getprop ro.bootmode    # expect: normal
+adb -s "$DEVICE_ADB" shell getprop ro.bootmode    # expect: normal
 
 # Reboot into bootloader (U-Boot fastboot). THIS DROPS THE ADB CHANNEL.
 # Ask the operator to confirm the USB cable is connected before this runs.
-adb -s 192.168.100.8:5555 reboot bootloader
+adb -s "$DEVICE_ADB" reboot bootloader
 ```
 
 Expected: the board screen goes black / shows a bootloader image; the PC enumerates a USB fastboot device. On the PC:
@@ -153,18 +153,18 @@ fastboot -c "console=ttyFIQ0,1500000n8 rdinit=/init nexus-diag=1" \
 The diagnostic init idles indefinitely. A reset and return to Android are unproven. Only after an approved warm return with pstore enabled, follow [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) to look for a kernel banner:
 
 ```bash
-# After Android is back on 192.168.100.8:5555
-adb -s 192.168.100.8:5555 shell 'ls -la /sys/fs/pstore/'
-adb -s 192.168.100.8:5555 pull /sys/fs/pstore/console-ramoops-0 ./
-adb -s 192.168.100.8:5555 shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
+# After Android is back on the device ADB address
+adb -s "$DEVICE_ADB" shell 'ls -la /sys/fs/pstore/'
+adb -s "$DEVICE_ADB" pull /sys/fs/pstore/console-ramoops-0 ./
+adb -s "$DEVICE_ADB" shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
 ```
 
 Also check the BCB (P2) and partition hashes for differences. These checks cannot exclude transient writes or changes elsewhere:
 
 ```bash
-adb -s 192.168.100.8:5555 shell 'sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/vbmeta'
+adb -s "$DEVICE_ADB" shell 'sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/vbmeta'
 # compare with BACKUP_RECORD.md
-adb -s 192.168.100.8:5555 shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' | xxd | head -1
+adb -s "$DEVICE_ADB" shell 'dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null' | xxd | head -1
 ```
 
 ### A.5 Rollback (Route A)
@@ -179,7 +179,7 @@ Route A is **nonpersistent by construction**: it writes no partition. Roll back 
 
 ## Route B — kexec / soft RAM boot from root ADB (only after a kexec-enabled kernel exists)
 
-**What it does:** from the running Android kernel, load a new kernel image and initrd into RAM and `kexec -e` into it, **keeping the network stack and ADB session** (in principle) so the same `192.168.100.8:5555` channel can capture the diagnostic run and then `kexec` back to stock.
+**What it does:** from the running Android kernel, load a new kernel image and initrd into RAM and `kexec -e` into it, **keeping the network stack and ADB session** (in principle) so the same `$DEVICE_ADB` channel can capture the diagnostic run and then `kexec` back to stock.
 
 **Blocking fact, do not skip:** the **current stock kernel cannot do this.**
 
@@ -206,16 +206,16 @@ Route B is therefore **contingent on a future `CONFIG_KEXEC=y` NEXUS kernel alre
 ### B.2 What the operator would run (once B.1 is met) — RAM-ONLY, approval required
 
 ```bash
-adb -s 192.168.100.8:5555 root                             # approval; restarts adbd
-adb -s 192.168.100.8:5555 push ./Image ./initrd.img ./rk-kernel.dtb /data/local/tmp/
-adb -s 192.168.100.8:5555 shell '
+adb -s "$DEVICE_ADB" root                             # approval; restarts adbd
+adb -s "$DEVICE_ADB" push ./Image ./initrd.img ./rk-kernel.dtb /data/local/tmp/
+adb -s "$DEVICE_ADB" shell '
   /data/local/tmp/kexec -l --kernel=/data/local/tmp/Image \
         --initrd=/data/local/tmp/initrd.img \
         --dtb=/data/local/tmp/rk-kernel.dtb \
         --command-line="console=ttyFIQ0,1500000n8 rdinit=/init nexus-diag=1"
 '
 # Confirm load succeeded (kexec -l returns 0 and no error), then execute:
-adb -s 192.168.100.8:5555 shell 'kexec -e'
+adb -s "$DEVICE_ADB" shell 'kexec -e'
 ```
 
 **Expected:** after `kexec -e` the ADB-over-Wi-Fi session typically **drops** for the duration of the new kernel's init (the new kernel must re-bring-up `wlan0` from its own initrd if the session is to survive; otherwise you lose the channel until Android returns). That is the core fragility of Route B over Wi-Fi: if the new kernel does not reinitialise Wi-Fi, you are offline until it panics and resets.
@@ -225,9 +225,9 @@ adb -s 192.168.100.8:5555 shell 'kexec -e'
 Because Route B can drop the network even when it works, the `BOOT_LOG_CAPTURE.md` method is the fallback: any panic/oops tail is written to `ramoops@110000` and surfaces after the next boot as `/sys/fs/pstore/console-ramoops-0`. After Android returns:
 
 ```bash
-adb -s 192.168.100.8:5555 shell 'ls -la /sys/fs/pstore/'
-adb -s 192.168.100.8:5555 pull /sys/fs/pstore/console-ramoops-0 ./
-adb -s 192.168.100.8:5555 pull /sys/fs/pstore/pmsg-ramoops-0 ./
+adb -s "$DEVICE_ADB" shell 'ls -la /sys/fs/pstore/'
+adb -s "$DEVICE_ADB" pull /sys/fs/pstore/console-ramoops-0 ./
+adb -s "$DEVICE_ADB" pull /sys/fs/pstore/pmsg-ramoops-0 ./
 ```
 
 ### B.4 Rollback (Route B)

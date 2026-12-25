@@ -15,8 +15,8 @@ address constants were re-verified by hand on the same binary.
 
 ## 0. Artifact & method
 
-* Binary: `/home/nexusbuild/nexus/work/uboot-static.xjxaX6/uboot.bin`
-  (dir pointer from `~/.uboot-static-path`; the `uboot-static.*` dir had been renamed but the file is intact)
+* Binary: the U-Boot payload extracted from the stored stock FIT (`uboot`
+  partition, first payload at byte `0xe00`, length `0x1218b0`).
 * **SHA-256:** `18481342b0aff97e0a1014a18765a03b33fb640af184b8c3f0a2668145333c6f`
 * **Size:** `1185968` bytes
 * **Identity:** `board=evb_rk3568`, `vendor=rockchip`, `soc=rockchip`, `cpu=armv8`
