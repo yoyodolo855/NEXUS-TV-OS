@@ -25,7 +25,31 @@ check() {
   fi
 }
 symbol() { fdtget -t s "$dtb" /__symbols__ "$1"; }
+has_prop() {
+  fdtget -p "$dtb" "$1" | grep -qx "$2" || {
+    echo "Missing DTB property $1 $2" >&2
+    exit 1
+  }
+}
 check s / compatible 'nexus,x88pro20 rockchip,rk3566'
+# E5 live memory map: 6 GiB in three banks, not the SoC template default.
+check s /memory device_type memory
+check x /memory reg '0 200000 0 8200000 0 9400000 0 e6c00000 1 0 0 80000000'
+# E5 reserved ranges must never be offered to the diagnostic allocator.
+check x /reserved-memory/drm-logo@0 reg '0 edf00000 0 547036'
+check x /reserved-memory/drm-cubic-lut@0 reg '0 eff00000 0 8000'
+check x /reserved-memory/linux,cma reg '0 10000000 0 800000'
+check x /reserved-memory/ramoops@110000 reg '0 110000 0 f0000'
+check u /reserved-memory/ramoops@110000 record-size 131072
+check u /reserved-memory/ramoops@110000 console-size 524288
+check u /reserved-memory/ramoops@110000 pmsg-size 327680
+# E5 serial-free console: earlycon is always on, ttyFIQ0 via FIQ debugger.
+check s /chosen bootargs 'earlycon=uart8250,mmio32,0xfe660000 console=ttyFIQ0'
+check s /fiq-debugger status okay
+check u /fiq-debugger rockchip,serial-id 2
+check u /fiq-debugger rockchip,baudrate 1500000
+check s /aliases serial2 /serial@fe660000
+check s /serial@fe660000 status disabled
 # E6 live DT. Resolve generated phandles; their numeric values vary by build.
 check s /aliases serial1 /serial@fe650000
 check s /serial@fe650000 status okay
@@ -34,6 +58,14 @@ gpio=$(fdtget -t u "$dtb" /pinctrl/gpio@fe750000 phandle)
 # An absent status is enabled per the DT specification.
 for node in /wireless-bluetooth /wireless-wlan /sdio-pwrseq; do
   [[ $(fdtget -t s -d okay "$dtb" "$node" status) == okay ]]
+done
+# E5 eMMC and OTG parity with the live tree.
+has_prop /sdhci@fe310000 supports-emmc
+dwc3=$(symbol usbdrd_dwc3)
+for quirk in snps,dis_enblslpm_quirk snps,dis-u2-freeclk-exists-quirk \
+             snps,dis-del-phy-power-chg-quirk snps,dis-tx-ipgap-linecheck-quirk \
+             snps,dis_u2_susphy_quirk; do
+  has_prop "$dwc3" "$quirk"
 done
 check u /wireless-bluetooth BT,reset_gpio "$gpio 15 0"
 check u /wireless-bluetooth BT,wake_gpio "$gpio 17 0"

@@ -1,10 +1,11 @@
 # Live DT vs repo DTS reconciliation (diagnostic RAM boot)
 
-Status: **READ-ONLY ANALYSIS · no device touched · no boot image built or flashed.**
+Status: **REVIEWED against the compiled 6.1 draft DTB · compiled only, NEVER BOOTED · no boot image built or flashed · no partition written.**
 Date: 2026-12-25. Branch: `feature/phase4-host`.
 Scope: reconcile the live stock device tree captured from this unit against
-`device/nexus/rk3566_x88pro/dts/rk3566-nexus-x88pro.dts`, and decide whether the repo
-DTS is boot-safe as the tree of a RAM-only diagnostic kernel.
+`device/nexus/rk3566_x88pro/dts/rk3566-nexus-x88pro.dts` as compiled with the
+pinned Hardkernel 6.1 tree, and record what is still missing before a RAM-only
+diagnostic kernel could use it.
 
 ## Inputs (not re-pulled)
 
@@ -13,98 +14,120 @@ DTS is boot-safe as the tree of a RAM-only diagnostic kernel.
 | Live decompiled DTS | `~/nexus-review/live/live.dts` | E5 live tree, after U-Boot fixups |
 | Live raw FDT | `~/nexus-review/live/live.fdt` | same content, binary |
 | Live `/proc/iomem` | `~/nexus-review/live/iomem.txt` | E6 runtime map |
-| Repo DTS | `device/nexus/rk3566_x88pro/dts/rk3566-nexus-x88pro.dts` | 689 lines, draft |
+| Repo DTS | `device/nexus/rk3566_x88pro/dts/rk3566-nexus-x88pro.dts` | SHA-256 `a80e9e85667514f97326b90138be7cba498c9c5ed8761b68a9fc4f52910dddf3` |
+| Compiled 6.1 DTB | `scripts/build/build-nexus-dtb.sh` against Hardkernel `3d9a2eac47af7496d54715c33045d89e9a27213b` | 158,427 bytes, SHA-256 `96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568`; PASS |
 | Boot facts | `docs/android/KERNEL_BASE.md` | kernel/Image build context |
 | RAM boot gates | `docs/recovery/RAM_BOOT_READINESS.md` | T13 decision checklist |
 | Board facts | `docs/hardware/DEVICE_TREE_ANALYSIS.md`, `docs/hardware/HARDWARE_INVENTORY.md` | E5/E6 |
 
-The decompile is `dtc -I dtb -O dts` output, so all labels, numeric phandles and
-`/memreserve/` entries are post-fixup. `dtc` 1.8.1 was used for inspection only; nothing
-was written back to the device.
+The live decompile is `dtc -I dtb -O dts` output, so all labels, numeric phandles
+and `/memreserve/` entries are post-fixup. `dtc` 1.8.1 was used for inspection
+only; nothing was written back to the device. The repo DTB is built from source
+by `cpp` + `dtc 1.7.0 -@`; it is a host artifact and has not been booted.
 
-## Summary table
+A correction to the earlier draft of this page: the repo DTS is not standalone.
+It includes `rk3566.dtsi` and `rk3568-android.dtsi` from the pinned 6.1 tree, and
+those files supply `/chosen`, `/aliases`, `fiq-debugger`, the
+`reserved-memory` container (`linux,cma`, `ramoops`) and the two labels
+previously reported as unresolved. The comparisons below now use the compiled
+DTB, not only the board file text.
 
-Gaps are ordered by whether they stop a diagnostic boot. "Enumeration" means the driver
-probes and the device appears in `/proc`/dmesg; it does not assert that the peripheral
-works.
+## Summary table — current state after the board DTS patch
 
-| # | Area | Live DT | Repo DTS | Effect on a diagnostic boot | Severity |
+Gaps are ordered by whether they would stop a diagnostic boot. "Enumeration"
+means the driver probes and the device appears in `/proc`/dmesg; it does not
+assert that the peripheral works.
+
+| # | Area | Live DT | Compiled 6.1 DTB from repo DTS | Effect on a diagnostic boot | Status |
 |---|---|---|---|---|---|
-| 1 | `/memory` node | Three banks, top `0x1_8000_0000` | **Absent** (inherited only from SoC dtsi) | Kernel gets the SoC template size, not this board's 6 GiB geometry; may panic on wrong RAM or ignore 2 GiB | **Blocker** |
-| 2 | `fiq-debugger` + UART2 console | `fiq-debugger` okay on `serial-id = 2`, UART2 @ `0xfe660000`, 1.5 Mbaud | `fiq-debugger` **absent**; `uart2` untouched (`disabled` from dtsi) | No `ttyFIQ0`; serial console comes up on a different port or not at all | **Blocker** |
-| 3 | `/chosen` | `bootargs` with `console=ttyFIQ0`, `earlycon=uart8250,mmio32,0xfe660000` | **Absent** | No early console; first crash is silent | **Blocker** |
-| 4 | `&mipi_csi2_hw` / `&dmc_fsp` labels | Neither in the stock tree (live has `csi2_dphy_hw`, `mipi_csi2`, no `*fsp*`) | Referenced at lines 361 and 357 | **Unresolved-label risk — DTS may not compile** | **Blocker** |
-| 5 | `reserved-memory` | CMA, ramoops, drm-logo, drm-cubic-lut, (rknpu pool, disabled) | **Absent** | Diagnostic kernel can allocate over the live logo/LUT/ramoops/CMA ranges; no crash log across a failed boot | **High** |
-| 6 | `aliases` (serial2, mmc2, ethernet1) | Full table | **Absent** | Enumeration works by probe order, but `console=ttyS2`-style plans and `/dev/mmcblk*` numbering become order-dependent | High |
-| 7 | `sdhci` eMMC | `bus-width 8`, `supports-emmc`, `non-removable`, `okay` | `bus-width 8`, `no-sd`/`no-sdio`/`non-removable`, **no `supports-emmc`** | eMMC still enumerates via `non-removable` + `bus-width`, but the MM C type/quirks differ from stock | Medium |
-| 8 | `gmac1` + `mdio1` | RGMII, m1 pins, delays `0x4f/0x2d`, PHY@0, `local-mac-address` | Matches except **`local-mac-address` absent** | Ethernet enumerates identically; MAC generated by U-Boot/firmware instead of the stock value | Low |
-| 9 | `usbdrd_dwc3` (OTG) | `dr_mode=otg`, `maximum-speed=high-speed`, `extcon=<usb2phy0>`, host quirks | Matches, no `snps,*` quirks | OTG enumerates; known host-mode errata quirks absent | Low |
-| 10 | `dmc` | `okay`, `auto-freq-en = 0`, `auto-min-freq` fixed | **`disabled`** (deliberate, see notes) | None for diagnostics; DDR stays at the loader-trained rate (safer) | None (intended) |
+| 1 | `/memory` node | Three banks, top `0x1_8000_0000` (plus zero padding) | Same three banks in `/memory/reg`; verified by the build script | Board 6 GiB geometry is stated explicitly, not the SoC template | **Resolved in DTB** (was blocker) |
+| 2 | `fiq-debugger` + UART2 console | `fiq-debugger` okay on `serial-id = 2`, `uart2` disabled, 1.5 Mbaud | Same node inherited from `rk3568-android.dtsi`; verified in DTB | `console=ttyFIQ0` exists only if the kernel keeps `CONFIG_FIQ_DEBUGGER` + Rockchip FIQ driver; pinned 6.1 has the driver and `rockchip_defconfig` enables it | **Resolved for pinned 6.1 config** (was blocker) |
+| 3 | `/chosen` | `bootargs` with `console=ttyFIQ0`, `earlycon=uart8250,mmio32,0xfe660000` | Minimal string `earlycon=uart8250,mmio32,0xfe660000 console=ttyFIQ0` inherited from dtsi; verified | Early console is available before `ttyFIQ0` registers | **Resolved in DTB** (was blocker) |
+| 4 | `&mipi_csi2_hw` / `&dmc_fsp` labels | Not in stock 4.19 live tree | Both labels exist in 6.1 `rk356x.dtsi`: `mipi_csi2_hw` line 1623, `dmc_fsp` line 2316 | DTS compiles; overrides keep both disabled as intended | **Resolved** (was blocker) |
+| 5 | `reserved-memory` | CMA, ramoops, drm-logo, drm-cubic-lut, disabled rknpu pool | CMA/ramoops inherited; board DTS sets logo `0xedf00000+0x547036` and LUT `0xeff00000+0x8000`; all verified in DTB | Diagnostic kernel will not allocate over live logo/LUT/ramoops/CMA ranges | **Resolved in DTB** (was high) |
+| 6 | `aliases` (serial2, mmc2, ethernet1) | Full table | Inherited `rk3568-android.dtsi` table (`mmc2 = &sdhci`, etc.); `serial2` and `gpio2` verified by the build script | Stable console and `/dev/mmcblk*` naming | **Resolved** (inherited) |
+| 7 | `sdhci` eMMC | `bus-width 8`, `supports-emmc`, `non-removable`, `okay` | `bus-width 8`, `supports-emmc`, `no-sd`/`no-sdio`, `non-removable`, `okay`; verified | eMMC enumerates via `non-removable` + `bus-width`; `supports-emmc` is kept for stock parity but 6.1 mmc core has no parser for it | **Resolved in DTB** (parity only) |
+| 8 | `gmac1` + `mdio1` | RGMII, m1 pins, delays `0x4f/0x2d`, PHY@0, `local-mac-address` | Matches except **`local-mac-address` absent** (stock value redacted) | Ethernet enumerates identically; the bootloader/firmware supplies a MAC | Low, accepted |
+| 9 | `usbdrd_dwc3` (OTG) | `dr_mode=otg`, `maximum-speed=high-speed`, `extcon`, 6 vendor quirks | Five supported quirks inherited from 6.1 dtsi; stock's `snps,xhci-trb-ent-quirk` is not parsed by 6.1 and is omitted; extra 6.1 dtsi quirks are present | OTG enumerates; one vendor-only 4.19 quirk is not applicable to 6.1 | Low, documented |
+| 10 | `dmc` | `okay`, `auto-freq-en = 0`, `auto-min-freq` fixed | **`disabled`** (deliberate) | None for diagnostics; DDR stays at the loader-trained rate (safer) | None (intended) |
 
-### Nodes present in live but not modelled in the repo DTS
+### Nodes or properties present in live but not in the compiled DTB
 
-These are stock-vendor or debug-only nodes. Most are correctly omitted; listed so the
-decision is explicit.
+These are stock-vendor, debug-only or disabled items. Listed so each omission
+or addition is explicit.
 
-| Live node | Purpose | Recommended |
+| Live item | Purpose | Treatment |
 |---|---|---|
-| `ddr_timing` | Stock DDR timing table for the vendor `dmc` driver | Omit unless `dmc` is re-enabled (T29) |
-| `rockchip_system_monitor` | Vendor system-status → DMC frequency | Already disabled on stock; omit |
-| `debug@fd904000`, `cspmu@fd90c000` | Vendor core debug/CPU PMU access | Omit (mapping cores via SMC is not wanted in a diagnostic boot) |
-| `skykirin_led` (`skykirin-ht1628`) | Front-panel display, bit-banged | Omit (no 6.1 driver; documented D17) |
-| `vcc_camera` | Demo-board camera rail, GPIO0_C5 | Omit; confirm nothing else is on C5 (Q-DT2) |
-| `cpuinfo`, `arm-pmu`, `scmi`/`optee`/`sdei` under `firmware` | SoC-level, from `rk3566-android.dtsi` | Supplied by the included dtsi — verify after build |
-| `ebc`, `eink`, `dsi0/1`, `edp`, `can*`, `nandc0`, `sata1/2`, `pcie2x1`, `sdmmc2` | Demo/unused peripherals | Omit (correctly left disabled) |
-| `nandc@fe330000` | SPI NAND controller | Disabled on stock; **do not enable** (storage map in `bootargs`) |
+| `ddr_timing` | Stock DDR timing table for the vendor `dmc` driver | Omitted unless `dmc` is re-enabled (T29) |
+| `rockchip_system_monitor` | Vendor system-status → DMC frequency | Already disabled on stock; omitted |
+| `debug@fd904000`, `cspmu@fd90c000` | Vendor core debug/CPU PMU access | Omitted (mapping cores via SMC is not wanted in a diagnostic boot) |
+| `skykirin_led` (`skykirin-ht1628`) | Front-panel display, bit-banged | Omitted (no 6.1 driver; documented D17) |
+| `vcc_camera` | Demo-board camera rail, GPIO0_C5 | Omitted; confirm nothing else is on C5 (Q-DT2) |
+| `rknpu_reserved: rknpu` in `reserved-memory` | Disabled 512 MiB `shared-dma-pool` (live `status = "disabled"`) | Omitted; disabled node reserves no memory. The 6.1 `rknpu` device itself stays disabled |
+| `local-mac-address` on `gmac1` | Stock MAC (value redacted) | Omitted; firmware/U-Boot supplies a MAC |
+| `snps,xhci-trb-ent-quirk` on `dwc3` | Vendor 4.19 OTG quirk | Omitted; not parsed anywhere in the pinned 6.1 `drivers/usb` tree |
+| `ebc`, `eink`, `dsi0/1`, `edp`, `can*`, `nandc0`, `sata1/2`, `pcie2x1`, `sdmmc2` | Demo/unused peripherals | Left disabled |
+| `nandc@fe330000` | SPI NAND controller | Disabled; **do not enable** (storage map in `bootargs`) |
+
+The inverse difference also exists: 6.1 `rk3568-android.dtsi` adds a zero-size
+`vendor-storage-rm@00000000` reservation (`reg = <0 0 0 0>`; live stock 4.19
+does not have it). A zero-size region reserves nothing, so it is harmless.
 
 ## 1. Gaps, detail
 
-### 1.1 `/memory` — the single most important gap
+### 1.1 `/memory` — resolved in the compiled DTB
 
 Live (post-fixup) `/memory/reg`, decoded (`#address-cells = 2`, `#size-cells = 2`):
 
 | Bank | Base | Size | End | Note |
 |---|---|---|---|---|
-| 1 | `0x00200000` | `0x08200000` (130 MiB) | `0x083fffff` | Leave hole at `0x0`–`0x1fffff` (persistent_ram / FIQ) |
+| 1 | `0x00200000` | `0x08200000` (130 MiB) | `0x083fffff` | Leaves hole at `0x0`–`0x1fffff` (persistent_ram / FIQ) |
 | 2 | `0x09400000` | `0xe6c00000` (3.605 GiB) | `0x0efffffff` | Gap `0x08400000`–`0x093fffff` reserved |
 | 3 | `0x100000000` | `0x80000000` (2.000 GiB) | `0x17fffffff` | Above-4 GiB bank |
 | — | `0x00000000` ×4 | `0x0` | — | Zero-size padding entry, ignored |
 
-**Top of mapped DRAM is `0x1_8000_0000`.** The repo DTS must state this geometry
-explicitly rather than relying on the SoC dtsi default. The repo currently has no
-`/memory` override at all, so whatever `rk3566.dtsi` declares is what a diagnostic kernel
-would receive.
+**Top of mapped DRAM is `0x1_8000_0000`.** The 6.1 dtsi chain has no `/memory`
+node, so the board DTS now states the three live banks explicitly, and
+`scripts/build/build-nexus-dtb.sh` rejects a DTB whose `/memory/reg` differs.
+The compiled DTB matches live for the three real banks; the trailing all-zero
+entry is omitted because it describes no memory.
 
 ### 1.2 Serial console: `ttyFIQ0` is UART2, not UART0
 
-This is the most likely place to lose the console.
+This was the most likely place to lose the console, and it now depends on a
+kernel-configuration condition rather than a DTB gap.
 
 - Live `fiq-debugger`: `rockchip,serial-id = <2>`, `rockchip,baudrate = <0x16e360>`
   (=1,500,000), IRQ `0xfc` mode 1, `pinctrl-0` → `uart2m0-xfer`, `status = "okay"`.
-- `uart2` itself is `status = "disabled"` in the live tree. The Rockchip FIQ debugger
-  owns the port and the `console=ttyFIQ0` device is created by the **vendor** driver,
-  so `serial2` stays disabled while the FIQ console is live.
-- Console pins are `uart2m0` = GPIO0 pin 24 / 25, mux 1, pull-down: i.e. **RK_PC0 / RK_PC1**.
-- `earlycon=uart8250,mmio32,0xfe660000` matches UART2 (`reg = 0xfe660000, len 0x100`).
+- Live `uart2` is `status = "disabled"`. The Rockchip FIQ debugger owns the port
+  and the `console=ttyFIQ0` device is created by the vendor driver.
+- Console pins are `uart2m0` = GPIO0 pin 24 / 25, mux 1, pull-down: **RK_PC0 / RK_PC1**.
+- `earlycon=uart8250,mmio32,0xfe660000` matches UART2 (`reg = 0xfe660000`, len 0x100).
 
-`KERNEL_BASE.md` and `RAM_BOOT_READINESS.md` target an Android 14 / Linux 6.1 activity
-kernel. Rockchip's `fiq-debugger` is a vendor patch in the BSP tree; a mainline-style 6.1
-tree will **not** create `ttyFIQ0`. Therefore the repo DTS should not depend on it for a
-diagnostic boot. Two supported routes:
+The repo DTS inherits the identical node, alias and console bootargs from
+`rk3568-android.dtsi`, so their values are identical to live and the build
+script checks them. The earlier concern about "mainline-style 6.1" was valid
+for mainline Linux but not for the pinned target tree: Hardkernel 6.1 carries
+`drivers/soc/rockchip/fiq_debugger/` (compatible `rockchip,fiq-debugger`), and
+`arch/arm64/configs/rockchip_defconfig` enables `CONFIG_FIQ_DEBUGGER`,
+`CONFIG_FIQ_DEBUGGER_NO_SLEEP`, `CONFIG_FIQ_DEBUGGER_CONSOLE`,
+`CONFIG_FIQ_DEBUGGER_CONSOLE_DEFAULT_ENABLE` and
+`CONFIG_FIQ_DEBUGGER_TRUST_ZONE` (lines 953–957). The diagnostic kernel build
+uses `rockchip_defconfig`, and `kernel/configs/diagnostic.config` does **not**
+disable FIQ_DEBUGGER. Therefore the diagnostic profile is expected to expose
+`ttyFIQ0`; this must still be confirmed in the resolved diagnostic `.config`
+before a boot attempt.
 
-1. **`earlycon` only** — the MMIO early console at `0xfe660000` is mainline and needs no
-   DT node beyond `chosen/bootargs`. Enough to see the first crash.
-2. **`console=ttyS2`** — enable `&uart2` with `pinctrl-0 = <&uart2m0_xfer>` and point
-   `chosen/stdout-path` at it. This is exactly what
-   `scripts/build/diagnostic-console.sh` transforms the built DTB into for the lab copy,
-   which means **the repo DTS must expose `uart2`, its pinctrl group and its alias before
-   that script can run**: the script asserts `serial2 = "/serial@fe660000"`,
-   `uart2 status == disabled` (seen before transform) and
-   `fiq-debugger status == okay`, so its contract currently requires nodes the repo DTS
-   does not have.
+Two fallback / validation notes:
 
-Action: add the FIQ node *and* the UART2 node/alias so that either route, and the
-existing transform script, works.
+1. **`earlycon` only** — the MMIO early console at `0xfe660000` is mainline and
+   needs no DT node beyond `chosen/bootargs`; it shows the earliest crash.
+2. **`console=ttyS2`** — if a derived profile disables FIQ (for example the
+   host-only `kernel/configs/isolated-off.txt` experiment), use
+   `scripts/build/diagnostic-console.sh` on a *copy* of the lab DTB. It requires
+   `serial2`, `uart2` disabled, `fiq-debugger` okay, the pinctrl handle and the
+   exact `chosen/bootargs`; the compiled repo DTB satisfies all of those
+   (exercised by `tests/build/test_build_guards.sh`).
 
 ### 1.3 `/chosen`
 
@@ -118,11 +141,13 @@ storagemedia=emmc androidboot.storagemedia=emmc
 androidboot.boot_devices=fe310000.sdhci,fe330000.nandc
 ```
 
-Also `/memreserve 0x0a100000 0x1b000` and `/memreserve 0x0a200000 0xc8cd4` (DTB staging
-and ramdisk, U-Boot fixups) and `chosen/linux,initrd-start/end` =
-`[0x0a200000, 0x0a2c8cd4)`. These are U-Boot-provided; do not hard-code them in the repo
-DTS. A diagnostic kernel needs its own `bootargs` (early console, no Android init, no
-verity) supplied at handoff, not from this file.
+Also `/memreserve 0x0a100000 0x1b000` and `/memreserve 0x0a200000 0xc8cd4` (DTB
+staging and ramdisk, U-Boot fixups) and `chosen/linux,initrd-start/end` =
+`[0x0a200000, 0x0a2c8cd4)`. These are U-Boot-provided; do not hard-code them in
+the repo DTS. A diagnostic kernel needs its own bootargs (early console, no
+Android init, no verity) supplied at handoff, not from this file. The repo DTB
+contains the minimal diagnostic console string from `rk3568-android.dtsi`, as
+checked by the build script.
 
 ### 1.4 Ethernet (`gmac1`)
 
@@ -147,67 +172,58 @@ to be electrically safe.**
 
 ### 1.5 USB OTG (`dwc3@fcc00000`)
 
-| Property | Live | Repo | Match |
+| Property | Live | Compiled 6.1 DTB | Match |
 |---|---|---|---|
 | `dr_mode` | `otg` | `otg` | yes |
 | `maximum-speed` | `high-speed` | `high-speed` | yes |
 | `extcon` | `<usb2phy0>` | `<usb2phy0>` | yes |
-| phy | `usb2-phy` only | from dtsi | yes |
-| `snps,*` quirks | 6 present (`dis_enblslpm`, `dis-u2-freeclk-exists`, `dis-del-phy-power-chg`, `dis-tx-ipgap-linecheck`, `xhci-trb-ent`, `dis_u2_susphy`) | absent | **differs** |
+| phy | `usb2-phy` only | `usb2-phy` only (from 6.1 dtsi) | yes |
+| `snps,dis_enblslpm_quirk` | present | present (inherited `rk356x.dtsi`) | yes |
+| `snps,dis-u2-freeclk-exists-quirk` | present | present (inherited) | yes |
+| `snps,dis-del-phy-power-chg-quirk` | present | present (inherited) | yes |
+| `snps,dis-tx-ipgap-linecheck-quirk` | present | present (inherited) | yes |
+| `snps,dis_u2_susphy_quirk` | present | present (inherited `rk3566.dtsi`) | yes |
+| `snps,xhci-trb-ent-quirk` | present | **absent** — vendor 4.19 only | differs, no 6.1 parser |
+| extra 6.1 dtsi quirks | absent | `dis-u1-entry`, `dis-u2-entry`, `dis_rxdet_inp3`, `loa-filter-en`, `parkmode-disable-hs/ss`, `quirk-skip-phy-init`, `usb2-lpm-disable` | newer 6.1 additions |
 | VBUS | `vcc5v0_otg` on GPIO0_C6 | same | yes |
 | parent `usbdrd30` | `okay` | `okay` | yes |
 
-This is the MaskROM / loader port, so a diagnostic boot that needs to re-enter the loader
-depends on this port behaving exactly as stock. Add the six quirks.
+The build script verifies the five supported quirks and two board values.
+`snps,xhci-trb-ent-quirk` was searched across the pinned 6.1 `drivers/usb` and
+`include` trees and has no parser there; it is an out-of-tree vendor 4.19
+property. Unknown DT properties are ignored by the 6.1 driver, but adding a
+dead property would overstate parity, so it is deliberately omitted and
+recorded in the DTS comment.
 
 ### 1.6 eMMC (`sdhci@fe310000`)
 
 | Property | Live | Repo | Match |
 |---|---|---|---|
 | `bus-width` | 8 | 8 | yes |
-| `non-removable` | yes | yes | yes |
-| `supports-emmc` | yes | **absent** | **differs** |
-| `no-sd` / `no-sdio` | absent (type comes from `supports-emmc`) | present | differs (harmless) |
+| `non-removable` | yes | yes | positive |
+| `supports-emmc` | yes | now present | yes (parity only) |
+| `no-sd` / `no-sdio` | absent | present | harmless difference |
 | `status` | `okay` | `okay` | yes |
-| assigned clocks | `0xbebc200` / `0x16e3600` | from dtsi | — |
+| assigned clocks | from dtsi | from dtsi | — |
 
-`no-mmc` is **not** set in the repo, so `supports-emmc` can still be derived; but an
-explicit `supports-emmc` removes all doubt that the card is a non-removable MMC. Add it.
+`supports-emmc` was added to the board node and is checked in the compiled DTB.
+It is a stock/Rockchip convention; the pinned 6.1 `drivers/mmc` tree has no
+parser for this property, and `no-mmc` is not set, so enumeration still relies
+on `non-removable` plus `bus-width = <8>`. Keeping the property is harmless and
+preserves stock document parity.
 
-### 1.7 Unresolved labels: `&mipi_csi2_hw` and `&dmc_fsp`
+### 1.7 Labels `&mipi_csi2_hw` and `&dmc_fsp` — resolved
 
-Of every `&label` the repo DTS references, exactly **two do not exist in the stock tree**:
+Both labels exist in the pinned Hardkernel 6.1 `rk356x.dtsi`:
 
-| Repo label | Line | In live tree? | Likely 6.1 name / status |
-|---|---|---|---|
-| `mipi_csi2_hw` | 361 | **no** — live has `mipi_csi2` (`mipi-csi2@fdfb0000`) and `csi2_dphy_hw` (`csi2-dphy-hw@fe870000`) | Ambiguous; must be resolved in the 6.1 dtsi |
-| `dmc_fsp` | 357 | **no** — live has no `*fsp*` node at all | May be a 6.1-only dtsi node; unverified here |
+| Repo label | 6.1 definition | Compiled result |
+|---|---|---|
+| `mipi_csi2_hw` | `rk356x.dtsi:1623`, `mipi-csi2-hw@fdfb0000` (also referenced at `rk356x.dtsi:409`) | node present, `status = "disabled"` |
+| `dmc_fsp` | `rk356x.dtsi:2316`, `dmc-fsp` | node present, `status = "disabled"` |
 
-Repo snippets:
-
-```
-/* DDR frequency-set-point helper; only meaningful with dmc on. Off on stock [E5]. */
-&dmc_fsp {
-	status = "disabled";
-};
-
-/* Camera CSI receiver; enabled by the SoC dtsi, off on stock [E5], no camera. */
-&mipi_csi2_hw {
-	status = "disabled";
-};
-```
-
-`scripts/build/build-nexus-dtb.sh` runs the file through `cpp` then `dtc`; an unresolved
-`&label` is a hard parse failure. **Unless both labels happen to exist in the 6.1 dtsi,
-the repo DTS does not compile**, so no diagnostic DTB can be produced from it. Resolve
-both against the real 6.1 dtsi before anything else. Where a node is simply "keep the
-dtsi default", the `&label { status = "disabled"; }` override is unnecessary and can be
-deleted outright — that is the safe fix for `dmc_fsp` if the label is not found.
-
-The other ~90 labels in the repo DTS were all found in the stock tree, but these are
-**stock 4.19 names**, not 6.1 names. Treat every `&label` as unverified until the DTS is
-built against the actual 6.1 tree, which is not in this checkout (`kernel/` holds only
-`bluetooth`, `configs`, `wifi`).
+The labels are absent from the stock 4.19 live tree because that tree is an
+older BSP, not because the repo DTS is malformed. `cpp` + `dtc` resolves all
+labels and compiles the board file without an unresolved-label failure.
 
 ## 2. Memory and reserved-memory vs `iomem.txt`
 
@@ -215,10 +231,13 @@ built against the actual 6.1 tree, which is not in this checkout (`kernel/` hold
 
 The task brief says "8GB DRAM". The live data does **not** support that. Summing the
 three banks gives `0x16ee00000` = **5.732 GiB usable / 6.0 GiB physical**, with the top of
-DRAM at `0x1_8000_0000`. `HARDWARE_INVENTORY.md` already resolved this to **6 GiB,
-INFERRED (strong)**, from the DT map, the kernel boot map (`Memory: 5785448K/6010880K`),
-`/proc/zoneinfo` present pages (6,010,880 KiB), CommitLimit, GPU heap and the firmware
-name (`...6g`). The seller's "8 GB" is REPORTED and contradicted.
+DRAM at `0x1_8000_0000`. Live `/proc/meminfo` (`MemTotal` 7,887,496 kB) exceeds
+managed RAM by exactly 2,097,152 kB because the vendor accounting double-counts
+the >4 GiB bank; the kernel boot log reports `Memory: 5785448K/6010880K available`.
+`HARDWARE_INVENTORY.md` already resolved this to **6 GiB, INFERRED (strong)** from
+the DT map, the kernel boot map, `/proc/zoneinfo` present pages (6,010,880 KiB),
+CommitLimit, GPU heap and the firmware name (`...6g`). The seller's "8 GB" is
+REPORTED and contradicted.
 
 A diagnostic kernel must therefore be told the **6 GiB** geometry in §1.1. Telling it
 8 GiB would map non-existent DRAM above `0x1_8000_0000`; that is the fastest way to a
@@ -228,19 +247,23 @@ need revisiting — out of scope here.
 
 ### 2.2 Static reserved regions — all inside declared RAM, all must be avoided
 
-| Region | Range | Size | In DT `reserved-memory`? | In `iomem.txt`? |
-|---|---|---|---|---|
-| ramoops | `0x000110000`–`0x0001fffff` | 960 KiB | yes | inside bank 1, not separately listed (kernel-internal) |
-| CMA (`linux,cma`) | `0x010000000`–`0x0107fffff` | 8 MiB | yes | yes, `reserved` |
-| drm-logo | `0x0edf00000`–`0x0ee447035` | 5,404 KiB | yes | yes, merged into `0x0e9f00000`–`0x0ee447fff` |
-| drm-cubic-lut | `0x0eff00000`–`0x0eff07fff` | 32 KiB | yes | yes |
-| dyndbg | `0x0efff7000`–`0x0efffefff` | 32 KiB | **no** (runtime) | yes |
-| OP-TEE / ATF | `0x0effff000`–`0x0efffffff` | 4 KiB | **no** | yes |
-| rknpu pool | 512 MiB, `status="disabled"` | — | declared but disabled | absent (correct) |
+| Region | Range | Size | Live reserved-memory | Compiled DTB | In `iomem.txt`? |
+|---|---|---|---|---|---|
+| ramoops | `0x000110000`–`0x0001fffff` | 960 KiB | yes (`ramoops@110000`) | yes, same reg/sizes | inside bank 1, not separately listed (kernel-internal) |
+| CMA (`linux,cma`) | `0x010000000`–`0x0107fffff` | 8 MiB | yes | yes, same reg | yes, `reserved` |
+| drm-logo | `0x0edf00000`–`0x0ee447035` | 5,404 KiB | yes | **yes, fixed in board DTS** | yes, merged into `0x0e9f00000`–`0x0ee447fff` |
+| drm-cubic-lut | `0x0eff00000`–`0x0eff07fff` | 32 KiB | yes | **yes, fixed in board DTS** | yes |
+| dyndbg | `0x0efff7000`–`0x0efffefff` | 32 KiB | no (runtime) | no (runtime) | yes |
+| OP-TEE / ATF | `0x0effff000`–`0x0efffffff` | 4 KiB | no | no | yes |
+| rknpu pool | 512 MiB, live `status="disabled"` | — | declared but disabled | omitted, device disabled | absent (correct) |
+| vendor-storage-rm | `reg = 0` | 0 | absent (stock 4.19) | present zero-size (6.1 dtsi) | absent |
 
 The `0x0e9f00000`–`0x0ee447fff` block in `iomem.txt` is larger than the logo range
 (≥ `0xe9f00000`), indicating additional kernel/ION carves at runtime. Conservative rule
 for a diagnostic kernel: **treat `0x0e9f00000`–`0x0efffffff` (≈72 MiB) as do-not-use.**
+The ramoops, logo and LUT nodes have no `no-map` property (matching live), so the kernel
+reserves them as normal memory and pstore persistence semantics match stock; the
+ability to survive a cold power cycle remains untested.
 
 ### 2.3 The diagnostic kernel must avoid (address map)
 
@@ -255,75 +278,105 @@ for a diagnostic kernel: **treat `0x0e9f00000`–`0x0efffffff` (≈72 MiB) as do
 | `0x0e9f00000`–`0x0efffffff` | drm-logo, LUT, dyndbg, OP-TEE |
 | `0x10000000` (in the repo's lab fixtures) | avoided by the CMA overlap above |
 | `0x179000000`–`0x17fffffff` | top of bank 3: ~152 MiB of carves/IOMMU/firmware |
-| Entire hole `0x08400000`–`0x093fffff` and `0x080000000`+ gaps | not RAM |
+| Entire hole `0x08400000`–`0x093fffff` and other regions above `0x180000000` | not RAM |
 
 **Safest placement window** for a diagnostic image, clear of all of the above:
 `0x03000000`–`0x08000000` (bank 1 tail) or `0x0c000000`–`0x0e000000` (bank 2 early), and
 anything below `0x160000000` in bank 3 away from `0x179000000`. Re-verify on the host with
 `scripts/build/check-boot-memory.py` before any handoff; that checker already encodes the
-static reservations and fails a range that spans a bank hole.
+static reservations and fails a range that spans a bank hole. It currently reports
+**BLOCKED** for existing layouts because it needs owner risk acceptance or a cleared
+artifact/hash; it has not been changed here.
 
-This also means the **repo DTS must declare `reserved-memory`** so the diagnostic kernel
-never learns that ramoops/CMA/logo are free space. Omitting the node is not "safer" — it
-hands the whole `0x0e9f00000`–`0x0efffffff` band to the buddy allocator.
+## 3. Patch status for the repo DTS
 
-## 3. Prioritized patch list for the repo DTS
+P0 = required before a diagnostic DTB can be built; P1 = required for the
+peripherals named in the diagnostic goal; P2 = parity/accuracy.
 
-P0 = required before any diagnostic DTB can be built or booted. P1 = required for the
-specific peripherals named in the diagnostic goal. P2 = parity/accuracy.
+| Pri | Change | Status / evidence |
+|---|---|---|
+| **P0-1** | Resolve `&mipi_csi2_hw` and `&dmc_fsp` | **Done.** Both labels exist in pinned 6.1 `rk356x.dtsi` (1623, 2316); DTS compiles |
+| **P0-2** | Add `/memory` node with the three live banks | **Done.** Explicit in board DTS; verified `/memory/reg` in compiled DTB and guarded by build script |
+| **P0-3** | Ensure `reserved-memory` declares ramoops, CMA, drm-logo, drm-cubic-lut | **Done.** CMA/ramoops inherited from `rk3568-android.dtsi`; logo/LUT regs set in board DTS; all verified in compiled DTB. Disabled rknpu pool omitted |
+| **P0-4** | Ensure `chosen` has `earlycon=uart8250,mmio32,0xfe660000` | **Done.** Inherited from `rk3568-android.dtsi`; verified with `console=ttyFIQ0` in compiled DTB |
+| **P1-5** | `fiq-debugger` node and UART2 pinctrl contract | **Done.** Inherited; compiled DTB passes `diagnostic-console.sh` contract in tests. Kernel config must keep FIQ enabled (pinned 6.1 `rockchip_defconfig` does; diagnostic fragment does not disable it) |
+| **P1-6** | `aliases` (`serial2`, `mmc2`, `ethernet1`, GPIOs) | **Done.** Inherited from `rk3568-android.dtsi`; `serial2`/`gpio2` checked in compiled DTB |
+| **P1-7** | Add `supports-emmc` | **Done.** Added to `&sdhci`; checked in compiled DTB (parity only in 6.1) |
+| **P1-8** | Five supported live `snps,*` quirks | **Done (inherited).** Present in compiled DTB from `rk356x.dtsi`/`rk3566.dtsi`; verified by build script. `snps,xhci-trb-ent-quirk` is vendor-only and has no 6.1 parser; documented omission |
+| **P2-9** | Decide on `local-mac-address` | Open, low; stock value redacted, firmware supplies MAC |
+| **P2-10** | Document that `&dmc` stays disabled | Done in DTS comment; compiled DTB has `status = "disabled"`, guarded |
+| **P2-11** | Keep `vcc_camera` omission (Q-DT2) and `skykirin_led` omission explicit | Documented; no change |
 
-| Pri | Change | Where | Rationale |
-|---|---|---|---|
-| **P0-1** | Resolve `&mipi_csi2_hw` (line 361) and `&dmc_fsp` (line 357) against the 6.1 dtsi; delete the override if the node should just keep its dtsi default | lines 357, 361 | Unresolved labels; DTS does not compile |
-| **P0-2** | Add `/memory` node with the three banks from §1.1 | `/` | Board RAM geometry, not SoC default |
-| **P0-3** | Add `reserved-memory` (ramoops, CMA, drm-logo, drm-cubic-lut; rknpu pool disabled) | `/` | Never hand reserved RAM to a diagnostic allocator |
-| **P0-4** | Add `chosen` with `bootargs` containing `earlycon=uart8250,mmio32,0xfe660000` | `/` | Only console safety net if `ttyFIQ0` is absent |
-| **P1-5** | Add `fiq-debugger` node (serial-id 2, 1.5 Mbaud, `uart2m0_xfer` pinctrl) and/or enable `&uart2` + `&uart2m0_xfer` pinctrl | `/`, `&uart2`, `&pinctrl/uart2` | Matches live; lets `diagnostic-console.sh` work |
-| **P1-6** | Add `aliases`: `serial2 → /serial@fe660000`, `mmc2 → /sdhci@fe310000`, `ethernet1`, `gpio0-4`, `serial0-9` | `/aliases` | Stable `/dev` and console naming |
-| **P1-7** | Add `supports-emmc` to `&sdhci` | `&sdhci` | eMMC identity parity with stock |
-| **P1-8** | Add the six `snps,*` quirks to `&usbdrd_dwc3` | `&usbdrd_dwc3` | OTG/MaskROM-port parity |
-| **P2-9** | Decide on `local-mac-address` (stock value redacted) | `&gmac1` | Reproducible Ethernet identity for logs |
-| **P2-10** | Document that `&dmc` stays `disabled` (intended deviation; live is `okay` with `auto-freq-en=0`) | comment near `&dmc` | Avoid a future "fix" that reintroduces an unproven DDR table |
-| **P2-11** | Keep `vcc_camera` omission (Q-DT2) and `skykirin_led` omission explicit | comments | Already documented; no change |
+None of these touch a boot partition. All are edits to tracked source files in
+the working tree.
 
-None of these touch a boot partition. All are edits to one file in the working tree.
+## 4. Is the repo DTS ready for a RAM diagnostic boot?
 
-## 4. Is the repo DTS boot-safe as-is for a RAM diagnostic boot?
+**The static DTB requirements are now satisfied; a boot is still NOT TESTED
+and the hardware path remains blocked.**
 
-**No.**
+- The DTS **compiles** against pinned Hardkernel 6.1 (`3d9a2eac…`), and the
+  compiled DTB contains the 6 GiB memory map, reserved ranges, `chosen`
+  console, `fiq-debugger`, aliases, eMMC identity and supported OTG quirks.
+  The build script rejects DTBs with wrong memory/reserved geometry, console
+  ownership, IO-domain voltages or disabled-state mistakes.
+- The earlier blockers (unresolved labels, missing `/memory`, missing console
+  nodes, missing reserved-memory) were artifacts of comparing the board DTS
+  against the stock 4.19 live tree without including the 6.1 dtsi chain, plus
+  genuinely missing `/memory`, logo/LUT reservations and `supports-emmc` that
+  are now fixed.
+- **Config precondition:** the diagnostic kernel must retain `CONFIG_FIQ_DEBUGGER`
+  and `CONFIG_FIQ_DEBUGGER_CONSOLE`, or the DTB's `console=ttyFIQ0` will not
+  produce a console (earlycon still gives early output). The pinned 6.1
+  `rockchip_defconfig` enables them and `kernel/configs/diagnostic.config`
+  does not disable them; verify in the resolved diagnostic config.
+- **Remaining gates are not DT gaps:** hardware RAM-boot path (no USB fastboot
+  host bridge or serial console in this session; stock kernel lacks
+  `CONFIG_KEXEC`), a cleared boot-memory placement (`check-boot-memory.py`
+  reports BLOCKED), and actual runtime validation of the 6.1 DTB (UART,
+  pstore/ramoops, cold-cycle persistence, recovery return). Do not represent
+  a compiled DTB as a successful boot.
 
-- It **probably cannot be compiled**: `&mipi_csi2_hw` and `&dmc_fsp` do not exist in the
-  stock tree, so unless both exist in the 6.1 dtsi there is no diagnostic DTB to hand off.
-- Its **memory geometry is undefined** (no `/memory`), which for a 6 GiB board with two
-  banks and a hole is the most likely cause of a silent early crash.
-- It has **no serial console** (`fiq-debugger`, UART2, and `chosen/bootargs` all absent),
-  so any such crash is invisible. This is the one thing a diagnostic boot cannot afford.
-- It has **no reserved-memory**, so the diagnostic kernel will allocate over the live
-  logo/LUT/ramoops/CMA band.
-- Its **eMMC and OTG** nodes are close but not identical to stock; both are on the path
-  to recovery if the diagnostic boot fails.
-
-What is **already correct and should not be changed**: all IO-domain voltages, the gmac1
-board timing/pin values, the USB VBUS rails, the eMMC bus width/removability, the 1.8 V
-sDHCI-capable pin domains, and the deliberate `dmc`/`rknpu` disablement.
+What is **already correct and should not be changed**: all IO-domain voltages,
+the gmac1 board timing/pin values, the USB VBUS rails, the eMMC bus
+width/removability, the 1.8 V sDHCI-capable pin domains, and the deliberate
+`dmc`/`rknpu` disablement.
 
 ## 5. Action items
 
-1. [ ] 6.1 tree: look up the real labels for the CSI host (`csi2_dphy_hw` vs `mipi_csi2`)
-      and for the DMC FSP helper, then fix P0-1. The 6.1 dtsi is not in this checkout —
-      `kernel/` has only `bluetooth`, `configs`, `wifi`.
-2. [ ] Apply P0-2..P0-4 and P1-5..P1-8 in
-      `device/nexus/rk3566_x88pro/dts/rk3566-nexus-x88pro.dts`.
-3. [ ] Build with `scripts/build/build-nexus-dtb.sh <hardkernel-checkout> <out>`; it
-      already asserts the IO-domain, GPIO2 and serial1 values this analysis confirmed.
-4. [ ] Re-check the built DTB's `/memory`, `/reserved-memory` and UART2 against §1.1, §2.2
-      and §1.2.
-5. [ ] Run `scripts/build/check-boot-memory.py` on the candidate layout and confirm no
-      range enters §2.3.
-6. [ ] Only then revisit the T13 gates in `RAM_BOOT_READINESS.md`. This document closes
-      none of them: it establishes what the tree must contain, not that a handoff route,
-      a transfer limit or a return path exists.
+Completed on `feature/phase4-host` (uncommitted working-tree edits at time of
+review; see git log for commit):
 
-Evidence class of every claim here: **CONFIRMED as DT/iomem content** (read from the saved
-live capture). Nothing was measured electrically, booted or written. No device access was
-performed while producing this document.
+1. [x] Resolve `&mipi_csi2_hw` and `&dmc_fsp` against pinned 6.1
+      (`rk356x.dtsi:1623`, `:2316`); DTS compiles.
+2. [x] Add `/memory` three-bank geometry to the board DTS.
+3. [x] Set drm-logo and drm-cubic-lut reserved-memory regs from live; verify
+      inherited CMA/ramoops/chosen/fiq-debugger/aliases.
+4. [x] Add `supports-emmc`; verify inherited OTG quirks and document the
+      vendor-only `snps,xhci-trb-ent-quirk` omission.
+5. [x] Build with `scripts/build/build-nexus-dtb.sh <hardkernel-checkout> <out>`
+      (DTB SHA-256 `96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568`)
+      and enforce the reviewed values in the script and its guarded test.
+6. [x] Exercise the `diagnostic-console.sh` UART2 fallback contract against the
+      compiled DTB via `tests/build/test_build_guards.sh`.
+
+Still open:
+
+7. [ ] Confirm `CONFIG_FIQ_DEBUGGER=y` / `CONFIG_FIQ_DEBUGGER_CONSOLE=y` in the
+      resolved diagnostic kernel `.config` (and add a check if that profile is
+      rebuilt). Keep `earlycon` as the no-FIQ fallback.
+8. [ ] Resolve `scripts/build/check-boot-memory.py` BLOCKED status for the
+      candidate layout; no boot transfer without owner risk acceptance.
+9. [ ] Establish a hardware handoff path (Route A requires a human operator
+      with PC + USB cable; Route B is impossible on stock 4.19 because
+      `CONFIG_KEXEC` is absent). Capture UART/pstore on the actual diagnostic
+      boot; cold power-cycle pstore persistence stays unverified.
+10. [ ] Decide whether to store a per-unit `local-mac-address` (redacted in this
+       repo) or leave MAC assignment to firmware.
+11. [ ] Do not flash or write any persistent partition; see
+       [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md).
+
+Evidence class: live rows are CONFIRMED as live DT / `/proc/iomem` content from
+the saved capture; 6.1 rows are CONFIRMED as host compile output from source at
+the pinned commit. Nothing was measured electrically or booted; no device
+access was performed while producing this document.

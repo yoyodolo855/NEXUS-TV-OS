@@ -103,10 +103,34 @@ dt=(bash fixture/scripts/build/build-nexus-dtb.sh kernel)
 cat > template.dts <<'DTS'
 /dts-v1/;
 / {
+  #address-cells = <2>;
+  #size-cells = <2>;
   compatible = "nexus,x88pro20", "rockchip,rk3566";
-  aliases { gpio2 = &gpio2; serial1 = &uart1; };
+  aliases { gpio2 = &gpio2; serial1 = &uart1; serial2 = &uart2; };
   pinctrl { gpio2: gpio@fe750000 { gpio-controller; #gpio-cells = <2>; }; };
+  memory { device_type = "memory";
+    reg = <0 0x200000 0 0x8200000 0 0x9400000 0 0xe6c00000 1 0 0 0x80000000>; };
+  chosen { bootargs = "earlycon=uart8250,mmio32,0xfe660000 console=ttyFIQ0"; };
+  fiq-debugger { status = "okay"; rockchip,serial-id = <2>; rockchip,baudrate = <1500000>; };
+  reserved-memory {
+    #address-cells = <2>; #size-cells = <2>; ranges;
+    drm-logo@0 { reg = <0 0xedf00000 0 0x547036>; };
+    drm-cubic-lut@0 { reg = <0 0xeff00000 0 0x8000>; };
+    linux,cma { reg = <0 0x10000000 0 0x800000>; };
+    ramoops@110000 { reg = <0 0x110000 0 0xf0000>;
+      record-size = <0x20000>; console-size = <0x80000>; pmsg-size = <0x50000>; };
+  };
+  sdhci@fe310000 { status = "okay"; supports-emmc; };
+  usbdrd_dwc3: usb@fcc00000 {
+    status = "okay";
+    snps,dis_enblslpm_quirk;
+    snps,dis-u2-freeclk-exists-quirk;
+    snps,dis-del-phy-power-chg-quirk;
+    snps,dis-tx-ipgap-linecheck-quirk;
+    snps,dis_u2_susphy_quirk;
+  };
   uart1: serial@fe650000 { status = "okay"; };
+  uart2: serial@fe660000 { status = "disabled"; };
   wireless-bluetooth {
     status = "okay";
     BT,reset_gpio = <&gpio2 15 0>;
@@ -129,7 +153,9 @@ cat > template.dts <<'DTS'
 };
 DTS
 for edit in 's/15 0/15 1/' 's/17 0/16 0/' 's/9 1/9 0/' 's/fe650000/fe660000/' \
-    's/vccio1-supply = <&vcc_1v8>/vccio1-supply = <\&vcc_3v3>/' '/rknpu:/s/disabled/okay/' '/dmc:/s/disabled/okay/' 's/pmu_io_domains://' 's/1800000/1900000/' 's/dts-v1/invalid/'; do
+    's/vccio1-supply = <&vcc_1v8>/vccio1-supply = <\&vcc_3v3>/' '/rknpu:/s/disabled/okay/' '/dmc:/s/disabled/okay/' 's/pmu_io_domains://' 's/1800000/1900000/' 's/dts-v1/invalid/' \
+    's/0x9400000/0x9500000/' 's/0xedf00000/0xee000000/' 's/console-size = <0x80000>/console-size = <0x40000>/' \
+    's/console=ttyFIQ0/console=ttyS0/' '/fiq-debugger/s/okay/disabled/' '/supports-emmc/d' '/snps,dis_u2_susphy_quirk/d'; do
   sed "$edit" template.dts > "$dts"
   reject "${dt[@]}" dt
   [[ ! -e dt/$board.dtb ]]

@@ -1,5 +1,46 @@
 # Build history
 
+## 2026-12-25 live capture and DTB reconciliation
+
+- **Live hardware reconciliation (read-only):** the unit reports 6 GiB physical
+  DRAM as three banks (130 MiB + 3.605 GiB + 2 GiB above 4 GiB; top
+  `0x180000000`). Stock `/proc/meminfo` `MemTotal` 7,887,496 kB exceeds managed
+  RAM by exactly 2,097,152 kB because the vendor accounting double-counts the
+  >4 GiB bank; the boot log states `Memory: 5785448K/6010880K available`.
+  Live state is recorded in [LIVE_HARDWARE_STATE.md](docs/recovery/LIVE_HARDWARE_STATE.md).
+- **Live ramoops warm-reboot test PASS:** wrote marker
+  `NEXUS-PMSG-PROBE-20261225-A1` to `/dev/pmsg0`, issued `adb reboot`; the unit
+  returned in about 18 s with a new boot ID and `sys.boot_completed=1`.
+  `/sys/fs/pstore/` held `console-ramoops-0` (390,400 B, full 3,672-line prior
+  boot log) and `pmsg-ramoops-0` (262,132 B, marker present). Post-reboot
+  hashes of `boot`, `misc`, `uboot` and `recovery` matched the backups and the
+  BCB at `misc+0x4000` was still 32 zero bytes. Captures contain the unit
+  serial and stay outside the repo. Cold power-cycle persistence is unverified.
+  See [BOOT_LOG_CAPTURE.md](docs/recovery/BOOT_LOG_CAPTURE.md).
+- **4.19 diagnostic config fragment/checker:** added the missing
+  `CONFIG_SECURITY_DMESG_RESTRICT=y` (stock leaves it unset), removed the
+  incorrect `dump_oops=1` cmdline requirement (it is the ramoops parameter
+  default, not a DT property), and validated the fragment against the real
+  stock `/proc/config.gz` merged config. Regression tests pass. The hardware
+  boot gate is unchanged: stock 4.19 has no `CONFIG_KEXEC`, and this session
+  has no USB fastboot host bridge or serial console.
+- **Pinned Hardkernel 6.1 DTB build PASS (compile only):** compiled the board
+  DTS at commit `3d9a2eac47af7496d54715c33045d89e9a27213b` with
+  `scripts/build/build-nexus-dtb.sh`. Added the live three-bank `/memory`
+  node, set `drm_logo`/`drm_cubic_lut` reserved-memory ranges from live, and
+  added `supports-emmc`. The previously reported unresolved labels
+  `mipi_csi2_hw` and `dmc_fsp` exist in 6.1 `rk356x.dtsi`; `/chosen`,
+  `fiq-debugger`, aliases and `linux,cma`/`ramoops` come from
+  `rk3568-android.dtsi`. Compiled DTB 158,427 bytes, SHA-256
+  `96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568`
+  (board DTS SHA-256
+  `a80e9e85667514f97326b90138be7cba498c9c5ed8761b68a9fc4f52910dddf3`).
+  Build script and guard tests now enforce memory/reserved-memory, console,
+  eMMC and supported OTG quirk values. `snps,xhci-trb-ent-quirk` is a vendor
+  4.19-only property with no parser in the pinned 6.1 tree and is documented
+  as omitted. The DTB was not booted or transferred; see
+  [LIVE_DT_RECONCILIATION.md](docs/recovery/LIVE_DT_RECONCILIATION.md).
+
 ## 2026-12-24 host checks
 
 - [Restricted SysRq FCM 8 experiment](docs/android/KERNEL_BASE.md): two
