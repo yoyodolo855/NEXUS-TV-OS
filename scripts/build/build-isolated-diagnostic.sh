@@ -11,6 +11,8 @@ export ARCH=arm64 LLVM=1 LLVM_IAS=1 KBUILD_BUILD_VERSION=1
 export KBUILD_BUILD_USER=nexus KBUILD_BUILD_HOST=diagnostic
 export KBUILD_BUILD_TIMESTAMP='Thu Dec 24 00:00:00 UTC 2026'
 unset KCONFIG_CONFIG KBUILD_OUTPUT MAKEFLAGS
+# The base config hash pins the recorded 2026-12-24 diagnostic build artifact.
+# Rebuild and update this pin before using a config from newer fragments.
 cp "$base" "$out/.config"
 echo "7e2a16c51c20af82391f063fe7330ebb598058b6949c6484f6ba9d165e4fdbcc  $out/.config" | sha256sum -c -
 policy=$root/kernel/configs/isolated-off.txt

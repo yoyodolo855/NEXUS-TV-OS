@@ -113,10 +113,14 @@ for mainline Linux but not for the pinned target tree: Hardkernel 6.1 carries
 `CONFIG_FIQ_DEBUGGER_NO_SLEEP`, `CONFIG_FIQ_DEBUGGER_CONSOLE`,
 `CONFIG_FIQ_DEBUGGER_CONSOLE_DEFAULT_ENABLE` and
 `CONFIG_FIQ_DEBUGGER_TRUST_ZONE` (lines 953–957). The diagnostic kernel build
-uses `rockchip_defconfig`, and `kernel/configs/diagnostic.config` does **not**
-disable FIQ_DEBUGGER. Therefore the diagnostic profile is expected to expose
-`ttyFIQ0`; this must still be confirmed in the resolved diagnostic `.config`
-before a boot attempt.
+uses `rockchip_defconfig`, and `kernel/configs/diagnostic.config` now
+explicitly pins all five FIQ debugger settings (plus `ROCKCHIP_FIQ_DEBUGGER`).
+`scripts/build/check-x88-config.py --diagnostic`, invoked by
+`build-diagnostic-kernel.sh` before and after compilation, also requires
+`ttyFIQ0`, PSTORE/ramoops, `CONFIG_KEXEC=y` and `CONFIG_NETCONSOLE=y` while
+forbidding `KEXEC_FILE`, `CRASH_DUMP`, `NETCONSOLE_DYNAMIC` and block access.
+The last VM-compiled diagnostic artifact predates this policy, so a fresh
+build must still record the resolved `.config` before a boot attempt.
 
 Two fallback / validation notes:
 
@@ -328,8 +332,10 @@ and the hardware path remains blocked.**
 - **Config precondition:** the diagnostic kernel must retain `CONFIG_FIQ_DEBUGGER`
   and `CONFIG_FIQ_DEBUGGER_CONSOLE`, or the DTB's `console=ttyFIQ0` will not
   produce a console (earlycon still gives early output). The pinned 6.1
-  `rockchip_defconfig` enables them and `kernel/configs/diagnostic.config`
-  does not disable them; verify in the resolved diagnostic config.
+  `rockchip_defconfig` enables them, `kernel/configs/diagnostic.config`
+  explicitly pins them, and `check-x88-config.py --diagnostic` rejects a
+  resolved diagnostic config that drifts; a fresh build is still needed to
+  record the resolved post-change `.config`.
 - **Remaining gates are not DT gaps:** hardware RAM-boot path (no USB fastboot
   host bridge or serial console in this session; stock kernel lacks
   `CONFIG_KEXEC`), a cleared boot-memory placement (`check-boot-memory.py`
@@ -362,9 +368,12 @@ review; see git log for commit):
 
 Still open:
 
-7. [ ] Confirm `CONFIG_FIQ_DEBUGGER=y` / `CONFIG_FIQ_DEBUGGER_CONSOLE=y` in the
-      resolved diagnostic kernel `.config` (and add a check if that profile is
-      rebuilt). Keep `earlycon` as the no-FIQ fallback.
+7. [ ] Rebuild the 6.1 diagnostic kernel with the new `--diagnostic` policy
+      check and record the resolved `.config`; `kernel/configs/diagnostic.config`
+      and `build-diagnostic-kernel.sh` now pin and enforce
+      `FIQ_DEBUGGER`/`FIQ_DEBUGGER_CONSOLE`, PSTORE/ramoops, `KEXEC` and
+      `NETCONSOLE`, but the recorded 2026-12-24 artifact predates the change.
+      Keep `earlycon` as the no-FIQ fallback.
 8. [ ] Resolve `scripts/build/check-boot-memory.py` BLOCKED status for the
       candidate layout; no boot transfer without owner risk acceptance.
 9. [ ] Establish a hardware handoff path (Route A requires a human operator

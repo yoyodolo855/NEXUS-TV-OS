@@ -1,5 +1,7 @@
 import importlib.util
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -64,3 +66,78 @@ class ConfigTests(unittest.TestCase):
                          ('CONFIG_FORTIFY_SOURCE=y', ''), ('CONFIG_RD_GZIP=y', 'CONFIG_RD_GZIP=n')]:
             self.config.write_text(good.replace(old, new))
             self.assertTrue(x88.isolated(self.config))
+
+
+class DiagnosticTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.config = Path(directory.name) / '.config'
+        self.fragments = [ROOT / 'kernel/configs' / (name + '.config')
+                          for name in ('nexus_x88pro', 'diagnostic')]
+        policy = x88.collect(self.fragments)
+        lines = [f'{key}={value}' if value != 'n' else f'# {key} is not set'
+                 for key, value in policy.items()]
+        inherited_y = '''ARCH_ROCKCHIP ARM64 ROCKCHIP_FIQ_DEBUGGER
+            PSTORE_DEFLATE_COMPRESS NET INET'''.split()
+        inherited_n = '''DEVMEM CRASH_DUMP NETCONSOLE_DYNAMIC PSTORE_BLK
+            MODULE_FORCE_LOAD MODULE_FORCE_UNLOAD SECURITY_SELINUX_DISABLE
+            SECURITY_SELINUX_BOOTPARAM'''.split()
+        lines += [f'CONFIG_{key}=y' for key in inherited_y
+                  if 'CONFIG_' + key not in policy]
+        lines += [f'# CONFIG_{key} is not set' for key in inherited_n
+                  if 'CONFIG_' + key not in policy]
+        self.good = '\n'.join(lines) + '\n'
+
+    def errors(self, text):
+        self.config.write_text(text)
+        return x88.diagnostic(self.config, self.fragments)
+
+    def test_diagnostic_profile(self):
+        self.assertEqual(self.errors(self.good), [])
+        for old, new, message in [
+            ('CONFIG_KEXEC=y', '# CONFIG_KEXEC is not set',
+             'CONFIG_KEXEC: fragment asks y, got n'),
+            ('CONFIG_FIQ_DEBUGGER_CONSOLE=y', '# CONFIG_FIQ_DEBUGGER_CONSOLE is not set',
+             'CONFIG_FIQ_DEBUGGER_CONSOLE: fragment asks y, got n'),
+            ('CONFIG_NETCONSOLE=y\n', '',
+             'CONFIG_NETCONSOLE: fragment asks y, got missing'),
+            ('# CONFIG_KEXEC_FILE is not set', 'CONFIG_KEXEC_FILE=y',
+             'CONFIG_KEXEC_FILE: fragment asks n, got y'),
+            ('# CONFIG_NETCONSOLE_DYNAMIC is not set', 'CONFIG_NETCONSOLE_DYNAMIC=y',
+             'CONFIG_NETCONSOLE_DYNAMIC: fragment asks n, got y'),
+        ]:
+            with self.subTest(message=message):
+                self.assertIn(message, self.errors(self.good.replace(old, new)))
+
+    def test_inherited_drift(self):
+        self.assertIn('CONFIG_ARCH_ROCKCHIP: expected y, got n',
+                      self.errors(self.good.replace(
+                          'CONFIG_ARCH_ROCKCHIP=y', '# CONFIG_ARCH_ROCKCHIP is not set')))
+        self.assertIn('CONFIG_DEVMEM: expected n, got y',
+                      self.errors(self.good.replace(
+                          '# CONFIG_DEVMEM is not set', 'CONFIG_DEVMEM=y')))
+
+    def test_invalid_inputs(self):
+        empty = Path(self.config.parent) / 'empty.config'
+        empty.write_text('')
+        self.config.write_text(self.good)
+        with self.assertRaises(ValueError):
+            x88.diagnostic(self.config, [empty])
+        with self.assertRaises(ValueError):
+            x88.diagnostic(self.config, [self.fragments[0], self.fragments[0]])
+        for text in ('CONFIG_BAD\n', self.good + 'CONFIG_KEXEC=y\n'):
+            with self.subTest(text=text[:12]), self.assertRaises(ValueError):
+                self.errors(text)
+
+    def test_cli(self):
+        checker = ROOT / 'scripts/build/check-x88-config.py'
+        args = [sys.executable, '-I', '-B', str(checker), '--diagnostic',
+                str(self.config), *map(str, self.fragments)]
+        self.config.write_text(self.good)
+        ok = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.config.write_text(self.good.replace('CONFIG_KEXEC=y', '# CONFIG_KEXEC is not set'))
+        bad = subprocess.run(args, capture_output=True, text=True, check=False)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn('CONFIG_KEXEC: fragment asks y, got n', bad.stderr)

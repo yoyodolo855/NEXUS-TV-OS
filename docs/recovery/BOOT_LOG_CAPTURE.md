@@ -58,16 +58,20 @@ adb -s 192.168.1.173:5555 pull /sys/fs/pstore/console-ramoops-0 ./
 
 ## Diagnostic kernel config additions
 
-The change is a single host-side Kconfig fragment plus a dry-merge validator.
-It is applied to the **stock 4.19 `.config`**, not to the 6.1 Hardkernel
-experiment tree (that profile is `kernel/configs/diagnostic.config`).
+The 4.19 change is a single host-side Kconfig fragment plus a dry-merge
+validator, applied to the **stock 4.19 `.config`**. The separate 6.1
+Hardkernel diagnostic profile (`kernel/configs/diagnostic.config`) now pins
+the same capabilities plus the live `ttyFIQ0` FIQ console and is enforced on
+the resolved `.config` by `scripts/build/check-x88-config.py --diagnostic`
+from `build-diagnostic-kernel.sh`. No post-change build has been run yet.
 
 | Item | Path |
 |---|---|
-| Fragment | `kernel/configs/diagnostic-boot-4.19.config` |
-| Dry merge / validator | `scripts/build/diagnostic-boot-config.sh` |
-| Symbol checker | `scripts/build/check-diagnostic-boot-config.py` |
-| Regression tests | `tests/build/test_diagnostic_boot_config.py` |
+| 4.19 fragment | `kernel/configs/diagnostic-boot-4.19.config` |
+| 4.19 dry merge / validator | `scripts/build/diagnostic-boot-config.sh` |
+| 4.19 symbol checker | `scripts/build/check-diagnostic-boot-config.py` |
+| 4.19 regression tests | `tests/build/test_diagnostic_boot_config.py` |
+| 6.1 diagnostic profile | `kernel/configs/diagnostic.config` (checked by `check-x88-config.py --diagnostic`) |
 
 ### Enabled symbols and why
 

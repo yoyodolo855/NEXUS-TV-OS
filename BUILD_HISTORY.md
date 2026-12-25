@@ -24,6 +24,14 @@
   stock `/proc/config.gz` merged config. Regression tests pass. The hardware
   boot gate is unchanged: stock 4.19 has no `CONFIG_KEXEC`, and this session
   has no USB fastboot host bridge or serial console.
+- **6.1 diagnostic profile policy/checker (host-only):** explicitly pinned
+  the FIQ debugger (`ttyFIQ0`), PSTORE/ramoops, legacy KEXEC and NETCONSOLE
+  in `kernel/configs/diagnostic.config`, with KEXEC_FILE, CRASH_DUMP,
+  NETCONSOLE_DYNAMIC, block access and SysRq forbidden.
+  `check-x88-config.py --diagnostic` now runs in `build-diagnostic-kernel.sh`
+  before and after compilation; unit tests pass. No post-change kernel build
+  was run in this session, so the recorded 2026-12-24 diagnostic Image/config
+  artifact predates this policy and hardware boot remains blocked.
 - **Pinned Hardkernel 6.1 DTB build PASS (compile only):** compiled the board
   DTS at commit `3d9a2eac47af7496d54715c33045d89e9a27213b` with
   `scripts/build/build-nexus-dtb.sh`. Added the live three-bank `/memory`

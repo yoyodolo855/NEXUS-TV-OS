@@ -40,7 +40,7 @@ bash scripts/build/build-diagnostic-kernel.sh "$kernel" "$run/diag"
 bash scripts/build/smoke-qemu.sh "$run/diag/arch/arm64/boot/Image" "$run/ram/ramdisk.cpio.gz" "$run/serial.log"
 ```
 
-Expect `G52_COMPILE_DONE`, `RAMDISK_DONE`, `DIAGNOSTIC_KERNEL_DONE` and `QEMU virt smoke: PASS` respectively. Stop on a missing marker and inspect the first error. The GPU build checks objects separately; the diagnostic build uses PL011 for QEMU and excludes MMC block access. The emulated board has no X88 peripherals. Never flash these outputs.
+Expect `G52_COMPILE_DONE`, `RAMDISK_DONE`, `DIAGNOSTIC_KERNEL_DONE` and `QEMU virt smoke: PASS` respectively. Stop on a missing marker and inspect the first error. The GPU build checks objects separately; the diagnostic build uses PL011 for QEMU, keeps the `ttyFIQ0` FIQ console, PSTORE/ramoops, legacy KEXEC and NETCONSOLE, excludes MMC block access, and validates the resolved `.config` before and after compilation via `check-x88-config.py --diagnostic`. The emulated board has no X88 peripherals. Never flash these outputs.
 
 ## Baseline
 

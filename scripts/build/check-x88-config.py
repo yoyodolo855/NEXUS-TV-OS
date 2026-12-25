@@ -45,6 +45,37 @@ def check(config, fragments):
             for key, value in expected.items() if actual.get(key) != value]
 
 
+def diagnostic(config, fragments):
+    """Resolved 6.1 diagnostic profile: console, pstore, kexec, netconsole."""
+    actual = collect([config])
+    policy = collect(fragments)
+    required = '''ARCH_ROCKCHIP ARM64 ROCKCHIP_FIQ_DEBUGGER
+        FIQ_DEBUGGER FIQ_DEBUGGER_NO_SLEEP FIQ_DEBUGGER_CONSOLE
+        FIQ_DEBUGGER_CONSOLE_DEFAULT_ENABLE FIQ_DEBUGGER_TRUST_ZONE
+        PSTORE PSTORE_RAM PSTORE_CONSOLE PSTORE_PMSG PSTORE_DEFLATE_COMPRESS
+        KEXEC NETCONSOLE NET INET SECURITY_DMESG_RESTRICT'''.split()
+    forbidden = '''DEVMEM KEXEC_FILE CRASH_DUMP NETCONSOLE_DYNAMIC PSTORE_BLK
+        MODULE_FORCE_LOAD MODULE_FORCE_UNLOAD SECURITY_SELINUX_DISABLE
+        SECURITY_SELINUX_BOOTPARAM MMC_BLOCK ROCKCHIP_MMC_VENDOR_STORAGE
+        ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER MAGIC_SYSRQ MALI_DEBUG
+        ROCKCHIP_DRM_DEBUG ROCKCHIP_RKNPU VIDEO_ROCKCHIP_CIF
+        VIDEO_ROCKCHIP_ISP VIDEO_ROCKCHIP_ISPP'''.split()
+    errors = []
+    checked = set(policy)
+    for key, value in sorted(policy.items()):
+        got = actual.get(key, 'missing')
+        if got != value:
+            errors.append(f'{key}: fragment asks {value}, got {got}')
+    for key, value in [(f'CONFIG_{n}', 'y') for n in required] + [
+            (f'CONFIG_{n}', 'n') for n in forbidden]:
+        if key in checked:
+            continue
+        got = actual.get(key, 'missing' if value == 'y' else 'n')
+        if got != value:
+            errors.append(f'{key}: expected {value}, got {got}')
+    return errors
+
+
 def isolated(config):
     actual = collect([config])
     policy = Path(__file__).resolve().parents[2] / 'kernel/configs/isolated-off.txt'
@@ -68,12 +99,15 @@ def isolated(config):
 
 if __name__ == '__main__':
     try:
-        if len(sys.argv) == 3 and sys.argv[1] == '--isolated':
+        if len(sys.argv) >= 5 and sys.argv[1] == '--diagnostic':
+            errors = diagnostic(Path(sys.argv[2]), list(map(Path, sys.argv[3:])))
+        elif len(sys.argv) == 3 and sys.argv[1] == '--isolated':
             errors = isolated(Path(sys.argv[2]))
         elif len(sys.argv) == 5:
             errors = check(Path(sys.argv[1]), list(map(Path, sys.argv[2:])))
         else:
-            sys.exit('expected resolved config and three fragments, or --isolated CONFIG')
+            sys.exit('expected resolved config and three fragments, '
+                     '--diagnostic CONFIG FRAGMENT..., or --isolated CONFIG')
     except (OSError, ValueError) as error:
         sys.exit(str(error))
     if errors:
