@@ -30,7 +30,9 @@ The offline module test uses the pinned kernel's `sign-file`, a one-day disposab
 
 Keep this experiment separate from the Android kernel and the earlier diagnostic
 build. Starting with the resolved diagnostic `.config` whose digest is pinned
-in the wrapper, use fresh output paths on the Linux build host:
+in the wrapper (currently the 2026-12-25 config SHA-256 `afe3d2f0…`; applying
+`isolated-off.txt` yields the recorded isolated config `8c0afd7c…`), use fresh
+output paths on the Linux build host:
 
 ```bash
 bash scripts/build/build-isolated-diagnostic.sh "$KERNEL" "$BASE/.config" "$OUT"

@@ -63,7 +63,14 @@ validator, applied to the **stock 4.19 `.config`**. The separate 6.1
 Hardkernel diagnostic profile (`kernel/configs/diagnostic.config`) now pins
 the same capabilities plus the live `ttyFIQ0` FIQ console and is enforced on
 the resolved `.config` by `scripts/build/check-x88-config.py --diagnostic`
-from `build-diagnostic-kernel.sh`. No post-change build has been run yet.
+from `build-diagnostic-kernel.sh`. The fresh VM build on 2026-12-25 passed
+that checker before and after compilation: resolved config SHA-256
+`afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`,
+Image 35,823,624 bytes SHA-256
+`f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`.
+`6.1.172-nexus-diagnostic` reached PID 1 and IDLE under QEMU virt
+(emulation only). Hardware boot and on-device pstore capture of this kernel
+remain untested.
 
 | Item | Path |
 |---|---|

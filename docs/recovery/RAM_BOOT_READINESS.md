@@ -2,7 +2,7 @@
 
 **BLOCKED · hardware NOT TESTED · 2026-12-24.** No nonpersistent kernel boot method is established for this unit. This is a source review and decision checklist. It authorizes no reboot, transfer, probe or write. The candidate for further review is the **existing U-Boot's USB fastboot `boot` handler**, if present. Nonpersistent here means no persistent changes from mode entry through handoff, diagnostic execution, failure and return to stock. A RAM transfer alone establishes only where bytes arrived.
 
-**Update 2026-12-25:** one live warm reboot validated stock ramoops capture (`console-ramoops-0` + `pmsg-ramoops-0`, [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)), and the repo DTB now compiles against pinned 6.1 with the live three-bank memory map, logo/LUT reservations and `ttyFIQ0` console contract ([LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md)). The hardware RAM-boot gate below remains **BLOCKED**: no host USB fastboot bridge or serial console was available, and stock 4.19 lacks `CONFIG_KEXEC`.
+**Update 2026-12-25:** one live warm reboot validated stock ramoops capture (`console-ramoops-0` + `pmsg-ramoops-0`, [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)), and the repo DTB now compiles against pinned 6.1 with the live three-bank memory map, logo/LUT reservations and `ttyFIQ0` console contract ([LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md)). The fresh post-policy 6.1 diagnostic Image (`afe3d2f0…`) passed the resolved-config checker and QEMU PID 1/IDLE smoke, but its packed layout still fails the offline placement screen (**BLOCKED**). The hardware RAM-boot gate below remains **BLOCKED**: no host USB fastboot bridge or serial console was available, and stock 4.19 lacks `CONFIG_KEXEC`.
 
 ## Evidence and scope
 
@@ -41,7 +41,7 @@ The offline inventory summary can compare an already collected `iomem_root` Kern
 
 ### Normalized diagnostic fixture (2026-12-24)
 
-Both existing 36,409,344-byte layouts have SHA-256 `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`.
+Both 2026-12-24 36,409,344-byte layouts have SHA-256 `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`.
 The diagnostic Image declares `text_offset=0`, file size 35,821,576 and
 effective size 36,831,232 bytes. Both modeled destinations fail base alignment.
 
@@ -59,6 +59,28 @@ Neither check establishes usable DRAM or mapping attributes. The checker stays
 in the existing offline Python parser: constant-size range arithmetic adds no
 runtime code to the box or new dependencies. Tests cover touching and one-byte
 overlaps, window boundaries and DTB alignment. No live addresses were measured.
+
+### Post-policy diagnostic fixture (2026-12-25)
+
+The fresh diagnostic Image (resolved config SHA-256
+`afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`, Image
+35,823,624 bytes SHA-256
+`f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`,
+`text_offset=0`, effective size 36,831,232 bytes) packed with the pinned
+262,243-byte ramdisk and the original FIQ lab DTB produced a 36,411,392-byte
+`layout.img` SHA-256
+`afa3e24dd850e40c49674e6d41be20b83cb7fb971acef9bb937fefcfac5aa0c4`
+(`resource.img` `9221e572d389e0b02d17ecbe2e03fd7fba42069c19c26f92a20d258ac3f3f9c0`,
+lab DTB `71ebb9b3621a9517ef98ff73dff4889879c14d8c41be0ad207cecaca30b40ef0`).
+`check-boot-memory.py` again exited **1 (BLOCKED)**:
+
+- **Copy:** reference staging overlap is 34,246,664 bytes.
+- **Reservation:** effective kernel/staged-image overlap is 35,256,320 bytes.
+- **Literal:** both bases fail 2 MiB alignment; the kernel overlaps `second` by
+  159,744, ramdisk by 262,243, DTB by 158,519 and stock CMA by 8,355,840 bytes.
+
+QEMU virt PID 1/IDLE passed for both raw and extracted payloads; no hardware
+boot, transfer or write was attempted.
 
 ## Stock boot and connector evidence (2026-12-24 UTC)
 

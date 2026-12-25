@@ -119,8 +119,12 @@ explicitly pins all five FIQ debugger settings (plus `ROCKCHIP_FIQ_DEBUGGER`).
 `build-diagnostic-kernel.sh` before and after compilation, also requires
 `ttyFIQ0`, PSTORE/ramoops, `CONFIG_KEXEC=y` and `CONFIG_NETCONSOLE=y` while
 forbidding `KEXEC_FILE`, `CRASH_DUMP`, `NETCONSOLE_DYNAMIC` and block access.
-The last VM-compiled diagnostic artifact predates this policy, so a fresh
-build must still record the resolved `.config` before a boot attempt.
+The recorded 2026-12-25 VM build passes this checker before and after
+compilation and records resolved config SHA-256
+`afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`
+(Image 35,823,624 bytes, SHA-256
+`f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`);
+QEMU reached PID 1 and IDLE. Physical boot remains untested.
 
 Two fallback / validation notes:
 
@@ -334,8 +338,13 @@ and the hardware path remains blocked.**
   produce a console (earlycon still gives early output). The pinned 6.1
   `rockchip_defconfig` enables them, `kernel/configs/diagnostic.config`
   explicitly pins them, and `check-x88-config.py --diagnostic` rejects a
-  resolved diagnostic config that drifts; a fresh build is still needed to
-  record the resolved post-change `.config`.
+  resolved diagnostic config that drifts. The fresh 2026-12-25 VM build
+  passed the checker before and after compilation and recorded resolved
+  config SHA-256
+  `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9` and
+  Image SHA-256
+  `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`.
+  QEMU reached PID 1/IDLE; physical boot is still untested.
 - **Remaining gates are not DT gaps:** hardware RAM-boot path (no USB fastboot
   host bridge or serial console in this session; stock kernel lacks
   `CONFIG_KEXEC`), a cleared boot-memory placement (`check-boot-memory.py`
@@ -365,15 +374,15 @@ review; see git log for commit):
       and enforce the reviewed values in the script and its guarded test.
 6. [x] Exercise the `diagnostic-console.sh` UART2 fallback contract against the
       compiled DTB via `tests/build/test_build_guards.sh`.
+7. [x] Rebuild the 6.1 diagnostic kernel under the `--diagnostic` policy and
+      record the resolved `.config` (SHA-256
+      `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`),
+      Image (35,823,624 bytes, SHA-256
+      `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`)
+      and QEMU PID 1/IDLE smoke. Keep `earlycon` as the no-FIQ fallback.
 
 Still open:
 
-7. [ ] Rebuild the 6.1 diagnostic kernel with the new `--diagnostic` policy
-      check and record the resolved `.config`; `kernel/configs/diagnostic.config`
-      and `build-diagnostic-kernel.sh` now pin and enforce
-      `FIQ_DEBUGGER`/`FIQ_DEBUGGER_CONSOLE`, PSTORE/ramoops, `KEXEC` and
-      `NETCONSOLE`, but the recorded 2026-12-24 artifact predates the change.
-      Keep `earlycon` as the no-FIQ fallback.
 8. [ ] Resolve `scripts/build/check-boot-memory.py` BLOCKED status for the
       candidate layout; no boot transfer without owner risk acceptance.
 9. [ ] Establish a hardware handoff path (Route A requires a human operator

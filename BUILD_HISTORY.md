@@ -29,9 +29,44 @@
   in `kernel/configs/diagnostic.config`, with KEXEC_FILE, CRASH_DUMP,
   NETCONSOLE_DYNAMIC, block access and SysRq forbidden.
   `check-x88-config.py --diagnostic` now runs in `build-diagnostic-kernel.sh`
-  before and after compilation; unit tests pass. No post-change kernel build
-  was run in this session, so the recorded 2026-12-24 diagnostic Image/config
-  artifact predates this policy and hardware boot remains blocked.
+  before and after compilation; unit tests pass. The follow-up VM rebuild
+  below is the first post-policy artifact.
+- **6.1 diagnostic kernel rebuild PASS (host-only/QEMU):**
+  `build-diagnostic-kernel.sh` at pinned `3d9a2eac47af7496d54715c33045d89e9a27213b`
+  passed the `--diagnostic` checker before and after compilation. Resolved
+  config 210,685 bytes SHA-256
+  `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`;
+  `6.1.172-nexus-diagnostic` Image 35,823,624 bytes SHA-256
+  `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`.
+  Raw `smoke-qemu.sh` reached the exact PID 1 and IDLE markers under QEMU
+  8.2.2 (the VM's pre-extracted toolchain, added to PATH/LD_LIBRARY_PATH for
+  the run, since it is not on the non-login PATH) with no
+  panic/oops/BUG/internal-error line (serial log 23,083 bytes,
+  SHA-256 `83f85d9a16d2e67703dd6a275e627044b9192679a72ca56c1d0f832d69c828e7`).
+  The log shows `Registered FIQ tty driver`, `console [netcon0] enabled` /
+  `netconsole: network logging started`, Mali loaded and netconsole boot.
+  Emulator-only warnings remain SiP DRAM-map shared-memory errors, CPU0 DVFS
+  init failure, RGA IOMMU bind failure and missing `regulatory.db`. Packing
+  the Image with the pinned 262,243-byte ramdisk under the original FIQ lab
+  profile produced 36,411,392-byte `layout.img` SHA-256
+  `afa3e24dd850e40c49674e6d41be20b83cb7fb971acef9bb937fefcfac5aa0c4`,
+  `resource.img` `9221e572d389e0b02d17ecbe2e03fd7fba42069c19c26f92a20d258ac3f3f9c0`
+  and lab DTB `71ebb9b3621a9517ef98ff73dff4889879c14d8c41be0ad207cecaca30b40ef0`.
+  `check-boot-memory.py` returned 1 (BLOCKED): `text_offset=0` fails 2 MiB
+  alignment, literal ranges overlap `second`/ramdisk/DTB/stock CMA, and the
+  reference copy/reservation overlaps are 34,246,664 / 35,256,320 bytes.
+  `smoke-packed.sh` verified all four extracted payloads and reached PID 1
+  and IDLE (serial log SHA-256
+  `a9c63606edf379dcaa434873467cde5c7794df40b3cf2b5212e7895134abe6d6`).
+  Host/emulator only; no partition transfer or hardware boot.
+- **Isolated profile after the policy update:** dry `olddefconfig` from the
+  fresh diagnostic config with the updated `isolated-off.txt`
+  (`KEXEC`/`KEXEC_FILE`/`CRASH_DUMP` excluded) produced resolved config SHA-256
+  `8c0afd7c726753160e81062e01de998f1d2a3e8daf079f22b5ef37f20cd47734`,
+  identical to the linked earlier isolated candidate, and
+  `check-x88-config.py --isolated` passes. `build-isolated-diagnostic.sh` now
+  pins `afe3d2f0…`; its wrapper guard test rejects a mismatched base before
+  any compile or Image creation.
 - **Pinned Hardkernel 6.1 DTB build PASS (compile only):** compiled the board
   DTS at commit `3d9a2eac47af7496d54715c33045d89e9a27213b` with
   `scripts/build/build-nexus-dtb.sh`. Added the live three-bank `/memory`
