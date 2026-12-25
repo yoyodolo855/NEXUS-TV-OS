@@ -59,6 +59,18 @@
   and IDLE (serial log SHA-256
   `a9c63606edf379dcaa434873467cde5c7794df40b3cf2b5212e7895134abe6d6`).
   Host/emulator only; no partition transfer or hardware boot.
+- **Post-policy `uart2` fallback pack (host-only/QEMU):** packing the same
+  Image and ramdisk with `boot-layout-lab.sh` profile `uart2` produced a
+  36,411,392-byte `layout.img` SHA-256
+  `162166d7657095bbc4591b9687fb90a5457f4e2d2c6fa3d179c0b908627c5582`,
+  `resource.img` `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794`
+  and lab DTB `54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d`.
+  `check-boot-memory.py` again returned 1 (BLOCKED) with the same copy and
+  reservation overlaps and literal second/ramdisk/CMA overlaps; DTB overlap is
+  158,571 bytes. `smoke-packed.sh` verified all four extracted payloads and
+  reached PID 1/IDLE (serial log SHA-256
+  `e00bb14d0090eac6ddb48d016cc79eab8457a0b9c3e990c5bf2594629472a5bc`).
+  QEMU virt supplies its own DT, so this exercises packing only, not UART2.
 - **Isolated profile after the policy update:** dry `olddefconfig` from the
   fresh diagnostic config with the updated `isolated-off.txt`
   (`KEXEC`/`KEXEC_FILE`/`CRASH_DUMP` excluded) produced resolved config SHA-256

@@ -80,7 +80,15 @@ lab DTB `71ebb9b3621a9517ef98ff73dff4889879c14d8c41be0ad207cecaca30b40ef0`).
   159,744, ramdisk by 262,243, DTB by 158,519 and stock CMA by 8,355,840 bytes.
 
 QEMU virt PID 1/IDLE passed for both raw and extracted payloads; no hardware
-boot, transfer or write was attempted.
+boot, transfer or write was attempted. Packing the same Image/ramdisk with the
+`uart2` fallback profile produced a 36,411,392-byte `layout.img` SHA-256
+`162166d7657095bbc4591b9687fb90a5457f4e2d2c6fa3d179c0b908627c5582`
+(`resource.img` `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794`,
+lab DTB `54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d`);
+the checker again returned 1 (BLOCKED), with DTB overlap 158,571 bytes and the
+other counts unchanged, and `smoke-packed.sh` passed (serial log SHA-256
+`e00bb14d0090eac6ddb48d016cc79eab8457a0b9c3e990c5bf2594629472a5bc`). QEMU
+does not exercise the UART2 device tree.
 
 ## Stock boot and connector evidence (2026-12-24 UTC)
 
