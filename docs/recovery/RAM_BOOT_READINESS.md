@@ -2,6 +2,8 @@
 
 **BLOCKED · hardware NOT TESTED · 2026-12-24.** No nonpersistent kernel boot method is established for this unit. This is a source review and decision checklist. It authorizes no reboot, transfer, probe or write. The candidate for further review is the **existing U-Boot's USB fastboot `boot` handler**, if present. Nonpersistent here means no persistent changes from mode entry through handoff, diagnostic execution, failure and return to stock. A RAM transfer alone establishes only where bytes arrived.
 
+**Update 2026-12-25:** one live warm reboot validated stock ramoops capture (`console-ramoops-0` + `pmsg-ramoops-0`, [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)), and the repo DTB now compiles against pinned 6.1 with the live three-bank memory map, logo/LUT reservations and `ttyFIQ0` console contract ([LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md)). The hardware RAM-boot gate below remains **BLOCKED**: no host USB fastboot bridge or serial console was available, and stock 4.19 lacks `CONFIG_KEXEC`.
+
 ## Evidence and scope
 
 - **CONFIRMED from repository records:** [inventory E4](../hardware/HARDWARE_INVENTORY.md) reports `orange`, `flash.locked=0`, verity enforcing. [Stored boot chain](../hardware/BOOT_CHAIN_ANALYSIS.md) contains U-Boot `2017.09-gda9cccb-210610`, SPL, TF-A and OP-TEE. The [non-A/B layout](../hardware/PARTITION_ANALYSIS.md) has a 64 MiB boot partition. Stock uses Android header v2, 2,048-byte pages, a gzip ramdisk, `second` containing RSCE `rk-kernel.dtb`, and an identical v2 DTB. Those facts establish neither the executing build nor its USB commands, security policy or tree selection.

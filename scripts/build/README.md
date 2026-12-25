@@ -64,7 +64,7 @@ Require exit status zero at every stage. On failure, stop, read the first error 
 
 | Last line | What passed | Where to look |
 |---|---|---|
-| `DTB_DONE` | Board identity, disabled DDR scaling and NPU, both fixed voltages and all eight I/O domain supplies in the compiled DTB | `dt/rk3566-nexus-x88pro.dtb` |
+| `DTB_DONE` | Board identity, live 3-bank `/memory`, reserved logo/LUT/CMA/ramoops, `chosen`/`fiq-debugger`/UART2 console contract, disabled DDR/NPU, IO-domain voltages, checked eMMC/OTG parity and Bluetooth/Wi-Fi pins in the compiled DTB | `dt/rk3566-nexus-x88pro.dtb` |
 | `KERNEL_DONE` | Android 14 base, repository fragment settings, `Image modules`, nonempty release and symbol table | `out/arch/arm64/boot/Image`, `out/Module.symvers` |
 | `WIFI_DONE` | Release, SDIO alias, versioned imports, dependencies and firmware hash ([requires kmod and Python 3.9+](../../kernel/wifi/README.md)) | `out.rtw88.<random>/` next to `out`; the script prints the path |
 

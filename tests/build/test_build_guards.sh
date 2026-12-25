@@ -154,7 +154,10 @@ cat > template.dts <<'DTS'
 DTS
 for edit in 's/15 0/15 1/' 's/17 0/16 0/' 's/9 1/9 0/' 's/fe650000/fe660000/' \
     's/vccio1-supply = <&vcc_1v8>/vccio1-supply = <\&vcc_3v3>/' '/rknpu:/s/disabled/okay/' '/dmc:/s/disabled/okay/' 's/pmu_io_domains://' 's/1800000/1900000/' 's/dts-v1/invalid/' \
-    's/0x9400000/0x9500000/' 's/0xedf00000/0xee000000/' 's/console-size = <0x80000>/console-size = <0x40000>/' \
+    's/0x9400000/0x9500000/' 's/0xedf00000/0xee000000/' 's/0xeff00000/0xeff10000/' \
+    's/console-size = <0x80000>/console-size = <0x40000>/' 's/record-size = <0x20000>/record-size = <0x10000>/' \
+    's/pmsg-size = <0x50000>/pmsg-size = <0x40000>/' 's/0x800000>/0x1000000>/' 's/0x110000/0x120000/' \
+    's/rockchip,serial-id = <2>/rockchip,serial-id = <1>/' 's/rockchip,baudrate = <1500000>/rockchip,baudrate = <115200>/' \
     's/console=ttyFIQ0/console=ttyS0/' '/fiq-debugger/s/okay/disabled/' '/supports-emmc/d' '/snps,dis_u2_susphy_quirk/d'; do
   sed "$edit" template.dts > "$dts"
   reject "${dt[@]}" dt
