@@ -232,7 +232,7 @@ adb -s 192.168.1.173:5555 pull /sys/fs/pstore/pmsg-ramoops-0 ./
 
 ### B.4 Rollback (Route B)
 
-`kexec` does not write partitions. A failed diagnostic kernel panics; set a panic→reboot policy (`panic=10` on the diagnostic cmdline, `CONFIG_PSTORE_CONSOLE=y`, `dump_oops=1`) so the board resets to **normal** Android boot from the unchanged `boot` partition. Then read pstore. If the board comes back in a non-normal mode or the BCB is dirty, treat as Route A.5 step 2 (escalate, don't hand-clear).
+`kexec` does not write partitions. A failed diagnostic kernel panics; set a panic→reboot policy (`panic=10` on the diagnostic cmdline) with `CONFIG_PSTORE_CONSOLE=y` (oops capture is the stock default) so the board resets to **normal** Android boot from the unchanged `boot` partition. Then read pstore. If the board comes back in a non-normal mode or the BCB is dirty, treat as Route A.5 step 2 (escalate, don't hand-clear).
 
 ---
 

@@ -78,23 +78,24 @@ CONFIG_PSTORE_DEFLATE_COMPRESS=y
   RAM boot is impossible with the *current* kernel. It must be enabled in a
   custom diagnostic kernel.
 * **ramoops: available and bound.** DT node `ramoops@110000`, region
-  `0x110000` size `0xF0000`. Driver parameters:
-  `console_size=524288`, `pmsg_size=262144`, `record_size=131072`, `dump_oops=1`.
+  `0x110000` size `0xF0000`. Observed `/sys/module/ramoops/parameters` values:
+  `console_size=524288`, `pmsg_size=262144`, `record_size=131072`, `dump_oops=1`
+  (driver default; not a DT property).
 * The console output device is `ttyFIQ0` (serial) only; Android also mounts
   `/sys/fs/pstore` (`mount pstore ...`, init.rc §345). With
-  `CONFIG_PSTORE_CONSOLE=y` + `dump_oops=1`, the console buffer is written
-  into reserved RAM and surfaces after the next warm boot as
+  `CONFIG_PSTORE_CONSOLE=y` (and the default oops capture), the console buffer
+  is written into reserved RAM and surfaces after the next warm boot as
   `/sys/fs/pstore/console-ramoops-0` (pmsg as `pmsg-ramoops-0`,
-  oops records as `dmesg-ramoops-N`). It captures on oops/panic **and on
-  clean reboot / abrupt power-off**, not only panics. Caveat: the region
-  sits in low System RAM without `no-map`, so **cold-power-cycle
-  persistence is unverified** (probable but not relied upon).
+  oops records as `dmesg-ramoops-N`). The ring is written on oops/panic and
+  was verified to survive a clean warm reboot (below), not only a panic.
+  Caveat: the region sits in low System RAM without `no-map`, so
+  **cold-power-cycle persistence is unverified** (probable but not relied upon).
 * **Implication:** to see a failed diagnostic boot without a cable, the
-  diagnostic kernel must enable `CONFIG_PSTORE_CONSOLE` with `dump_oops=1`
-  and the device must be **warm rebooted** — then read
-  `console-ramoops-0` via ADB after Android returns. A truly headless
-  bringup that never returns to Android needs serial, or a diagnostic
-  kernel with `CONFIG_NETCONSOLE` (not built today) and `eth0` up.
+  diagnostic kernel must enable `CONFIG_PSTORE_CONSOLE` and the device must be
+  **warm rebooted** — then read `console-ramoops-0` via ADB after Android
+  returns. A truly headless bringup that never returns to Android needs serial,
+  or a diagnostic kernel with `CONFIG_NETCONSOLE` (not built today) and
+  `eth0` up.
 
 ## Live ramoops validation (2026-12-25)
 

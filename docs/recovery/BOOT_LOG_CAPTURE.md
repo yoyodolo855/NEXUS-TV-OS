@@ -82,9 +82,12 @@ experiment tree (that profile is `kernel/configs/diagnostic.config`).
 | `CONFIG_PSTORE_DEFLATE_COMPRESS` | `y` | Already in use; retains compressed records. |
 | `CONFIG_SECURITY_DMESG_RESTRICT` | `y` | Stock leaves it off; the validator requires it so the diagnostic kernel does not expose the ring buffer to unprivileged apps. |
 
-The ramoops `dump_oops=1` parameter is provided by the DT node, and the
-validator also accepts it as a `--cmdline '… dump_oops=1'` boot argument for a
-diagnostic init that supplies its own bootargs.
+The observed `/sys/module/ramoops/parameters/dump_oops` value of `1` on the
+stock 4.19 kernel is the driver's module default, not a DT property: the live
+`ramoops@110000` node sets only `reg`, `record-size`, `console-size`,
+`ftrace-size` and `pmsg-size`. No boot argument is required. The 6.1
+Hardkernel tree uses `max-reason` and likewise defaults to `KMSG_DUMP_OOPS`
+when the node sets neither `max-reason` nor `dump_oops`.
 
 ### Symbols that cannot be set on this hybrid 4.19 arm64 kernel
 
@@ -105,8 +108,7 @@ for `scripts/kconfig` but still runs `olddefconfig` only, never a compile.
 
 ```bash
 # Validate an already merged .config (no kernel tree needed).
-bash scripts/build/diagnostic-boot-config.sh verify /path/to/merged/.config \
-  --cmdline 'console=ttyFIQ0 dump_oops=1'
+bash scripts/build/diagnostic-boot-config.sh verify /path/to/merged/.config
 
 # Dry merge against a resolved stock config in a temporary output directory.
 bash scripts/build/diagnostic-boot-config.sh configure \

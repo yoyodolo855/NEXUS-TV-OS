@@ -16,20 +16,15 @@ checker=$root/scripts/build/check-diagnostic-boot-config.py
 
 usage() {
   cat >&2 <<'USAGE'
-usage: diagnostic-boot-config.sh verify CONFIG [--cmdline LINE]
-       diagnostic-boot-config.sh configure KERNEL_SRC STOCK_CONFIG [--cmdline LINE]
+usage: diagnostic-boot-config.sh verify CONFIG
+       diagnostic-boot-config.sh configure KERNEL_SRC STOCK_CONFIG
 USAGE
   exit 2
 }
 
-# The ramoops dump_oops parameter lives in the DT, but a diagnostic init may
-# pass its own bootargs. Require it on the cmdline only when one is supplied.
-cmdline=
 positional=()
 while (( $# )); do
   case $1 in
-    --cmdline) [[ $# -ge 2 ]] || usage; cmdline=$2; shift 2 ;;
-    --cmdline=*) cmdline=${1#*=}; shift ;;
     --) shift; positional+=("$@"); break ;;
     -h|--help) usage ;;
     -*) echo "Unknown option: $1" >&2; usage ;;
@@ -70,9 +65,6 @@ esac
 
 [[ -s $config ]] || { echo "Missing config: $config" >&2; exit 1; }
 python3 -I -B "$checker" "$config" "$fragment"
-if [[ -n $cmdline ]]; then
-  python3 -I -B "$checker" --cmdline "$cmdline"
-fi
 
 echo '--- diagnostic-boot settings in the resolved config ---'
 for symbol in KEXEC NETCONSOLE PSTORE PSTORE_RAM PSTORE_CONSOLE PSTORE_PMSG; do

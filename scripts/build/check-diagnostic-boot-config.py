@@ -23,12 +23,6 @@ FORBIDDEN = 'CRASH_DUMP NETCONSOLE_DYNAMIC'.split()
 UNAVAILABLE = '''KEXEC_FILE KEXEC_VERIFY_SIG KEXEC_SIG KEXEC_BZIMAGE_VERIFY_SIG
     KEXEC_JUMP'''.split()
 
-# `dump_oops` is a ramoops parameter, not a Kconfig symbol on 4.19. The DT node
-# already sets it; the boot argument is checked as well because a diagnostic
-# init may replace the DT.
-RAMOOPS_ARG = 'dump_oops=1'
-
-
 def parse(path):
     for number, line in enumerate(path.read_text().splitlines(), 1):
         if match := re.fullmatch(r'# (CONFIG_\w+) is not set', line):
@@ -88,26 +82,13 @@ def check(config, fragment):
     return errors
 
 
-def check_cmdline(line):
-    """Return errors for a /proc/cmdline or bootargs line."""
-    params = line.split()
-    dumps = sorted(param for param in params if param.startswith('dump_oops='))
-    if dumps == [RAMOOPS_ARG]:
-        return []
-    if not dumps:
-        return [f'cmdline: no {RAMOOPS_ARG} parameter']
-    return [f'cmdline: expected {RAMOOPS_ARG}, got {" ".join(dumps)}']
-
-
 if __name__ == '__main__':
     try:
-        if len(sys.argv) == 3 and sys.argv[1] == '--cmdline':
-            errors = check_cmdline(sys.argv[2])
-        elif len(sys.argv) == 3:
+        if len(sys.argv) == 3:
             fragment = Path(sys.argv[2])
             errors = self_check(fragment) + check(Path(sys.argv[1]), fragment)
         else:
-            sys.exit('expected CONFIG FRAGMENT, or --cmdline LINE')
+            sys.exit('expected CONFIG FRAGMENT')
     except (OSError, ValueError) as error:
         sys.exit(str(error))
     if errors:

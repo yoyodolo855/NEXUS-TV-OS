@@ -101,14 +101,6 @@ class CheckerTests(unittest.TestCase):
                 with self.subTest(text=text[:12]), self.assertRaises(ValueError):
                     diag.collect(path_for(Path(name) / '.config', text))
 
-    def test_cmdline(self):
-        self.assertEqual(diag.check_cmdline('console=ttyFIQ0 dump_oops=1'),
-                         [])
-        self.assertIn('cmdline: no dump_oops=1 parameter',
-                      diag.check_cmdline('console=ttyFIQ0'))
-        self.assertTrue(diag.check_cmdline('dump_oops=0'))
-        self.assertTrue(diag.check_cmdline('dump_oops=1 dump_oops=0'))
-
 
 def path_for(path, text):
     path.write_text(text)
@@ -124,14 +116,13 @@ class WrapperTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             config = Path(name) / '.config'
             config.write_text(MERGED)
-            ok = self.run_wrapper('verify', str(config),
-                                  '--cmdline', 'console=ttyFIQ0 dump_oops=1')
+            ok = self.run_wrapper('verify', str(config))
             self.assertEqual(ok.returncode, 0, ok.stderr)
             self.assertIn('DIAGNOSTIC_BOOT_CONFIG_OK', ok.stdout)
             self.assertIn('CONFIG_KEXEC=y', ok.stdout)
-            bad = self.run_wrapper('verify', str(config), '--cmdline', 'quiet')
-            self.assertNotEqual(bad.returncode, 0)
-            self.assertIn('cmdline:', bad.stderr)
+            bad = self.run_wrapper('verify', str(config), '--bogus', 'quiet')
+            self.assertEqual(bad.returncode, 2)
+            self.assertIn('usage:', bad.stderr)
 
     def test_usage_errors(self):
         for args in ([], ['verify'], ['frobnicate', 'x']):
