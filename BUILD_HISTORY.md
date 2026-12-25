@@ -61,3 +61,30 @@ reproducibility remains unverified.
   [RAM_BOOT_READINESS.md](docs/recovery/RAM_BOOT_READINESS.md) rather than by
   rewriting history.
 - The ledger carries its own entry inventory so later additions can be counted.
+
+## 2026-12-25 launcher and signing rehearsal
+
+- **Launcher focus model PASS (208,313 checks).** `FocusModel` provides a
+  deterministic D-pad grid with explicit `CLAMP`/`WRAP` policies, RTL mirroring
+  of Left/Right, remembered-column focus memory and an accessibility label
+  contract (`TileLabelPolicy`, never empty, 120 code points, control characters
+  stripped). The plain-Java runner executes 15 suites against an independent
+  reference oracle and exits non-zero on failure; `HomeActivity` compiles under
+  `--release 17 -Xlint:all -Werror` with no AndroidX. Reproduced independently
+  through the workstation JDK (OpenJDK 21). Device behaviour, TalkBack and
+  frame timing remain untested.
+- **Launcher APK built with the new model.** `build-launcher-grid.sh` now
+  compiles all six core classes; output `grid-unsigned.apk` 11,483 bytes
+  SHA-256 `27e9b226d820ea882c28d4dfa3b6390511b842c203ebf6bf083a660b492fa573`,
+  badging confirms `org.nexustv.launcher` with a Leanback launcher activity and
+  no requested permissions.
+- **APK signing rehearsal PASS (throw-away RSA-4096).** Signed with `apksigner`
+  v3 (`--min-sdk-version 30`), `verify` reported the disposable certificate, and
+  a one-byte edit inside the DEX was rejected. This closes the APK-signing gap
+  previously listed in ADR-006 as untested; no release key exists and nothing
+  was installed on a device.
+- **Platform build capacity measured.** The shared builder has 7.75 GiB RAM,
+  312 GiB free disk and 4 vCPU against AOSP's 64 GB / 400 GB floor. Also
+  established that `lunch aosp_arm64 && m` is not cheaper than `m droid`
+  (Soong resolves the full graph), so there is no small-tree Android build.
+  Recorded in [PLATFORM_BRINGUP.md](docs/android/PLATFORM_BRINGUP.md#31-a-smaller-build-target-does-not-reduce-the-tree).

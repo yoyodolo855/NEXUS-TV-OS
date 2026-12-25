@@ -15,6 +15,8 @@ cd /build
 mkdir classes
 javac -J-Xmx160m -Xlint:all -Werror --release 17 -cp /sdk/android.jar -d classes \
   /launcher/src/org/nexustv/launcher/GridFocus.java /launcher/src/org/nexustv/launcher/AppCatalog.java \
+  /launcher/src/org/nexustv/launcher/Direction.java /launcher/src/org/nexustv/launcher/WrapPolicy.java \
+  /launcher/src/org/nexustv/launcher/FocusModel.java /launcher/src/org/nexustv/launcher/TileLabelPolicy.java \
   /launcher/probe/HomeActivity.java
 jar cf code.jar -C classes .
 java -Xmx256m -cp /sdk/extracted/data/data/com.termux/files/usr/share/java/d8.jar \

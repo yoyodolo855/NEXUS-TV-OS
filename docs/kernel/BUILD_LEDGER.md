@@ -23,7 +23,15 @@ it. A "bullet" is one top-level `- ` item; the table below is a row.
 | kernel-nexus-2 (artifact table) | 0 | 6 |
 | **Total** | **47** | **14** |
 
-Append new entries under the right date heading and update this inventory.
+The root [BUILD_HISTORY.md](../../BUILD_HISTORY.md) keeps the six-row
+`kernel-nexus-2` artifact table, so the ledger holds 8 table rows and the two
+files together hold 14. Append new entries under the right date heading and
+update this inventory.
+
+Split check: the source was one 316-line `BUILD_HISTORY.md` holding 47 bullets and
+14 table rows. After the split the ledger holds all 47 bullets and 8 rows and the
+root page holds the 6 `kernel-nexus-2` rows; no bullet, row, hash or date was
+dropped.
 
 ## 2026-12-25 live capture and DTB reconciliation
 

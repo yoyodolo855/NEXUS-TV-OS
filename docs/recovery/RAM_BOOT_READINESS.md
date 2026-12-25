@@ -96,6 +96,10 @@ The stock `boot` partition v2 header declares kernel `0x10008000`, ramdisk
 `0x11000000`, second `0x10f00000`, tags `0x10000100`, dtb `0x11f00000`, and the
 post-boot `/chosen` values sit at `0x10f00000…`, so those addresses describe
 where stock components *ended up*. They are not loader inputs (next section).
+The live `/chosen` also reports eMMC normal mode, `ttyFIQ0` and early console
+MMIO at `0xfe660000`; the DTB/DTBO indices are both zero and cannot distinguish
+the two identical embedded trees. No USB handoff, kernel destination, physical
+UART header or recovery transport follows from any of this.
 The repository's host packing lab leaves addresses at tool defaults: the byte
 verifier (`scripts/build/verify-boot-layout.py`) expects kernel `0x10008000`,
 ramdisk `0x11000000`, second `0x10f00000`, tags `0x10000100` and DTB
@@ -137,7 +141,7 @@ header+page sentinel, compressed handling at `kernel_addr_c`, and the optional v
 ID check. Those behaviours belong to a different revision and are **NOT** what
 this board's build does; they are retained only as the reason a source-level
 review could not settle the question, which is why the artifact was disassembled.
-Recorded in the same snapshot: `CD`, `CONFIG_RKIMG_BOOTLOADER` with `IMG_RK_DTB`
+Recorded in the same snapshot: `CONFIG_RKIMG_BOOTLOADER` with `IMG_RK_DTB`
 calling `rockchip_read_dtb_file`, and a concrete overlap check where the defconfig
 stages at `0x00c00800` with limit `0x04000000` while an uncompressed kernel starts
 at `0x00a80000`, just `0x180800` bytes below the staged header, so a larger kernel
@@ -223,11 +227,17 @@ so neither that address nor the absence of a warning settles staging.
 **Why the stock-address fixture is blocked, exactly:** the packed layout keeps
 kernel `0x10008000` with a 35,823,624-byte kernel, spanning
 `0x10008000-0x12232008`. That crosses CMA `10000000-107fffff` (8,355,840 B) and
-the header ramdisk/second/dtb regions, and the `text_offset=0` base
-`0x10008000` is not 2 MiB aligned (`0x14000000` would be). The stock kernel was
+the header ramdisk/second/dtb regions, and the base is misaligned: the
+`text_offset=0` base `0x10008000` is not 2 MiB aligned (`0x14000000` would be).
+The ARM64 boot protocol requires the kernel at `text_offset` from a 2 MiB aligned
+base, which the stored `kernel_addr_r` and the stock `text_offset=0x80000` satisfy
+and the new baseline's `text_offset=0` does not. The stock kernel was
 31,318,024 bytes and fitted; the 6.1 diagnostic kernel is about 4.5 MB larger,
 which is the whole conflict. Under the reserve model the artifact screen reports
-35,256,320 bytes of overlap; under the copy model, 34,246,664 bytes.
+35,256,320 bytes of overlap; under the copy model, 34,246,664 bytes. The
+`text_offset` rule and DTB alignment come from the
+[ARM64 boot protocol](https://github.com/hardkernel/linux/blob/3d9a2eac47af7496d54715c33045d89e9a27213b/Documentation/arm64/booting.rst#L134-L139);
+a stock boot from storage cannot validate any of this.
 
 A second static family matters to the isolation argument: the lab check passed
 on both VM-built lab DTBs and on a fresh `apply` copy of the VM-built board tree
