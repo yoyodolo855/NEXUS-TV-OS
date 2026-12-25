@@ -37,6 +37,8 @@ Development is done without a desktop PC; builds run on a remote Linux build ser
 
 ## Documentation
 
+**Full index:** [docs/README.md](docs/README.md) — every document grouped by purpose, with an evidence-status legend.
+
 **Project:** [PROJECT_STATUS](PROJECT_STATUS.md) · [ROADMAP](ROADMAP.md) · [DECISIONS](DECISIONS.md) · [RISKS](RISKS.md) · [KNOWN_ISSUES](KNOWN_ISSUES.md) · [HARDWARE_TEST_RESULTS](HARDWARE_TEST_RESULTS.md) · [BUILD_HISTORY](BUILD_HISTORY.md) · [Engineering policy](docs/project/ENGINEERING_POLICY.md) · [Implementation plan](docs/project/IMPLEMENTATION_PLAN.md)
 
 **Architecture:** [Architecture](docs/architecture/ARCHITECTURE.md) · [Feasibility report](docs/architecture/FEASIBILITY_REPORT.md) · [ADR-001 Platform](docs/architecture/ADR-001-platform-strategy.md) · [ADR-002 Update channel](docs/architecture/ADR-002-update-channel.md) · [ADR-003 Maintenance app](docs/architecture/ADR-003-maintenance-app.md) · [ADR-004 Sourcing](docs/architecture/ADR-004-clean-build-sourcing.md) · [ADR-005 Build infrastructure](docs/architecture/ADR-005-build-infrastructure-and-variants.md) · [ADR-006 Release signing](docs/architecture/ADR-006-release-signing.md)
