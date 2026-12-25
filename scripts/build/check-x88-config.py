@@ -53,7 +53,9 @@ def diagnostic(config, fragments):
         FIQ_DEBUGGER FIQ_DEBUGGER_NO_SLEEP FIQ_DEBUGGER_CONSOLE
         FIQ_DEBUGGER_CONSOLE_DEFAULT_ENABLE FIQ_DEBUGGER_TRUST_ZONE
         PSTORE PSTORE_RAM PSTORE_CONSOLE PSTORE_PMSG PSTORE_DEFLATE_COMPRESS
-        KEXEC NETCONSOLE NET INET SECURITY_DMESG_RESTRICT'''.split()
+        KEXEC NETCONSOLE NETPOLL NET_POLL_CONTROLLER NET INET IP_PNP
+        STMMAC_ETH STMMAC_PLATFORM DWMAC_ROCKCHIP PHYLIB
+        SECURITY_DMESG_RESTRICT'''.split()
     forbidden = '''DEVMEM KEXEC_FILE CRASH_DUMP NETCONSOLE_DYNAMIC PSTORE_BLK
         MODULE_FORCE_LOAD MODULE_FORCE_UNLOAD SECURITY_SELINUX_DISABLE
         SECURITY_SELINUX_BOOTPARAM MMC_BLOCK ROCKCHIP_MMC_VENDOR_STORAGE
@@ -61,14 +63,15 @@ def diagnostic(config, fragments):
         ROCKCHIP_DRM_DEBUG ROCKCHIP_RKNPU VIDEO_ROCKCHIP_CIF
         VIDEO_ROCKCHIP_ISP VIDEO_ROCKCHIP_ISPP'''.split()
     errors = []
-    checked = set(policy)
     for key, value in sorted(policy.items()):
         got = actual.get(key, 'missing')
         if got != value:
             errors.append(f'{key}: fragment asks {value}, got {got}')
     for key, value in [(f'CONFIG_{n}', 'y') for n in required] + [
             (f'CONFIG_{n}', 'n') for n in forbidden]:
-        if key in checked:
+        if key in policy:
+            if policy[key] != value:
+                raise ValueError(f'fragment conflicts with {key}')
             continue
         got = actual.get(key, 'missing' if value == 'y' else 'n')
         if got != value:

@@ -146,20 +146,20 @@ fastboot -c "console=ttyFIQ0,1500000n8 rdinit=/init nexus-diag=1" \
 
 **Expected output:** `fastboot` prints `Sending 'boot.img' …` then `OKAY`. **Beware:** per [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md), the reference U-Boot sends `OKAY` **before** invoking `do_bootm` and resets on return. Therefore `OKAY` proves the bytes arrived, **not** that Linux ran, the right DTB was used, or placement was safe.
 
-**This is why the log markers matter:** the diagnostic kernel/ramdisk must emit a unique, greppable string (e.g. `nexus-diag-boot`) early in console output, and the DTB it received should be dumped to pstore. Only seeing that marker after the next Android boot confirms execution.
+**Evidence gap:** the current ramdisk prints `NEXUS_DIAG: PID=1 ...` and `NEXUS_DIAG: IDLE` to the serial console. It neither dumps the DTB nor writes printk records. A separate way to identify the effective tree is still required.
 
 ### A.4 Verification after the attempt
 
-Do **not** trust the USB `OKAY`. Return to Android (either the diagnostic kernel panics/halts and the board resets, or you power-cycle once the operator decides the run is over), then follow [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) to pull:
+The diagnostic init idles indefinitely. A reset and return to Android are unproven. Only after an approved warm return with pstore enabled, follow [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) to look for a kernel banner:
 
 ```bash
 # After Android is back on 192.168.1.173:5555
 adb -s 192.168.1.173:5555 shell 'ls -la /sys/fs/pstore/'
 adb -s 192.168.1.173:5555 pull /sys/fs/pstore/console-ramoops-0 ./
-adb -s 192.168.1.173:5555 shell 'grep -a nexus-diag-boot /sys/fs/pstore/console-ramoops-0'
+adb -s 192.168.1.173:5555 shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
 ```
 
-Also re-read the BCB (P2) and the partition hashes to prove nothing persistent changed:
+Also check the BCB (P2) and partition hashes for differences. These checks cannot exclude transient writes or changes elsewhere:
 
 ```bash
 adb -s 192.168.1.173:5555 shell 'sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/vbmeta'
@@ -242,8 +242,8 @@ Both routes rely on [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) for the post-boot
 
 - `adb shell` availability after the board returns to Android.
 - The pstore layout from `LIVE_HARDWARE_STATE.md`: mount `/sys/fs/pstore`, read `console-ramoops-0` (console tail, `console_size=0x80000`) and `pmsg-ramoops-0` (`pmsg_size=0x50000`).
-- **Warm-reboot** durability of ramoops is now live-verified (2026-12-25: clean warm reboot produced `console-ramoops-0` and `pmsg-ramoops-0`); cold power-cycle persistence is unverified and should not be relied on. Serial or netconsole is needed for a truly headless bring-up. Stock 4.19 has netconsole unset (`# CONFIG_NETCONSOLE is not set`, live check); the host-only 6.1 diagnostic profile now enables `NETCONSOLE` and `KEXEC` in its resolved config, but that Image has only run under QEMU and has never been booted on the box. The diagnostic init brings up no interface, so a headless trial needs an explicit static `netconsole=` boot argument (with source/target IPs and interface) or the pstore/warm-reboot fallback.
-- Exact `adb pull` commands and the `nexus-diag-boot` marker grep.
+- Stock ramoops survived one clean warm reboot on 2026-12-25. Cold power-cycle persistence and diagnostic capture remain unverified. Both lab trees disable Ethernet, so wired netconsole is unavailable. The isolated kernel also lacks pstore.
+- A recovered kernel banner alone cannot establish PID 1 startup or the selected DTB.
 
 ---
 
@@ -263,7 +263,7 @@ These are explicitly out of scope for every attempt under this procedure. Doing 
 | `adb disable-verity` / `adb remount` / `setprop` / `settings put` / `pm` changes | Persistent WRITE; out of scope |
 | `dd` **into** any block device (writing `misc`, `boot`, etc.) | WRITE; not a valid RAM-boot rollback; can change the next boot |
 | Editing `misc` / "clearing the BCB" by hand | WRITE; if the BCB looks dirty, stop and escalate, do not clear |
-| Trusting `fastboot` `OKAY` / `Sending … OKAY` as proof Linux ran | Reference U-Boot acks before `do_bootm`; use the `nexus-diag-boot` pstore marker instead |
+| Trusting `fastboot` `OKAY` / `Sending … OKAY` as proof Linux ran | Reference U-Boot acknowledges before `do_bootm`; require independent console evidence |
 | Cold power-cycling before reading pstore after a failed diagnostic boot | Loses the ramoops record (warm-reboot capture is what was verified) |
 | Powering host-to-host / USB-A-A with VBUS back-powering the board | LIVE_HARDWARE_STATE.md: both USB2 PHYs report `USB=0/HOST=1`; avoid powered host-to-host cables |
 
@@ -275,19 +275,19 @@ These are explicitly out of scope for every attempt under this procedure. Doing 
 
 Rationale:
 - Route B is **blocked on stock**: `CONFIG_KEXEC is not set` (confirmed from `/proc/config.gz`). It cannot start from the current system at all.
-- Route A is the only route that can be started from the current stock firmware without already running a custom kernel. Its main risk (RAM overlap / which DTB) is a *boom* risk, not a *brick* risk, because **nothing is flashed** — a failed handoff reboots to normal Android from the untouched `boot` partition.
+- Route A remains hypothetical. Memory overlap, loader writes, DTB selection and recovery after a failed handoff are unresolved.
 - ADB-over-Wi-Fi cannot participate in Route A past the reboot, so the whole route requires the operator at the PC plus the pstore capture afterwards.
 
-Test the route on the *most benign* possible experiment first: a fastboot `getvar all` session only (no `boot`), which proves whether U-Boot fastboot is reachable at all and what it exposes, with zero RAM/boot risk. Only then consider a `fastboot boot`.
+Mode entry itself may change persistent state. Even a query-only session requires separate review and cannot establish safe placement or handoff.
 
 ---
 
 ## 7. Gaps and unknowns needing owner input
 
 1. **Is the fastboot `boot` handler compiled into `2017.09-gda9cccb-210610`?** Current evidence is "strings contain `fastboot`, `bootm`, `getvar:`, `download:`" — that is INFERRED, not proof. Owner: provide a U-Boot `.config` or a UART log from mode entry, or approve a `getvar all`-only run.
-2. **Which DTB does the loader pass to Linux?** Embedded `second` copy, header-DTB, or a storage tree? Needs a runtime marker + pstore dump; owner to define the marker string and confirm the diagnostic ramdisk emits it.
+2. **Which DTB does the loader pass to Linux?** The current init cannot distinguish the two identical embedded trees or rule out a storage tree. Record effective properties and obtain loader evidence for provenance.
 3. **Exact USB/OTG port and cable type.** `BOOT_CHAIN_ANALYSIS.md` leaves it candidate/INFERRED; RAM_BOOT_READINESS.md notes both USB2 PHYs report host mode. Owner: board photo / physical identification.
 4. **Placement sign-off.** `check-boot-memory.py` currently exits 1 (BLOCKED) for the existing layouts. Owner: confirm which artifact (with hash) is approved, or accept the documented overlap risk in writing.
 5. **BCB after a U-Boot entry.** The reference U-Boot can write `boot-fastboot` to `misc`; the live `misc` currently has a clean BCB but a non-zero metadata struct at `0x800`. Owner: approve reading `misc` offset `0x4000` after any attempt (READ) and the exact definition of "clean" for sign-off (this doc's §2).
 6. **Cold vs warm reset plan.** Warm-reboot capture is verified (2026-12-25); cold-power-cycle persistence of the ramoops record is unverified. Owner: confirm the board will be reset (warm reboot, not power-cycled) after a failed diagnostic run so pstore capture is possible.
-7. **kexec path to become viable (Route B):** needs a NEXUS kernel with `CONFIG_KEXEC=y` already running; owner to schedule that as a later phase with its own deployment approval. Stock 4.19 still has `KEXEC` and `NETCONSOLE` unset. The 6.1 diagnostic Image now enables both in its resolved config (`afe3d2f0…`) and passed QEMU only, so getting it running first still needs an approved Route A/cable or other non-persistent transfer; headless capture then depends on a static `netconsole=` argument or pstore/warm-reboot.
+7. **Route B prerequisites:** stock lacks KEXEC. The full diagnostic kernel enables it, but the ramdisk provides neither ADB nor a kexec utility. A separate reviewed userspace and an approved first handoff would be necessary.

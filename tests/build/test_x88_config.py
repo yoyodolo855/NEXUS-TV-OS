@@ -80,7 +80,7 @@ class DiagnosticTests(unittest.TestCase):
         lines = [f'{key}={value}' if value != 'n' else f'# {key} is not set'
                  for key, value in policy.items()]
         inherited_y = '''ARCH_ROCKCHIP ARM64 ROCKCHIP_FIQ_DEBUGGER
-            PSTORE_DEFLATE_COMPRESS NET INET'''.split()
+            PSTORE_DEFLATE_COMPRESS NETPOLL NET_POLL_CONTROLLER NET INET'''.split()
         inherited_n = '''DEVMEM CRASH_DUMP NETCONSOLE_DYNAMIC PSTORE_BLK
             MODULE_FORCE_LOAD MODULE_FORCE_UNLOAD SECURITY_SELINUX_DISABLE
             SECURITY_SELINUX_BOOTPARAM'''.split()
@@ -103,6 +103,14 @@ class DiagnosticTests(unittest.TestCase):
              'CONFIG_FIQ_DEBUGGER_CONSOLE: fragment asks y, got n'),
             ('CONFIG_NETCONSOLE=y\n', '',
              'CONFIG_NETCONSOLE: fragment asks y, got missing'),
+            ('CONFIG_STMMAC_ETH=y', '# CONFIG_STMMAC_ETH is not set',
+             'CONFIG_STMMAC_ETH: fragment asks y, got n'),
+            ('CONFIG_DWMAC_ROCKCHIP=y', 'CONFIG_DWMAC_ROCKCHIP=m',
+             'CONFIG_DWMAC_ROCKCHIP: fragment asks y, got m'),
+            ('CONFIG_PHYLIB=y', '# CONFIG_PHYLIB is not set',
+             'CONFIG_PHYLIB: fragment asks y, got n'),
+            ('CONFIG_IP_PNP=y', '# CONFIG_IP_PNP is not set',
+             'CONFIG_IP_PNP: fragment asks y, got n'),
             ('# CONFIG_KEXEC_FILE is not set', 'CONFIG_KEXEC_FILE=y',
              'CONFIG_KEXEC_FILE: fragment asks n, got y'),
             ('# CONFIG_NETCONSOLE_DYNAMIC is not set', 'CONFIG_NETCONSOLE_DYNAMIC=y',
@@ -118,6 +126,22 @@ class DiagnosticTests(unittest.TestCase):
         self.assertIn('CONFIG_DEVMEM: expected n, got y',
                       self.errors(self.good.replace(
                           '# CONFIG_DEVMEM is not set', 'CONFIG_DEVMEM=y')))
+        for key in ('NETPOLL', 'NET_POLL_CONTROLLER'):
+            with self.subTest(key=key):
+                self.assertIn(f'CONFIG_{key}: expected y, got n',
+                              self.errors(self.good.replace(
+                                  f'CONFIG_{key}=y', f'# CONFIG_{key} is not set')))
+
+    def test_matching_fragment_and_config_cannot_weaken_policy(self):
+        for key, old, new in [('DWMAC_ROCKCHIP', 'y', 'm'), ('NETCONSOLE_DYNAMIC', 'n', 'y')]:
+            with self.subTest(key=key):
+                before = f'CONFIG_{key}=y' if old == 'y' else f'# CONFIG_{key} is not set'
+                after = f'CONFIG_{key}={new}'
+                fragment = self.config.parent / 'changed.config'
+                fragment.write_text(self.fragments[1].read_text().replace(before, after))
+                self.config.write_text(self.good.replace(before, after))
+                with self.assertRaisesRegex(ValueError, f'fragment conflicts with CONFIG_{key}'):
+                    x88.diagnostic(self.config, [self.fragments[0], fragment])
 
     def test_invalid_inputs(self):
         empty = Path(self.config.parent) / 'empty.config'

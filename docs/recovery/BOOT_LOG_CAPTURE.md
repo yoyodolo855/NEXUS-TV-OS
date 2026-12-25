@@ -48,13 +48,30 @@ Practical notes:
   that just ended — enough to see a diagnostic boot's output *if the board
   returns to Android*. Cold power-cycle persistence is still unverified.
 
-To reproduce on any later boot attempt:
+After an approved warm return, check for the diagnostic kernel banner:
 
 ```bash
 adb -s 192.168.1.173:5555 shell 'ls -la /sys/fs/pstore/'
-adb -s 192.168.1.173:5555 shell 'grep -a nexus-diag-boot /sys/fs/pstore/console-ramoops-0'
+adb -s 192.168.1.173:5555 shell 'grep -aF "Linux version 6.1.172-nexus-diagnostic" /sys/fs/pstore/console-ramoops-0'
 adb -s 192.168.1.173:5555 pull /sys/fs/pstore/console-ramoops-0 ./
 ```
+
+The banner identifies the release only. Both profiles share that release.
+`/init` writes `NEXUS_DIAG: PID=1 ...` and `NEXUS_DIAG: IDLE` to stdout on
+`/dev/console`. Those writes are not printk records. Use serial to check the
+ordered pair; neither pstore nor netconsole guarantees capture of stdout.
+A missing banner may also reflect truncation. No current marker identifies
+the effective DTB.
+
+### Wired logging limits (6.1)
+
+The resolved diagnostic config includes STMMAC_ETH, STMMAC_PLATFORM,
+DWMAC_ROCKCHIP, PHYLIB, NETPOLL and NET_POLL_CONTROLLER built in. REALTEK_PHY
+is modular and the ramdisk loads no modules. Generic PHY fallback remains
+untested on this board. Both packed lab trees disable `/ethernet@fe010000`;
+a `netconsole=` argument cannot enable that controller. Keep isolation intact.
+The isolated kernel also disables networking and pstore. QEMU uses `-nic none`;
+its network logging startup message proves no UDP delivery.
 
 ## Diagnostic kernel config additions
 

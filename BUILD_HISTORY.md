@@ -2,6 +2,12 @@
 
 ## 2026-12-25 live capture and DTB reconciliation
 
+- **Wired logging config review:** after explicitly pinning the inherited GMAC,
+  PHYLIB and IP_PNP settings, fresh VM `olddefconfig` output matched the
+  compiled diagnostic config byte-for-byte (`afe3d2f0…`). The derived isolated
+  config retained `8c0afd7c…`. No recompile. `fdtget` confirmed Ethernet disabled
+  in both lab DTBs (`71ebb9b3…`, `54d71ae3…`). No wired log delivery tested.
+
 - **Live hardware reconciliation (read-only):** the unit reports 6 GiB physical
   DRAM as three banks (130 MiB + 3.605 GiB + 2 GiB above 4 GiB; top
   `0x180000000`). Stock `/proc/meminfo` `MemTotal` 7,887,496 kB exceeds managed
