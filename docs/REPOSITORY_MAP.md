@@ -1,0 +1,217 @@
+# Repository map
+
+Every tracked file, what it is for, and how it is exercised. This page exists so
+nobody has to ask what a file does. Keep it current: a new file without a row
+here is an incomplete change.
+
+Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
+27 Python, 9 Java, 5 Rust, 5 Kconfig fragments, 2 C.
+
+---
+
+## Root
+
+| File | Purpose |
+|---|---|
+| `README.md` | Product overview, target hardware, status, doc index |
+| `PROJECT_STATUS.md` | Single-source table of what is done and what is not |
+| `ROADMAP.md` | Ten phases with the gate that closes each |
+| `DECISIONS.md` | Decision record index (D-numbered) |
+| `RISKS.md` | Risk register (R-numbered) |
+| `KNOWN_ISSUES.md` | Defects and limitations with workarounds |
+| `HARDWARE_TEST_RESULTS.md` | On-device test outcomes |
+| `BUILD_HISTORY.md` | Current build state; chronology lives in the ledger |
+| `CONTRIBUTING.md` | Workflow, commit style, writing style |
+| `SECURITY.md` | Vulnerability reporting |
+| `LICENSE`, `NOTICE` | Apache-2.0 and third-party attribution |
+| `.gitignore` | Excludes build outputs, binaries, backups, keys |
+
+## `.github/`
+
+| File | Purpose |
+|---|---|
+| `workflows/static-checks.yml` | Single CI job on `ubuntu-24.04`: Rust guard (fmt/test/clippy/build), shared Rust library (rustc + tests), static checks, wrapper tests, Python suites, detached-signing test |
+
+## `device/nexus/rk3566_x88pro/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Board product definition and what an AOSP port needs |
+| `dts/rk3566-nexus-x88pro.dts` | Board device tree, derived from the live stock tree |
+| `diagnostic/init.c` | Diagnostic initramfs PID 1: writes `NEXUS_DIAG` lines to fd 1 **and** `/dev/kmsg`, emits the effective-DT proof block and a pmsg marker, then idles |
+
+## `kernel/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Fragment index and build entry points |
+| `configs/nexus_x88pro.config` | Product fragment on `rockchip_defconfig` + `android-14.config` |
+| `configs/x88-hardening.config` | Hardening: module signature enforcement, BPF/Yama/lockdown, slab and init-on-alloc |
+| `configs/g52.config` | Mali-G52 driver selection |
+| `configs/diagnostic.config` | Phase 4 diagnostic profile: FIQ `ttyFIQ0`, PSTORE/ramoops, KEXEC, NETCONSOLE, GMAC/PHYLIB, no MMC block |
+| `configs/isolated-off.txt` | Symbols stripped for the console-only isolated candidate |
+| `configs/diagnostic-boot-4.19.config` | Fragment for the stock 4.19 kernel (kexec/netconsole/pstore) |
+| `wifi/rtw88/Kbuild.nexus` | Builds only the four RTL8821CS modules from `lwfinger/rtw88` |
+| `bluetooth/match.c` | Controller-identity matcher for the RTL8821CS UART row |
+| `bluetooth/rtl8821cs-uart.patch` | Adds the UART row the pinned tree lacks |
+| `bluetooth/.gitattributes` | Marks the patch/objects binary-safe |
+
+## `launcher/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Focus model, label policy, build and test instructions |
+| `src/org/nexustv/launcher/FocusModel.java` | Deterministic D-pad grid: direction, wrap/clamp, RTL mirroring, focus memory |
+| `src/org/nexustv/launcher/Direction.java` | Physical key enum with RTL semantics |
+| `src/org/nexustv/launcher/WrapPolicy.java` | `CLAMP` / `WRAP` |
+| `src/org/nexustv/launcher/TileLabelPolicy.java` | TalkBack label contract: never empty, 120 code points, control characters stripped |
+| `src/org/nexustv/launcher/AppCatalog.java` | Stable app identities, retention across refresh |
+| `src/org/nexustv/launcher/GridFocus.java` | Compatibility holder forwarding to `FocusModel` (CLAMP) |
+| `probe/HomeActivity.java` | Minimal Leanback activity; sets content descriptions |
+| `probe/AndroidManifest.xml` | Leanback launcher entry, no permissions |
+| `tests/FocusModelTest.java` | Plain-Java runner, 15 suites, independent oracle |
+| `tests/GridFocusTest.java` | Compatibility test, delegates to the model runner |
+| `tests/test_tile_focus.py` | Source-contract checks: no Android import, activity wiring |
+
+## `platform/performance/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Purpose, build commands, what is measurable |
+| `lib.rs` | `no_std` observation core: `Sample`, `Interval`, `memory_gap_kib` |
+| `display.rs` | EDID CTA video-block inspection; VIC 16/63 = 1080p60, 95/96/97 = 2160p30/50/60 |
+| `thermal.rs` | One thermal-zone read in millidegrees, bounded to the RK356x sensor range |
+| `inspect.rs` | Host-only stdin adapter printing the four display flags |
+| `Android.bp` | Unregistered Soong candidate |
+
+## `tools/nexus-artifact-guard/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Manifest format and guarantees |
+| `src/main.rs` | Fail-closed pre-signing validation: path traversal, symlinks, size, SHA-256, private-key rejection |
+| `Cargo.toml`, `Cargo.lock` | Binary crate, no dependencies, edition 2021, MSRV 1.75 |
+
+## `vendor/`, `config/`, `bootloader/`, `release/`
+
+| File | Purpose |
+|---|---|
+| `vendor/manifests/README.md` | Source manifests |
+| `vendor/licenses/README.md` | Third-party licence texts |
+| `vendor/firmware-inventory/rtl8821cs.sha256` | Firmware names and digests (no blobs) |
+| `config/product/excluded.txt` | Packages excluded from the product |
+| `config/product/play-core.txt` | Play Core dependency list for the audit |
+| `bootloader/README.md` | Bootloader notes |
+| `release/README.md` | Release notes and checksums |
+
+## `scripts/`
+
+### `scripts/build/` — reproducible host builds
+
+| File | Purpose |
+|---|---|
+| `check-kernel-tree.sh` | Shared preflight: pinned commit, clean tree. Never cleans a developer's checkout |
+| `configure-x88.sh` | Resolve the product config without building or making keys |
+| `build-kernel-nexus.sh` | Product kernel compile |
+| `build-x88-test.sh` | Compile-only hardened link with a disposable embedded certificate |
+| `build-x88-fcm8.sh` | Incremental FCM 8 experiment from a private copy |
+| `check-x88-config.py` | Enforces resolved Kconfig values: default, `--diagnostic`, `--isolated` |
+| `build-nexus-dtb.sh` | Compile and verify the board DTB |
+| `check-g52.sh` | GPU driver objects only |
+| `build-diagnostic-kernel.sh` | Diagnostic kernel, checker before and after compile |
+| `build-diagnostic-ramdisk.sh` | Static-PIE initramfs; asserts ELF segments, reproducible |
+| `build-isolated-diagnostic.sh` | Console-only candidate from a pinned diagnostic config |
+| `diagnostic-console.sh` | Rewrite a lab DTB copy for UART2 fallback |
+| `diagnostic-boot-config.sh` | Dry merge of the 4.19 fragment |
+| `check-diagnostic-boot-config.py` | Validate a merged 4.19 config |
+| `boot-layout-lab.sh` | Pack an Android v2 fixture; `original`/`uart2` console; `default`/`relocated` placement |
+| `verify-boot-layout.py` | Rebuild the header from components and echo declared addresses |
+| `check-boot-memory.py` | Offline placement screen against stock banks and reservations |
+| `lab-isolation.sh` | Apply/audit the 20-node disabled set |
+| `smoke-qemu.sh` | QEMU virt boot, marker and crash scan |
+| `smoke-packed.sh` | Round-trip a packed fixture and smoke it |
+| `build-wifi-rtw88.sh` | rtw88 modules from a pinned archive |
+| `check-wifi-abi.py` | Module vermagic, dependencies, versioned imports, alias, firmware |
+| `check-bt-config.py` | Realtek config UART fields vs stock reference |
+| `check-bt-uart.sh` | Object-level UART matcher experiment |
+| `build-launcher-grid.sh` | Launcher APK: aapt2 link, javac, d8, alignment check, badging |
+| `android-preflight.py` | Standalone Android checkout/build screening |
+
+### `scripts/product/` — offline product checks
+
+| File | Purpose |
+|---|---|
+| `audit_packages.py` | Compare a package list against the product profile |
+| `check_kernel_base.py` | Resolved Kconfig vs the Android 14 FCM 8 base |
+| `compare_hal.py` | HAL declarations vs pinned framework matrix rows |
+
+### `scripts/recovery/`, `scripts/backup/`
+
+| File | Purpose |
+|---|---|
+| `validate_stock.py` | Read-only verification of the recorded stock backup |
+| `backup-emmc-adb.sh` | Read-only eMMC capture over ADB |
+
+### `scripts/host/`, `scripts/device/`
+
+| File | Purpose |
+|---|---|
+| `collect-inventory.sh` | Read-only inventory collector (Linux/macOS) |
+| `collect-inventory.ps1` | Same, PowerShell |
+| `summarize-inventory.py` | Private offline evidence review of one inventory |
+| `inventory-sections.txt` | Sections collected |
+
+### `scripts/signing/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Rehearsal, detached-signing design, APK rehearsal result |
+| `phone/nexus-keygen.sh` | Encrypted RSA-4096 key generation on the signing device |
+| `phone/nexus-sign.sh` | Confirm, sign, verify, upload; refuses anything but the expected digest |
+| `server/nexus-sign-request.sh` | AVB helper and payload signer; queues and waits |
+| `vm/rehearse.sh` | Isolated VM AVB rehearsal, disposable key |
+
+### `scripts/diagnostics/`, `scripts/docs/`
+
+| File | Purpose |
+|---|---|
+| `frame-pacing-snapshot.sh` | Read-only SurfaceFlinger counter snapshot |
+| `check_markdown_links.py` | Every relative link and anchor resolves |
+
+## `tests/`
+
+| Directory | Suites | Covers |
+|---|---|---|
+| `tests/build/` | 11 files, 58 tests | Layout, memory screen, Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI |
+| `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
+| `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
+| `tests/recovery/` | 2 files, 14 tests | Recovery metadata, stock validation |
+| `tests/security/` | 1 file | Read-only audit of scripts |
+| `tests/signing/` | 3 files | Artifact guard (needs compiled binary), detached signing, Wi-Fi module signing |
+| `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, no tracked binaries |
+
+## `docs/` — 79 files
+
+| Directory | Contents |
+|---|---|
+| `docs/README.md` | Index with the evidence-class legend |
+| `docs/architecture/` | Architecture overview, feasibility, ADR-001…ADR-008 |
+| `docs/hardware/` | Inventory, confidence, gap analysis, boot chain, partitions, DT analysis/notes, drivers, stock ROM, intake packet, inventory reports, HOW_TO_RUN_INVENTORY.md |
+| `docs/kernel/` | Kernel evaluation, build ledger |
+| `docs/android/` | Kernel base, platform bringup, product profile, GMS policy |
+| `docs/recovery/` | RAM boot authority, evidence log, U-Boot audit, handoff steps, cable procedure, boot-log capture, live state, live DT, backup plan/record, restore |
+| `docs/security/` | Security architecture, key management |
+| `docs/performance/` | Frame pacing, memory profile |
+| `docs/project/` | Engineering policy, implementation plan, status baseline, language/tool review |
+| `docs/setup/` | Host requirements |
+| `docs/installation/` | Installation guide |
+| `docs/research/` | Sources, firmware candidates |
+
+---
+
+## Keeping this map true
+
+1. Any commit that adds, renames or removes a file updates this page in the
+   same commit.
+2. `scripts/docs/check_markdown_links.py` proves the links here resolve.
+3. A file with no row here is treated as a defect, not an unknown.

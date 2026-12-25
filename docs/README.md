@@ -105,6 +105,7 @@ are supporting pages that each cover one narrow topic and defer to it.
 | [Engineering policy](project/ENGINEERING_POLICY.md) | What is permitted and what is not |
 | [Implementation plan](project/IMPLEMENTATION_PLAN.md) | Work packages and dependencies |
 | [Status baseline](project/STATUS_BASELINE.md) | Method and current measured baseline |
+| [Repository map](../docs/REPOSITORY_MAP.md) | Every tracked file and what it is for |
 
 ## Security
 
