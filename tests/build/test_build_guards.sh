@@ -238,3 +238,15 @@ grep -q 'CONFIG_KEXEC: fragment asks y, got n' result
 reject DIAG_CONFIG="$tmp/diag-good.config" DIAG_RELEASE=6.1.172-nexus-diagnostic \
   bash "$root/scripts/build/build-diagnostic-kernel.sh" kernel diag-ok
 echo 'Diagnostic kernel wrapper: PASS'
+
+# Isolated profile wrapper: reject a base config that does not match the pin
+# before running make or creating an Image.
+echo 'CONFIG_WRONG=y' > iso-bad.config
+if bash "$root/scripts/build/build-isolated-diagnostic.sh" kernel iso-bad.config iso-bad > result 2>&1; then
+  cat result >&2
+  echo 'Unexpected isolated build success' >&2
+  exit 1
+fi
+grep -q 'FAILED' result
+[[ ! -e iso-bad/arch/arm64/boot/Image ]]
+echo 'Isolated diagnostic config pin: PASS'
