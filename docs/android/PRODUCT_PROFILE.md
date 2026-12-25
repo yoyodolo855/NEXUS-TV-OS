@@ -14,14 +14,14 @@
 
 1. Derive `base.txt` independently from the pinned product build, module manifests and dependency review. List **every expected installed package** for the reference user, including `android`, overlays and disabled packages. For `licensed-play`, also prepare `play.txt` containing only the exact approved additions, including the [core IDs](../../config/product/play-core.txt). Lists use one bare case-sensitive ID per line, optional blank lines and whole-line `#` comments. No patterns or duplicates. Keep a review record per ID with purpose, source, version, signer, licence, dependency evidence and reviewer. Tie both lists to the build and setup stage. Never approve a list copied blindly from the observed inventory.
 2. On a future authorized clean test build before personal installs or restores, save a complete listing for each relevant user. Example **READ**, Linux host with an already authorized test connection: `adb shell pm list packages --user 0 > installed.txt`. Expect successful exit and `package:ID` lines. Verify the intended TV user; substitute its numeric ID and use its matching baseline. On command failure, discard the capture and resolve access or user selection. Do not enable debugging on a release device for this check. See [ADB package manager](https://developer.android.com/tools/adb#pm). Keep captures and reports private.
-3. On a Linux host from the repository root, with Python 3 and the private files in `$HOME/nexus-review`, run the matching comparison:
+3. On a Linux host from the repository root, with Python 3 and the private files in `$WORKDIR`, run the matching comparison:
 
 ```sh
-python3 scripts/product/audit_packages.py --profile minimal --base "$HOME/nexus-review/base.txt" "$HOME/nexus-review/installed.txt"
+python3 scripts/product/audit_packages.py --profile minimal --base "$WORKDIR/base.txt" "$WORKDIR/installed.txt"
 ```
 
 ```sh
-python3 scripts/product/audit_packages.py --profile licensed-play --base "$HOME/nexus-review/base.txt" --dependencies "$HOME/nexus-review/play.txt" "$HOME/nexus-review/installed.txt"
+python3 scripts/product/audit_packages.py --profile licensed-play --base "$WORKDIR/base.txt" --dependencies "$WORKDIR/play.txt" "$WORKDIR/installed.txt"
 ```
 
 Exit **0**: JSON `PASS` for exact package membership. **1**: JSON `FAIL`; investigate `missing`, `excluded` and `unreviewed` IDs against source and build changes. **2**: invalid arguments, files or policy; check stderr and correct the inputs. Block release on either error. Review at build time; the tool never changes packages. [Explicit exclusions](../../config/product/excluded.txt) are examples enforced for both profiles. The base reserves `com.google.*` and Play core IDs for review; names cannot establish ownership. If a required platform component conflicts, stop and review the rule and provenance before proceeding.

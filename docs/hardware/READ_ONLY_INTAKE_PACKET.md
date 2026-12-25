@@ -28,7 +28,7 @@ pinout, voltage and a separate observation procedure are reviewed.
 
 ```sh
 umask 077
-bash scripts/host/collect-inventory.sh --serial "${SERIAL:?confirm device first}" --out "$HOME/nexus-review/inventory"
+bash scripts/host/collect-inventory.sh --serial "${SERIAL:?confirm device first}" --out "$WORKDIR/inventory"
 ```
 
 ## Immediate review

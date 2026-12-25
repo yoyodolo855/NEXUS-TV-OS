@@ -11,9 +11,9 @@ diagnostic kernel could use it.
 
 | Input | Path | Class |
 |---|---|---|
-| Live decompiled DTS | `~/nexus-review/live/live.dts` | E5 live tree, after U-Boot fixups |
-| Live raw FDT | `~/nexus-review/live/live.fdt` | same content, binary |
-| Live `/proc/iomem` | `~/nexus-review/live/iomem.txt` | E6 runtime map |
+| Live decompiled DTS | `$WORKDIR/live/live.dts` | E5 live tree, after U-Boot fixups |
+| Live raw FDT | `$WORKDIR/live/live.fdt` | same content, binary |
+| Live `/proc/iomem` | `$WORKDIR/live/iomem.txt` | E6 runtime map |
 | Repo DTS | `device/nexus/rk3566_x88pro/dts/rk3566-nexus-x88pro.dts` | SHA-256 `a80e9e85667514f97326b90138be7cba498c9c5ed8761b68a9fc4f52910dddf3` |
 | Compiled 6.1 DTB | `scripts/build/build-nexus-dtb.sh` against Hardkernel `3d9a2eac47af7496d54715c33045d89e9a27213b` | 158,427 bytes, SHA-256 `96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568`; PASS |
 | Boot facts | `docs/android/KERNEL_BASE.md` | kernel/Image build context |

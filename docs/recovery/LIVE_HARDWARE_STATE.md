@@ -40,7 +40,7 @@ ramoops validation).
 
 ## Backup integrity (verified against live device)
 
-`sha256sum` of on-disk backups in `~/nexus-review/live/` matches the live
+`sha256sum` of on-disk backups in `$WORKDIR/live/` matches the live
 partitions byte-for-byte (re-dumped via `dd | sha256sum`):
 
 | Partition | SHA-256 |
@@ -129,7 +129,7 @@ Key lines from the captured console log:
    32 zero bytes — the warm reboot persisted nothing.
 
 Copies of the two pstore files are kept outside the repo in the owner-private
-snapshot (`~/nexus-review/live/pstore-test/`), SHA-256:
+snapshot (`$WORKDIR/live/pstore-test/`), SHA-256:
 `6790f6d0c3dab8ea33a3ddbbffec4cf864eb056c0f23f97a3d1b8fdb8a665305`
 (console) and
 `ced1b989107865b0948f707c90629d450c3a90ce189de34c1eb6012854fe3d52`

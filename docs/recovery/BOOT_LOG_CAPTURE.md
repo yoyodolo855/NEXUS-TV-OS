@@ -38,7 +38,7 @@ store backend`, `ramoops: attached 0xf0000@0x110000, ecc: 0/0`.
 Post-reboot hashes of `boot`, `misc`, `uboot`, `recovery` all matched the
 backups and BCB at `misc+0x4000` was still 32 zero bytes, so the test wrote
 nothing persistent. Copies of the pstore files stay in the owner-private
-snapshot (`~/nexus-review/live/pstore-test/`), not in the repo (they contain
+snapshot (`$WORKDIR/live/pstore-test/`), not in the repo (they contain
 the serial).
 
 Practical notes:
