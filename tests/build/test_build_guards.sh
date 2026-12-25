@@ -2,6 +2,8 @@
 # Exercise the wrappers with fake build tools, no downloads or actual kernel.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+REAL_PYTHON=$(command -v python3)
+export REAL_PYTHON
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
@@ -12,7 +14,7 @@ echo keep > wifi/untracked
 echo stale > old/arch/arm64/boot/Image
 echo keep > old.build.log
 cat > kernel/scripts/kconfig/merge_config.sh <<'SH'
-cp "$3" .config
+if [ -z "${DIAG_CONFIG:-}" ]; then cp "$3" .config; fi
 SH
 cat > bin/git <<'SH'
 case "$3" in
@@ -27,13 +29,15 @@ cat > bin/make <<'SH'
 set -eu
 out=${3#O=}
 case "$*" in
-  *rockchip_defconfig*) exit "${CONFIG_RC:-0}" ;;
+  *rockchip_defconfig*)
+    if [[ -n ${DIAG_CONFIG:-} ]]; then cp "$DIAG_CONFIG" "$out/.config"; fi
+    exit "${CONFIG_RC:-0}" ;;
   *olddefconfig*) if [[ ${DRIFT:-0} == 1 ]]; then : > "$out/.config"; fi ;;
   *Image*)
     if [[ -n ${BUILD_RC:-} ]]; then exit "$BUILD_RC"; fi
     mkdir -p "$out/arch/arm64/boot" "$out/include/config"
     echo fresh > "$out/arch/arm64/boot/Image"
-    echo 6.1.172-nexus > "$out/include/config/kernel.release"
+    echo "${DIAG_RELEASE:-6.1.172-nexus}" > "$out/include/config/kernel.release"
     echo symbols > "$out/Module.symvers" ;;
   *M=*) for m in rtw_core rtw_sdio rtw_8821c rtw_8821cs; do echo ok > "${3#M=}/$m.ko"; done ;;
   *) exit 2 ;;
@@ -43,6 +47,7 @@ cat > bin/modinfo <<'SH'
 if [[ $2 == vermagic ]]; then echo "${RELEASE:-6.1.172-nexus} SMP"; else echo "${ALIAS:-sdio:c*v024CdC821*}"; fi
 SH
 cat > bin/python3 <<'SH'
+if [[ $3 == */check-x88-config.py ]]; then exec "$REAL_PYTHON" "$@"; fi
 [[ $3 == */check-wifi-abi.py && -s $4/Module.symvers && -s $5/rtw_8821cs.ko ]] || exit 2
 exit "${ABI_RC:-0}"
 SH
@@ -202,3 +207,34 @@ dtc -q -I dts -O dtb -o source.dtb console.dts
 [[ $(fdtget lab.dtb /chosen stdout-path) == serial2:1500000n8 ]]
 reject "${console[@]}"
 echo 'Lab UART ownership: PASS'
+
+# Diagnostic kernel wrapper: real checker against a synthetic resolved config.
+{
+  cat "$root/kernel/configs/nexus_x88pro.config"
+  cat "$root/kernel/configs/diagnostic.config"
+  cat <<'CFG'
+CONFIG_ARCH_ROCKCHIP=y
+CONFIG_ARM64=y
+CONFIG_ROCKCHIP_FIQ_DEBUGGER=y
+CONFIG_NET=y
+CONFIG_INET=y
+# CONFIG_DEVMEM is not set
+# CONFIG_PSTORE_BLK is not set
+# CONFIG_MODULE_FORCE_LOAD is not set
+# CONFIG_MODULE_FORCE_UNLOAD is not set
+# CONFIG_SECURITY_SELINUX_DISABLE is not set
+# CONFIG_SECURITY_SELINUX_BOOTPARAM is not set
+CFG
+} > diag-good.config
+DIAG_CONFIG="$tmp/diag-good.config" DIAG_RELEASE=6.1.172-nexus-diagnostic \
+  bash "$root/scripts/build/build-diagnostic-kernel.sh" kernel diag-ok > result 2>&1
+grep -Fx DIAGNOSTIC_KERNEL_DONE result
+[[ -s diag-ok/arch/arm64/boot/Image ]]
+sed 's/^CONFIG_KEXEC=y$/# CONFIG_KEXEC is not set/' diag-good.config > diag-bad.config
+reject DIAG_CONFIG="$tmp/diag-bad.config" DIAG_RELEASE=6.1.172-nexus-diagnostic \
+  bash "$root/scripts/build/build-diagnostic-kernel.sh" kernel diag-drift
+grep -q 'CONFIG_KEXEC: fragment asks y, got n' result
+[[ ! -e diag-drift/arch/arm64/boot/Image ]]
+reject DIAG_CONFIG="$tmp/diag-good.config" DIAG_RELEASE=6.1.172-nexus-diagnostic \
+  bash "$root/scripts/build/build-diagnostic-kernel.sh" kernel diag-ok
+echo 'Diagnostic kernel wrapper: PASS'
