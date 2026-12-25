@@ -233,3 +233,17 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   second `0x1b000000`, dtb `0x1c000000` in the main bank is aligned and clear of
   every live reservation (range arithmetic only). Not authorized; the packed
   header and loader component handling still need hardware proof.
+
+- **Relocated diagnostic pack PASS (host/QEMU only).** Added an opt-in
+  `relocated` placement to `boot-layout-lab.sh` (sixth argument) that passes
+  `--base 0x14000000` with offsets 0/0x06000000/0x07000000/0/0x08000000 to
+  `mkbootimg`. Output `layout.img` 36,411,392 bytes SHA-256
+  `5b25daf737fbf30f1d66865ad098a7861f7bcb0bfc80ccc799315a5799849517`,
+  declaring kernel `0x14000000`, ramdisk `0x1a000000`, second `0x1b000000`,
+  dtb `0x1c000000`, tags `0x14000000`. `verify-boot-layout.py` now reads the
+  declared addresses (and echoes them) instead of assuming the stock set;
+  `check-boot-memory.py` reports `PACKED PLACEMENT CLEAN` (exit 0) when no
+  literal conflict remains, and still `BLOCKED` (exit 1) for the stock-address
+  layout. `smoke-packed.sh` reached PID 1/IDLE in QEMU with all four payloads
+  intact. 58 unit tests pass. This is not authorization to boot; loader
+  honor of these addresses is unproven.

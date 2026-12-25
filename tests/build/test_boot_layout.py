@@ -32,7 +32,28 @@ class LayoutTests(unittest.TestCase):
         image[576:596] = hashlib.sha1(b''.join(x + len(x).to_bytes(4, 'little') for x in data)).digest()
 
     def test_layout(self):
-        self.assertEqual(verify(self.image, *self.inputs), 10240)
+        size, addresses = verify(self.image, *self.inputs)
+        self.assertEqual(size, 10240)
+        self.assertEqual(addresses, (0x10008000, 0x11000000, 0x10f00000, 0x10000100, 0x11f00000))
+
+    def test_relocated_addresses_are_declared_not_assumed(self):
+        relocated = (0x14000000, 0x1a000000, 0x1b000000, 0x1c000000)
+        image = self.image.copy()
+        struct.pack_into('<I', image, 12, relocated[0])
+        struct.pack_into('<I', image, 20, relocated[1])
+        struct.pack_into('<I', image, 28, relocated[2])
+        image[48:57] = b'NEXUS-LAB'
+        data = (self.inputs[0], self.inputs[1], image[6144:7680], b'', self.inputs[2])
+        image[576:596] = hashlib.sha1(
+            b''.join(x + len(x).to_bytes(4, 'little') for x in data)).digest()
+        # dtb_addr lives in the native-aligned extended block at 1652.
+        struct.pack_into('<Q', image, 1652, relocated[3])
+        size, addresses = verify(image, *self.inputs)
+        self.assertEqual(size, 10240)
+        self.assertEqual(addresses, (relocated[0], relocated[1], relocated[2], 0x10000100, relocated[3]))
+        struct.pack_into('<QQQ', image, 2056, 0, 36831232, 10)
+        self.assertEqual(memory['screen'](image)[0],
+                         'ARM64 file=64 effective=36831232 text_offset=0x0')
 
     def test_effective_memory(self):
         struct.pack_into('<QQQ', self.image, 2056, 0, 36962304, 10)
@@ -73,6 +94,20 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(check({'kernel': (0, 32), 'dtb': (32, 8)}, 0), [])
         with self.assertRaises(ValueError):
             check({'kernel': (0, 32), 'dtb': (2**64 - 1, 8)}, 0)
+
+    def test_relocated_literal_is_clean_and_stock_is_blocked(self):
+        def relocated(base):
+            image = self.image.copy()
+            struct.pack_into('<I', image, 12, base)
+            struct.pack_into('<I', image, 20, 0x1a000000)
+            struct.pack_into('<I', image, 28, 0x1b000000)
+            struct.pack_into('<Q', image, 1652, 0x1c000000)
+            struct.pack_into('<QQQ', image, 2056, 0, 36831232, 10)
+            return image
+        clean = memory['screen'](relocated(0x14000000))
+        self.assertEqual([line for line in clean if line.startswith('literal:')], [])
+        blocked = memory['screen'](relocated(0x10008000))
+        self.assertIn('literal: kernel/stock CMA overlap: 8355840 bytes', blocked)
 
     def test_stock_memory_evidence(self):
         compare = memory['stock_conflicts']

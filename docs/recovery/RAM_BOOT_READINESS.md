@@ -102,6 +102,19 @@ verified here by range arithmetic. It is **not** cleared to use: the packed
 header, the loader's actual component handling, and relocation must still be
 proven on hardware by the operator.
 
+**Packed and screened (2026-12-25):** `boot-layout-lab.sh <kernel> <Image>
+<ramdisk> <out> original relocated` emitted a 36,411,392-byte `layout.img`
+SHA-256 `5b25daf737fbf30f1d66865ad098a7861f7bcb0bfc80ccc799315a5799849517`
+declaring kernel `0x14000000`, ramdisk `0x1a000000`, second `0x1b000000`,
+dtb `0x1c000000` (tags land at `0x14000000`; diagnostic boot passes no tags).
+`check-boot-memory.py` now reads the declared addresses and printed
+`PACKED PLACEMENT CLEAN` (exit 0) with zero literal conflicts, and
+`smoke-packed.sh` verified all four payloads and reached PID 1/IDLE in QEMU.
+The `reference:` lines still describe the U-Boot-default hypothesis at
+`0xa80000`; they do not apply to this header. This is still **not** authorized
+to boot: it proves the packed header is aligned and clear of modeled stock
+reservations, not that the loader honors these addresses.
+
 ### Post-policy diagnostic fixture (2026-12-25)
 
 The fresh diagnostic Image (resolved config SHA-256

@@ -1,20 +1,28 @@
-"""Validate a host-only v2/RSCE layout fixture against its exact source bytes."""
+"""Rebuild an RK3566 Android v2 fixture's header from its components.
+
+The declared load addresses are read from the header, not assumed: the stock
+lab profile keeps the mkbootimg defaults (`0x10008000` etc.), while the
+relocated profile places components in the live main bank. Either set is echoed
+so the memory screen can be run against them.
+"""
 import hashlib
-from pathlib import Path
 import struct
 import sys
+from pathlib import Path
 
 PAGE = 2048
-LIMIT = 64 * 1024 * 1024
+LIMIT = 64 << 20
+# Stock lab-profile defaults (mkbootimg). Not measured live destinations.
+DEFAULT_ADDRESSES = (0x10008000, 0x11000000, 0x10f00000, 0x10000100, 0x11f00000)
 
 
-def require(ok, message):
-    if not ok:
+def pad(data, boundary):
+    return data + bytes(-len(data) % boundary)
+
+
+def require(condition, message):
+    if not condition:
         raise ValueError(message)
-
-
-def pad(data, size):
-    return data + bytes(-len(data) % size)
 
 
 def verify(image, kernel, ramdisk, dtb):
@@ -27,12 +35,18 @@ def verify(image, kernel, ramdisk, dtb):
     struct.pack_into('<4s220s32sIII', resource, 512, b'ENTR', b'rk-kernel.dtb',
                      hashlib.sha1(dtb).digest(), 20, 2, len(dtb))
     resource.extend(pad(dtb, 512))
+    fields = struct.unpack_from('<9I', image, 8)
+    kernel_addr, ramdisk_addr, second_addr = fields[1], fields[3], fields[5]
+    tags_addr = fields[6]
+    # Read the extended v2 block with the same native-aligned layout the writer
+    # uses: Q at 1632, I at 1644, Q at 1652.
+    _, _, _, _, dtb_addr = struct.unpack_from('<IQIIQ', image, 1632)
     header = bytearray(PAGE)
-    struct.pack_into('<8s10I', header, 0, b'ANDROID!', len(kernel), 0x10008000,
-                     len(ramdisk), 0x11000000, len(resource), 0x10f00000,
-                     0x10000100, PAGE, 2, 0)
+    struct.pack_into('<8s10I', header, 0, b'ANDROID!', len(kernel), kernel_addr,
+                     len(ramdisk), ramdisk_addr, len(resource), second_addr,
+                     tags_addr, PAGE, 2, 0)
     struct.pack_into('<16s512s', header, 48, b'NEXUS-LAB', b'rdinit=/init')
-    struct.pack_into('<IQIIQ', header, 1632, 0, 0, 1660, len(dtb), 0x11f00000)
+    struct.pack_into('<IQIIQ', header, 1632, 0, 0, 1660, len(dtb), dtb_addr)
     legacy = hashlib.sha1()
     offset = PAGE
     for name, payload in [('kernel', kernel), ('ramdisk', ramdisk), ('RSCE', resource),
@@ -46,7 +60,14 @@ def verify(image, kernel, ramdisk, dtb):
     header[576:596] = legacy.digest()
     require(image[:PAGE] == header, 'v2 header or image ID')
     require(len(image) == offset, 'trailing data or truncation')
-    return offset
+    return offset, (kernel_addr, ramdisk_addr, second_addr, tags_addr, dtb_addr)
+
+
+def describe(addresses):
+    labels = ('kernel', 'ramdisk', 'second', 'tags', 'dtb')
+    found = ', '.join(f'{name} {value:#010x}' for name, value in zip(labels, addresses))
+    kind = 'stock lab defaults' if addresses == DEFAULT_ADDRESSES else 'declared'
+    return f'{kind}: {found}'
 
 
 if __name__ == '__main__':
@@ -55,7 +76,9 @@ if __name__ == '__main__':
     try:
         paths = list(map(Path, sys.argv[1:]))
         require(all(p.is_file() and 0 < p.stat().st_size < LIMIT for p in paths), 'input size')
-        print('Verified layout bytes:', verify(*(p.read_bytes() for p in paths)))
+        size, addresses = verify(*(p.read_bytes() for p in paths))
+        print('Verified layout bytes:', size)
+        print(describe(addresses))
         print('HOST ONLY: nominal load ranges may overlap; loader placement unverified')
     except (ValueError, OSError) as error:
         sys.exit(str(error))
