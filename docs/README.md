@@ -21,16 +21,25 @@ Every document states its own evidence status. Treat claims as follows:
 | [Risks](../RISKS.md) | Open risks and mitigations |
 | [Known issues](../KNOWN_ISSUES.md) | Defects and limitations |
 | [Build history](../BUILD_HISTORY.md) | Dated record of every build and measurement |
+| [Hardware test results](../HARDWARE_TEST_RESULTS.md) | On-device test outcomes |
 
 ## Design and architecture
 
 | Document | Purpose |
 |---|---|
-| [Platform strategy](architecture/ADR-001-platform-strategy.md) | Kernel and platform choice |
-| [Update channel](architecture/ADR-002-update-channel.md) | OTA and delivery model |
+| [Architecture overview](architecture/ARCHITECTURE.md) | System layers and boundaries |
 | [Feasibility report](architecture/FEASIBILITY_REPORT.md) | Component-level viability |
+| [ADR-001 Platform strategy](architecture/ADR-001-platform-strategy.md) | Kernel and platform choice |
+| [ADR-002 Update channel](architecture/ADR-002-update-channel.md) | OTA and delivery model |
+| [ADR-003 Maintenance app](architecture/ADR-003-maintenance-app.md) | On-device maintenance boundary |
+| [ADR-004 Clean-build sourcing](architecture/ADR-004-clean-build-sourcing.md) | Where sources come from |
+| [ADR-005 Build infrastructure](architecture/ADR-005-build-infrastructure-and-variants.md) | Builders and variants |
+| [ADR-006 Release signing](architecture/ADR-006-release-signing.md) | Keys and signing boundary |
+| [ADR-007 Rust artifact guard](architecture/ADR-007-rust-artifact-guard.md) | Pre-signing artifact validation |
+| [ADR-008 Rust maintenance service](architecture/ADR-008-rust-maintenance-service.md) | Maintenance service language choice |
 | [Product profile](android/PRODUCT_PROFILE.md) | Package and product definition |
 | [GMS and Play Store](android/GMS_AND_PLAY_STORE.md) | Why GMS is excluded |
+| [Platform bringup](android/PLATFORM_BRINGUP.md) | Android platform integration plan |
 
 ## Hardware
 
@@ -43,6 +52,10 @@ Every document states its own evidence status. Treat claims as follows:
 | [Partition analysis](hardware/PARTITION_ANALYSIS.md) | GPT and partition extents |
 | [Device tree analysis](hardware/DEVICE_TREE_ANALYSIS.md) | Board tree values |
 | [Driver compatibility](hardware/DRIVER_COMPATIBILITY.md) | Driver status per peripheral |
+| [Device tree notes](hardware/NEXUS_DT_NOTES.md) | Board tree authoring notes |
+| [Stock ROM analysis](hardware/STOCK_ROM_ANALYSIS.md) | Vendor image contents |
+| [Inventory reports](hardware/inventory/README.md) | Report storage and sanitising rules |
+| [Inventory tool](hardware/inventory/HOW_TO_RUN_INVENTORY.md) | Collecting evidence from a unit |
 | [Read-only intake](hardware/READ_ONLY_INTAKE_PACKET.md) | Procedure for collecting evidence |
 
 ## Kernel
@@ -69,6 +82,7 @@ Every document states its own evidence status. Treat claims as follows:
 | [Backup plan](recovery/BACKUP_PLAN.md) | What to capture before any write |
 | [Backup record](recovery/BACKUP_RECORD.md) | Verified backup evidence |
 | [Restore stock firmware](recovery/RESTORE_STOCK_FIRMWARE.md) | Recovery path |
+| [Installation guide](installation/INSTALLATION_GUIDE.md) | End-user installation |
 
 ## Build and test
 
@@ -76,6 +90,11 @@ Every document states its own evidence status. Treat claims as follows:
 |---|---|
 | [Build scripts](../scripts/build/README.md) | Reproducible host builds |
 | [Host requirements](setup/HOST_REQUIREMENTS.md) | Toolchain and dependencies |
+| [Language and tool review](project/LANGUAGE_AND_TOOL_REVIEW.md) | Choosing a language per component |
+| [Backup scripts](../scripts/backup/README.md) | eMMC capture tooling |
+| [Recovery scripts](../scripts/recovery/README.md) | Restore helpers |
+| [Flash scripts](../scripts/flash/README.md) | Persistent-write tooling (restricted) |
+| [Signing scripts](../scripts/signing/README.md) | Release signing tooling |
 | [Engineering policy](project/ENGINEERING_POLICY.md) | What is permitted and what is not |
 | [Implementation plan](project/IMPLEMENTATION_PLAN.md) | Work packages and dependencies |
 
@@ -84,7 +103,33 @@ Every document states its own evidence status. Treat claims as follows:
 | Document | Purpose |
 |---|---|
 | [Security architecture](security/SECURITY_ARCHITECTURE.md) | Threat model and controls |
+| [Key management](security/KEY_MANAGEMENT.md) | Key custody and rotation |
 | [Security policy](../SECURITY.md) | How to report a vulnerability |
+
+## Performance
+
+| Document | Purpose |
+|---|---|
+| [Frame pacing](performance/FRAME_PACING_INVESTIGATION.md) | Stock display pacing baseline |
+| [Memory profile](performance/MEMORY_PROFILE.md) | RAM accounting |
+| [Performance library](../platform/performance/README.md) | Host-tested observation logic |
+
+## Research
+
+| Document | Purpose |
+|---|---|
+| [Sources](research/SOURCES.md) | Pinned upstream sources |
+| [Firmware candidates](research/FIRMWARE_CANDIDATES.md) | Vendor image candidates |
+
+## Provenance and tooling
+
+| Document | Purpose |
+|---|---|
+| [Firmware inventory](../vendor/firmware-inventory/README.md) | Firmware names and SHA-256 |
+| [Licences](../vendor/licenses/README.md) | Third-party licence texts |
+| [Repo manifests](../vendor/manifests/README.md) | Source manifests |
+| [Artifact guard](../tools/nexus-artifact-guard/README.md) | Release artifact validation |
+| [Device configuration](../device/nexus/rk3566_x88pro/README.md) | Board product definition |
 
 ## Contributing
 
