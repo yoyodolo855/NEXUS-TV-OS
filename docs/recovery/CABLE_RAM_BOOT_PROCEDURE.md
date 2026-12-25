@@ -236,6 +236,10 @@ adb -s 192.168.1.173:5555 pull /sys/fs/pstore/pmsg-ramoops-0 ./
 
 ---
 
+**Ready-to-run checklist:** [HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md)
+gives the exact ordered commands for one handoff (pre-flight, artifact verify,
+mode entry, `fastboot boot`, observation, post-run checks, rollback).
+
 ## 4. Cross-reference: log capture
 
 Both routes rely on [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) for the post-boot retrieval step. That document covers, in summary (it is the authority; if it changes, this document defers to it):

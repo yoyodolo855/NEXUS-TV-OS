@@ -9,6 +9,19 @@ pub struct Modes {
     pub y420_2160p60: bool,
 }
 
+// Short video descriptors that declare ordinary (non-YCbCr 4:2:0) modes.
+// CTA-861 VIC values; see the pinned kernel `drm_edid.c` edid_cea_modes.
+const VIC_1080P60: [u8; 2] = [16, 63];
+const VIC_2160P30: u8 = 95;
+const VIC_2160P60: u8 = 97;
+const Y420_EXT_TAG: u8 = 14;
+const NATIVE_BIT: u8 = 0x80;
+
+/// Declared VIC after masking the "native" flag from a short video descriptor.
+fn vic(byte: u8) -> u8 {
+    byte & !NATIVE_BIT
+}
+
 /// Check EDID integrity, then inspect ordinary and Y420-only CTA video blocks.
 /// Does not select a mode, infer link bandwidth, or parse detailed timings.
 pub fn inspect(edid: &[u8]) -> Option<Modes> {
@@ -33,12 +46,15 @@ pub fn inspect(edid: &[u8]) -> Option<Modes> {
             let payload = rest.get(..len)?;
             match header >> 5 {
                 2 => {
-                    modes.regular_1080p60 |= payload.contains(&16) || payload.contains(&144);
-                    modes.regular_2160p30 |= payload.contains(&95);
-                    modes.regular_2160p60 |= payload.contains(&97);
+                    for &byte in payload {
+                        let code = vic(byte);
+                        modes.regular_1080p60 |= VIC_1080P60.contains(&code);
+                        modes.regular_2160p30 |= code == VIC_2160P30;
+                        modes.regular_2160p60 |= code == VIC_2160P60;
+                    }
                 }
-                7 if payload.first() == Some(&14) => {
-                    modes.y420_2160p60 |= payload[1..].contains(&97);
+                7 if payload.first() == Some(&Y420_EXT_TAG) => {
+                    modes.y420_2160p60 |= payload[1..].iter().any(|&b| vic(b) == VIC_2160P60);
                 }
                 _ => {}
             }
@@ -68,9 +84,23 @@ mod tests {
     fn distinguishes_y420_and_regular_modes() {
         let bytes = fixture(&[0x42, 95, 144, 0xe3, 14, 96, 97]);
         let modes = inspect(&bytes).expect("valid blocks");
-        assert!(modes.regular_1080p60 && modes.regular_2160p30);
+        // 95 -> 2160p30; 144 -> not a 1080p60 VIC; Y420 ext lists 96,97.
+        assert!(modes.regular_2160p30);
+        assert!(!modes.regular_1080p60);
         assert!(modes.y420_2160p60 && !modes.regular_2160p60);
         assert!(inspect(&fixture(&[0x41, 97])).expect("CTA").regular_2160p60);
+    }
+
+    #[test]
+    fn vic_144_is_not_1080p60_but_16_and_63_are() {
+        for code in [16u8, 63, 16 | 0x80] {
+            let modes = inspect(&fixture(&[0x41, code])).expect("CTA");
+            assert!(modes.regular_1080p60, "VIC {code} should be 1080p60");
+        }
+        // 144 is 3840x1080p100 in CTA-861, not a 1080p60 short descriptor.
+        let modes = inspect(&fixture(&[0x41, 144])).expect("CTA");
+        assert!(!modes.regular_1080p60);
+        assert_eq!(modes, Modes::default());
     }
 
     #[test]
