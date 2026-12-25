@@ -1,10 +1,13 @@
 # Live Hardware State — X88 Pro 20 (RK3566)
 
-Captured over root ADB at `$DEVICE_ADB` (Wi-Fi `wlan0`; `eth0` DOWN).
-This document records verified on-device facts used to gate the RAM-only
-diagnostic boot. No partition was written or flashed; one warm reboot was
-performed on 2026-12-25 to validate the ramoops log-capture path (§ Live
-ramoops validation).
+Captured over root ADB at `$DEVICE_ADB` (Wi-Fi `wlan0`; `eth0` DOWN), with the
+single warm reboot of 2026-12-25 for the ramoops validation.
+
+This page is the reference set of verified on-device facts used to gate the
+RAM-only diagnostic boot. The dated measurement records, commands and artifact
+hashes behind these values are in [EVIDENCE_LOG.md](EVIDENCE_LOG.md); this page
+does not repeat that chronology. Gate status and conclusions are in
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md).
 
 ## Device identity
 
@@ -101,16 +104,15 @@ CONFIG_PSTORE_DEFLATE_COMPRESS=y
 ## Live ramoops validation (2026-12-25)
 
 The capture path was exercised on the real unit with a reversible warm
-reboot (no partition written):
-
-1. Wrote a unique marker to the pmsg channel: `printf 'NEXUS-PMSG-PROBE-20261225-A1' > /dev/pmsg0` (rc 0).
-2. Ran `adb reboot` with the BCB verified clean.
-3. The box returned in about 18 s with a new boot ID and `sys.boot_completed=1`.
-4. `/sys/fs/pstore/` then held:
+reboot (no partition written). Recorded result: `console-ramoops-0` 390,400 B
+(full 3,672-line previous-boot log) and `pmsg-ramoops-0` 262,132 B (probe marker
+present); `boot`, `misc`, `uboot` and `recovery` hashes unchanged. The full
+procedure and captured lines are in
+[EVIDENCE_LOG.md](EVIDENCE_LOG.md#2026-12-25--live-ramoops-warm-reboot-test-pass).
 
 | File | Size | Result |
 |---|---|---|
-| `console-ramoops-0` | 390,400 B | full 3,672-line log of the previous boot, `[0.000000] Booting Linux…` through `reboot: Restarting system with command 'shell'` |
+| `console-ramoops-0` | 390,400 B | full log of the previous boot, `[0.000000] Booting Linux…` through `reboot: Restarting system with command 'shell'` |
 | `pmsg-ramoops-0` | 262,132 B | contains `NEXUS-PMSG-PROBE-20261225-A1` |
 
 Key lines from the captured console log:
@@ -124,16 +126,9 @@ Key lines from the captured console log:
 [    0.103238] bootconsole [uart8250] disabled
 ```
 
-5. Post-reboot integrity re-check: `boot`, `misc`, `uboot` and `recovery`
-   SHA-256 all equal the recorded backups, and BCB at `misc+0x4000` is still
-   32 zero bytes — the warm reboot persisted nothing.
-
 Copies of the two pstore files are kept outside the repo in the owner-private
-snapshot (`$WORKDIR/live/pstore-test/`), SHA-256:
-`6790f6d0c3dab8ea33a3ddbbffec4cf864eb056c0f23f97a3d1b8fdb8a665305`
-(console) and
-`ced1b989107865b0948f707c90629d450c3a90ce189de34c1eb6012854fe3d52`
-(pmsg).
+snapshot (`$WORKDIR/live/pstore-test/`); their SHA-256 values are in
+[EVIDENCE_LOG.md](EVIDENCE_LOG.md#2026-12-25--live-ramoops-warm-reboot-test-pass).
 
 Side effects noted: after reboot adbd returns as `uid=2000(shell)`;
 `adb root` restores `uid=0` (`ro.debuggable=1`). Pstore files are readable
@@ -154,7 +149,10 @@ as shell (group `log`), but block-device reads need root.
 
 ## Stock boot image layout (`boot` = mmcblk2p6)
 
-Unpacked with `unpack_bootimg` (`bootimg v2`, page size 2048):
+Unpacked with `unpack_bootimg` (`bootimg v2`, page size 2048). These are the
+header's declared addresses; the stored loader does not use them to place
+components — see
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md#the-loader-ignores-v2-header-addresses).
 
 | Component | Size | Load address |
 |---|---|---|
@@ -170,7 +168,9 @@ buildvariant=userdebug`.
 
 A RAM-only / fastboot boot must reuse these load addresses for an Android
 userspace handoff, or supply `fastboot -c`/`recovery` address overrides for
-a pure diagnostic kernel.
+a pure diagnostic kernel. Note that these declared addresses do not steer this
+board's loader; the authoritative placement facts are in
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md).
 
 ## Gating summary
 

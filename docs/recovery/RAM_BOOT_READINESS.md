@@ -1,203 +1,273 @@
-# RK3566 Android 11: RAM boot readiness (T13)
+# RAM boot readiness (T13) — authoritative record
 
-**BLOCKED · hardware NOT TESTED · 2026-12-24.** No nonpersistent kernel boot method is established for this unit. This is a source review and decision checklist. It authorizes no reboot, transfer, probe or write. The candidate for further review is the **existing U-Boot's USB fastboot `boot` handler**, if present. Nonpersistent here means no persistent changes from mode entry through handoff, diagnostic execution, failure and return to stock. A RAM transfer alone establishes only where bytes arrived.
+Single authoritative statement of the RAM-boot question for the X88 Pro 20
+(RK3566). Every related page defers to this one; measured records behind it are
+in [EVIDENCE_LOG.md](EVIDENCE_LOG.md), and the dated build/measurement
+chronology is in the [build ledger](../kernel/BUILD_LEDGER.md).
 
-**Update 2026-12-25:** one live warm reboot validated stock ramoops capture (`console-ramoops-0` + `pmsg-ramoops-0`, [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)), and the repo DTB now compiles against pinned 6.1 with the live three-bank memory map, logo/LUT reservations and `ttyFIQ0` console contract ([LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md)). The fresh post-policy 6.1 diagnostic Image (`afe3d2f0…`) passed the resolved-config checker and QEMU PID 1/IDLE smoke, but its packed layout still fails the offline placement screen (**BLOCKED**). The hardware RAM-boot gate below remains **BLOCKED**: no host USB fastboot bridge or serial console was available, and stock 4.19 lacks `CONFIG_KEXEC`.
+Supporting pages, each narrowly scoped:
 
-## Evidence and scope
+| Page | Scope |
+|---|---|
+| [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md) | Disassembly of the stored U-Boot: addresses, evidence trail |
+| [HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md) | Ordered host-side next actions before any handoff |
+| [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md) | Operator procedure for the two candidate routes |
+| [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) | Log channels and diagnostic markers |
+| [LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md) | Live device facts used as gates |
+| [LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md) | Repo DTS versus the live tree |
 
-- **CONFIRMED from repository records:** [inventory E4](../hardware/HARDWARE_INVENTORY.md) reports `orange`, `flash.locked=0`, verity enforcing. [Stored boot chain](../hardware/BOOT_CHAIN_ANALYSIS.md) contains U-Boot `2017.09-gda9cccb-210610`, SPL, TF-A and OP-TEE. The [non-A/B layout](../hardware/PARTITION_ANALYSIS.md) has a 64 MiB boot partition. Stock uses Android header v2, 2,048-byte pages, a gzip ramdisk, `second` containing RSCE `rk-kernel.dtb`, and an identical v2 DTB. Those facts establish neither the executing build nor its USB commands, security policy or tree selection.
-- **INFERRED reference behavior only:** traced public Rockchip `u-boot` at [00fc4eee](https://github.com/rockchip-linux/u-boot/commit/00fc4eee1a7fa3322621b793248769723baa97c1), a June 2021 `next-dev` snapshot near the banner date. It is a different revision. All U-Boot links below refer to that snapshot. The RK3568 configuration illustrates the family; no matching production configuration or live environment is established. No device, private backup or build host was accessed for this review.
+## Current status
 
-## Two different USB paths
+**BLOCKED · hardware NOT TESTED · 2026-12-25.** No nonpersistent kernel boot
+method is established for this unit. This page authorizes no reboot, transfer,
+probe or write. "Nonpersistent" means no persistent change from mode entry
+through handoff, diagnostic execution, failure and return to stock. A RAM
+transfer alone establishes only where bytes arrived.
 
-**MaskROM loader download — `rkdeveloptool db` (RAM-ONLY class, approval required).** Rockchip [main.cpp, `download_boot`](https://github.com/rockchip-linux/rkdeveloptool/blob/304f073752fd25c854e1bcf05d8e7f925b1f4e14/main.cpp#L1763-L1826) checks for MaskROM and opens a loader package. [`CRKDevice::DownloadBoot`](https://github.com/rockchip-linux/rkdeveloptool/blob/304f073752fd25c854e1bcf05d8e7f925b1f4e14/RKDevice.cpp#L510-L579) sends entry groups 471 and 472 via vendor requests. This requires a compatible, trusted DDR initialization and USB loader package for the board and ROM policy. The host routine supplies no Android image parsing, DTB selection, initramfs setup or Linux handoff. Loader-mode enumeration would demonstrate a loader endpoint only. Its code can access storage. Neither a raw kernel nor `layout.img` is that package; no loader substitution is proposed.
+Reasons, in order of weight:
 
-**Bootloader fastboot — `fastboot boot` (RAM-ONLY class, approval required per run).** In the reference [USB gadget](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/drivers/usb/gadget/f_fastboot.c#L1583-L1640), download copies bytes into `CONFIG_FASTBOOT_BUF_ADDR` subject to `CONFIG_FASTBOOT_BUF_SIZE`. The separate [`boot` callback](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/drivers/usb/gadget/f_fastboot.c#L1714-L1733) sends `OKAY` **before** invoking `do_bootm` on that buffer and resets if it returns. Neither `OKAY` nor `Booting kernel..` proves execution. Android userspace fastbootd, RockUSB Loader and MaskROM are different endpoints. USB identity alone cannot prove the command exists or is permitted.
+1. **The candidate primitive is withdrawn.** `fastboot boot` on this board's
+   U-Boot does not run a transferred image; it arms a reboot
+   (**CONFIRMED**, [audit](UBOOT_LOAD_PATH_AUDIT.md)).
+2. **The kernel destination is unknown.** Placement follows the loader
+   environment, and `android_addr_r` has no default value and no `env_set` cross
+   reference in the stored image (**CONFIRMED absence**, **UNKNOWN** runtime value).
+3. **No physical channel.** No host USB fastboot bridge and no serial console
+   has been available; the unit is reachable only over Wi-Fi ADB, which a mode
+   change drops (**CONFIRMED**).
+4. **No in-kernel fallback.** Stock 4.19.172 has `# CONFIG_KEXEC is not set`
+   (**CONFIRMED** from the live `/proc/config.gz`).
+5. **The packed artifact still fails the offline placement screen under the
+   stock-address hypothesis** (`check-boot-memory.py` exit 1, **BLOCKED**).
 
-## Are the packer's addresses honored?
+What did advance on 2026-12-25: one live warm reboot validated stock ramoops
+capture ([BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)); the repo DTB compiles
+against pinned 6.1 with the live three-bank memory map, logo/LUT reservations
+and the `ttyFIQ0` console contract
+([LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md)); a post-policy 6.1
+diagnostic Image passed the resolved-config checker and QEMU PID 1/IDLE; and
+the loader load path was disassembled and settled. None of these closes a gate.
 
-**Do not rely on them.** The [host packing lab](../../scripts/build/boot-layout-lab.sh) leaves addresses at tool defaults. Its [byte verifier](../../scripts/build/verify-boot-layout.py) expects kernel `0x10008000`, ramdisk `0x11000000`, second `0x10f00000`, tags `0x10000100` and DTB `0x11f00000`. These are fixture fields, not measured stock destinations.
+## The six gates
 
-1. [Command dispatch](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/cmd/bootm.c#L107-L110) calls [Rockchip `board_do_bootm`](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/arch/arm/mach-rockchip/board.c#L816-L861). With the board hook and Android image support compiled in, the two-argument invocation recognizes Android, reserves the source, starts at `kernel_addr_r − page_size`, separates components and calls `android_bootloader_boot_kernel`. Generic `bootm` behavior cannot establish this path.
-2. [`android_image_get_kernel_addr`](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/common/image-android.c#L63-L96) treats `0x10008000` as a sentinel for **current header + page**, also used for an uncompressed Rockchip kernel with a nondefault field. That header may already have moved. [Compressed handling](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/common/image-android.c#L630-L746) can stage at `kernel_addr_c`, substitute `kernel_addr_r` for decompression and short-circuit separation for an in-place buffer. Prove the actual branch and component placement.
-3. [Component loading](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/common/image-android.c#L329-L459) uses environment destinations including `ramdisk_addr_r` and `fdt_addr_r`. With `CONFIG_RKIMG_BOOTLOADER`, `IMG_RK_DTB` can call `rockchip_read_dtb_file`. [Separation and optional v2 ID check](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/common/image-android.c#L506-L572) are distinct from AVB. Matching both embedded trees and the header ID does not guarantee either tree wins over a preloaded or storage-derived tree, overlays or fixups. No literal second/tags/DTB placement guarantee follows.
+All six must close before any handoff. Record dated, redacted evidence, build
+identifiers and hashes; any unknown keeps T13 **BLOCKED**.
 
-**Concrete overlap check (reference only):** [defconfig](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/configs/rk3568_defconfig#L48-L49) stages at `0x00c00800`, limit `0x04000000`. With [environment defaults](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/include/configs/rk3568_common.h#L74-L81), an uncompressed kernel starts at `0x00a80000`, just `0x180800` bytes below the staged header. A larger kernel extends into the source. Reservation may reject this; the RAM copy path uses `memcpy`. [Board setup can change addresses](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/arch/arm/mach-rockchip/board.c#L268-L327). Neither the partition limit nor a successful download resolves overlap. Stop without a verified live memory map.
+| # | Gate | State | What closes it |
+|---|---|---|---|
+| 1 | **Recovery** | OPEN | Verified accessible backups, board-specific recovery independent of Android, documented rollback and safe power/reset plan. [Backup record](BACKUP_RECORD.md): only `misc` write-back tested; `userdata` and RPMB excluded. [Loader and MaskROM restore](RESTORE_STOCK_FIRMWARE.md) NOT TESTED. Resolve OTG port, power isolation, DRAM compatibility and recovery prerequisites first. |
+| 2 | **Transport and policy** | OPEN | Matching firmware/configuration and approved passive UART evidence identifying active stages; safe entry/exit without BCB changes; bootloader fastboot identity (Android userspace fastbootd is a different endpoint); `download` and `boot` support; actual transfer limit; Android v2 handler; image checks and permitted verification state. Evidence for each, including error and reset paths. No unlock, no verification change, no fallback to flashing. |
+| 3 | **Image and memory** | OPEN | Exact transferred bytes and SHA-256, full padded layout, ID, compression, effective arguments and DTB source. Half-open range checks for staging, relocated header/kernel, decompression workspace and output, ramdisk, FDT growth, U-Boot, secure firmware and reserved memory against proven DRAM banks. Requires safe alignment, available space and no conflicting live ranges — **and a placement hypothesis that matches the loader**, i.e. the environment, not the v2 header. |
+| 4 | **Isolation and observation** | PARTIAL | Final DT after overlays, kernel drivers, built-in command line and a minimal RAM-only `/init` reviewed; persistent storage access, Android init, mounts, networking, updates and automatic reboot excluded; verified passive serial console and distinct markers for candidate kernel, effective tree and diagnostic init; bounded halt and approved return path; independent write observation and before/after integrity checks (identical hashes alone miss transient writes). The diagnostic `/init` markers exist and the warm-reboot pstore path is validated; the serial console does not exist. |
+| 5 | **Authorization** | OPEN | [Engineering policy](../project/ENGINEERING_POLICY.md) and [backup gates](BACKUP_PLAN.md) followed; separate maintainer approval for mode changes and for each exact trial. Any possible persistent effect disqualifies the route as RAM-only. No speculative probes, loader swaps, environment saves, partition changes, lock or fuse operations. |
+| 6 | **Loader contract** | OPEN | A proven mechanism that loads the candidate image from RAM on this board. The v2 header path is **CONFIRMED absent**; `fastboot boot` is **CONFIRMED** to arm a reboot only; `android_addr_r` is **UNKNOWN**. A U-Boot console (`printenv` is READ; `setenv` is a persistent change needing approval; `saveenv` is forbidden) or passive serial observation of a stock boot is the only identified route to the value. Writing the image to the `boot` partition is forbidden. |
 
-### Comparison to this unit's stored U-Boot (offline, 2026-12-24)
+## Measured facts
 
-Separately from the source review, inspected the first U-Boot payload at byte `0xe00`, length `0x1218b0`, in the hash-verified stock FIT. Exact NUL-terminated assignments include `kernel_addr_r=0x00a80000`, `kernel_addr_c=0x04080000`, `fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000`. Strings include `fastboot`, `bootm`, `getvar:`, `download:`, `Booting kernel` and `rk-kernel.dtb`. These are stored strings only. They do not prove the active environment, a reachable handler, staging address, or the DTB source.
+All values below are restated from primary pages; the dated measurement records,
+command shapes and artifact hashes are in [EVIDENCE_LOG.md](EVIDENCE_LOG.md).
 
-At that stored kernel address, the 35,956,744-byte baseline file alone spans `[0x00a80000, 0x02cca808)`. This intersects the reference download range starting at `0x00c00800`. This comparison excludes BSS, relocation and alignment. Do not try to resolve the uncertainty by changing the bootloader environment.
+### U-Boot environment addresses
 
-### ARM64 placement screen
+Stored U-Boot payload (`uboot` partition, first payload at byte `0xe00`, length
+`0x1218b0`, SHA-256
+`18481342b0aff97e0a1014a18765a03b33fb640af184b8c3f0a2668145333c6f`,
+`board=evb_rk3568`, load VA `0xa00000`):
 
-Run `python3 -I -B scripts/build/check-boot-memory.py /path/to/layout.img` on the build host. This offline check intentionally exits **1 (blocked)** after reporting the two hypotheses, or **2** for malformed or unsupported inputs. It cannot authorize boot. It checks uncompressed ARM64 files in this board's Android v2 format only. It uses the larger of file and effective image size and treats touching ranges as disjoint.
+| Variable | Value | Evidence class |
+|---|---|---|
+| `kernel_addr_r` | `0x00a80000` | CONFIRMED (embedded default environment) |
+| `kernel_addr_c` | `0x04080000` | CONFIRMED |
+| `fdt_addr_r` | `0x0a100000` | CONFIRMED |
+| `ramdisk_addr_r` | `0x0a200000` | CONFIRMED |
+| `android_addr_r` | **absent from the default environment; no `env_set` cross reference; runtime value UNKNOWN** | CONFIRMED absence / UNKNOWN value |
+| `bootcmd` | `boot_fit;boot_android ${devtype} ${devnum};run distro_bootcmd;` | CONFIRMED |
 
-The [ARM64 boot protocol](https://github.com/hardkernel/linux/blob/3d9a2eac47af7496d54715c33045d89e9a27213b/Documentation/arm64/booting.rst#L134-L139) requires the kernel at `text_offset` from a 2 MiB aligned base. With the stored `kernel_addr_r` unchanged, the stock `text_offset=0x80000` aligns, but the new baseline's `text_offset=0` fails. The baseline requires 36,962,304 bytes for the kernel, beyond its 35,956,744-byte file. Its hypothetical overlap with the staged 36,544,512-byte lab fixture is 35,387,392 bytes. The stock image also conflicts under the reference USB staging assumption. Normal stock boot from storage cannot validate this USB path.
+The live read-only ADB capture agreed with the stored strings and showed they are
+not stale: `/proc/iomem` reports `Kernel code` starting at `0x00280000`, matching
+the stored `kernel_addr_no_low_bl32_r=0x00280000` (`0x00280000` also appears in the
+stored environment; the change of knowledge class is the match against live
+`/proc/iomem`, not the string).
+The live
+`/chosen/linux,initrd-start/end` decode to `[0x0a200000, 0x0a2c8cd4)` (822,484
+bytes), agreeing with `ramdisk_addr_r` as the *staging* address.
 
-The offline inventory summary can compare an already collected `iomem_root` Kernel code range to the stored default and stock offset. Masked or missing ranges stay unknown. A running kernel address may differ from initial placement due to relocation. Neither that address nor absence of a warning settles USB staging.
+The stock `boot` partition v2 header declares kernel `0x10008000`, ramdisk
+`0x11000000`, second `0x10f00000`, tags `0x10000100`, dtb `0x11f00000`, and the
+post-boot `/chosen` values sit at `0x10f00000…`, so those addresses describe
+where stock components *ended up*. They are not loader inputs (next section).
+The repository's host packing lab leaves addresses at tool defaults: the byte
+verifier (`scripts/build/verify-boot-layout.py`) expects kernel `0x10008000`,
+ramdisk `0x11000000`, second `0x10f00000`, tags `0x10000100` and DTB
+`0x11f00000`. Those are fixture fields, not measured stock destinations.
 
-### Normalized diagnostic fixture (2026-12-24)
+### The loader ignores v2 header addresses
 
-Both 2026-12-24 36,409,344-byte layouts have SHA-256 `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`.
-The diagnostic Image declares `text_offset=0`, file size 35,821,576 and
-effective size 36,831,232 bytes. Both modeled destinations fail base alignment.
+**CONFIRMED (exhaustive offset audit plus independent hand spot-check).** The only
+Android v2 loader code in the stored image has a single caller, the bootm Android
+branch. Across that load region the header is read only for `kernel_size` (0x08),
+`ramdisk_size` (0x10), `second_size` (0x18), `page_size` (0x24),
+`header_version` (0x28), `recovery_dtbo` (0x660) and `dtb_size` (0x670).
+Reads of the address fields at offsets **0xc / 0x14 / 0x1c / 0x3c: none**.
 
-- **Copy:** assuming a direct file copy from the reference staging address plus
-  the 2,048-byte header page, source and destination share 34,244,616 bytes.
-- **Reservation:** the effective kernel range intersects 35,256,320 bytes of
-  the whole staged package if both remain live. This includes the header page
-  and 1,009,656 bytes of extra kernel space beyond the file. These two overlap
-  counts describe different lifetimes and must not be added together.
-- **Literal fields:** the kernel covers all of `second`, the ramdisk and DTB.
+Component destinations (**CONFIRMED**):
 
-The screen also checks the [DTB alignment](https://github.com/hardkernel/linux/blob/3d9a2eac47af7496d54715c33045d89e9a27213b/Documentation/arm64/booting.rst#L50-L53)
-and a shared 1 GiB-aligned window of at most 32 GiB for kernel and initrd.
-Neither check establishes usable DRAM or mapping attributes. The checker stays
-in the existing offline Python parser: constant-size range arithmetic adds no
-runtime code to the box or new dependencies. Tests cover touching and one-byte
-overlaps, window boundaries and DTB alignment. No live addresses were measured.
+| Component | Destination |
+|---|---|
+| kernel | `env_get_addr("android_addr_r")` (`0xa26d14`/`0xa26d20`) |
+| ramdisk | `env_get_addr("ramdisk_addr_r")` (`0xa26f34`/`0xa26f3c`) |
+| dtb | `env_get_addr("fdt_addr_r")` (`0xa27210`/`0xa27218`) |
+| second, dtbo | `malloc` buffer (`0xa24f98`) |
 
-### Live address measurements (2026-12-25, read-only ADB)
+Two corollaries: `0x10008000` is **not** a "header + page" sentinel in this build
+(the constant and its literal bytes do not occur in the 1,185,968-byte image,
+**CONFIRMED**), and no LMB/`arch_lmb_reserve` check gates an env-sourced
+destination — the copy primitive `0xa9b8e0` → `0xa9aed0` writes to the pointer it
+is given (**STRONG INFERENCE**, not exhaustively proven for every bootm
+sub-state). The build uses Rockchip's Sysmem/Bidram allocator, not LMB; its
+overlap checks live inside the allocator and are not invoked for env-sourced
+destinations. If `android_addr_r` is unset the kernel component takes the
+`"No memory for image(%d)"` error path at `0xa26ec0`. Full evidence trail:
+[UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md).
 
-These replace the earlier guesses. All were read from the running stock system
-as root; nothing was written, flashed or rebooted for them.
+Earlier source review of a public Rockchip snapshot traced
+[command dispatch](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/cmd/bootm.c#L107-L110)
+into `board_do_bootm`, `android_image_get_kernel_addr` with its `0x10008000`
+header+page sentinel, compressed handling at `kernel_addr_c`, and the optional v2
+ID check. Those behaviours belong to a different revision and are **NOT** what
+this board's build does; they are retained only as the reason a source-level
+review could not settle the question, which is why the artifact was disassembled.
+Recorded in the same snapshot: `CD`, `CONFIG_RKIMG_BOOTLOADER` with `IMG_RK_DTB`
+calling `rockchip_read_dtb_file`, and a concrete overlap check where the defconfig
+stages at `0x00c00800` with limit `0x04000000` while an uncompressed kernel starts
+at `0x00a80000`, just `0x180800` bytes below the staged header, so a larger kernel
+extends into the source and the RAM copy path uses `memcpy`. Board setup can
+change addresses, so neither the partition limit nor a successful download
+resolves overlap.
+See [EVIDENCE_LOG.md](EVIDENCE_LOG.md) for why the
+artifact, not the snapshot, is the evidence of record.
 
-**Stored U-Boot environment** (`strings /dev/block/by-name/uboot`, matched to the
-live `/proc/iomem` kernel origin): `kernel_addr_r=0x00a80000`,
-`kernel_addr_c=0x04080000`, `kernel_addr_no_low_bl32_r=0x00280000`,
-`fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000`. The live `Kernel code`
-starts at `0x00280000`, matching `kernel_addr_no_low_bl32_r`, which shows the
-strings describe the executing loader and are not stale.
+### `fastboot boot` only arms a reboot
 
-**Stock `boot` partition header** (`unpack_bootimg`, SHA over the first MiB
-`stock-boot-head.bin`): `ANDROID!`, header v2, page 2048,
-kernel 31,318,024 @ `0x10008000`, ramdisk 822,484 @ `0x11000000`,
-second 5,641,728 @ `0x10f00000`, tags `0x10000100`, dtb 108,583 @ `0x11f00000`.
-The header addresses, not the U-Boot defaults, are what the stock boot used:
-`/chosen/linux,initrd-start/end` decode to `[0x0a200000, 0x0a2c8cd4)` for the
-ramdisk source staging and the header moves the components to `0x10f00000..`.
+**CONFIRMED.** The fastboot command table (`0xabc320`, stride 16) maps
+`boot`→`0xa88998`, `download:`→`0xa88b50`, `reboot`→`0xa89e48`. The `boot` verb
+(`0xa88998`) installs the device callback `[client+0x20]`; the download path
+completes through `0xa88c28`. Callback `0xa84c20` builds `0x5242c300` and stores it
+to `pmugrf+0x200` (`0xfdc20200`, `rockchip,rk3568-pmugrf`; syscon `0xfdc20000`,
+len `0x10000`), then tail-calls `0xa4c158(0,0,0,0)` → `0xa4c100`, which enters the
+bootm state dispatcher with a NULL image pointer and resets. No `bootm` is called
+on the downloaded buffer.
 
-**Live `/proc/iomem` banks and reservations:** first bank
-`00200000-083fffff`; main bank `09400000-efffffff`; high bank
-`100000000-17fffffff`. In the main bank only `0a100000` (18,432 B),
-`0a200000` (823,296 B), `10000000` (CMA, 8 MiB), `e9f00000` (DRM logo,
-5,534,776 B), `eff00000`/`efff7000` (LUT/available) are reserved.
-`MemTotal` 7,892,900 kB still double-counts the high bank.
+The consequence is binding on all build work: **the header load addresses in a
+packed layout are inert on this board.** `fastboot boot` is not a "run this now"
+primitive here; it arms the boot-mode register, and whatever boots next is the
+normal boot path (whose placement follows the environment). The relocated pack
+(SHA-256 `5b25daf7…`, [EVIDENCE_LOG.md](EVIDENCE_LOG.md)) remains a valid
+artifact but its declared addresses control nothing on this board.
+`fastboot` `OKAY` and the `Booting kernel..` string prove arrival only.
 
-**Why the existing fixture is BLOCKED (now exact):** the packed layout keeps
-`kernel load address 0x10008000` and a 35,823,624-byte kernel, so the kernel
-spans `0x10008000-0x12232008`. That crosses CMA `10000000-107fffff` (8,355,840
-B), the header ramdisk `11000000`, second `10f00000` and dtb `11f00000`, and the
-`text_offset=0` base `0x10008000` is not 2 MiB aligned (`0x14000000` would be).
-The stock kernel was 31,318,024 bytes and fitted; the 6.1 diagnostic kernel is
-4.5 MB larger, which is the whole conflict.
+Validation status of the fastboot route (**NOT TESTED**): whether the handler is
+compiled into `2017.09-gda9cccb-210610`, whether `getvar` exists, and the
+download staging limit are known only from a near-dated public Rockchip snapshot
+([00fc4eee](https://github.com/rockchip-linux/u-boot/commit/00fc4eee1a7fa3322621b793248769723baa97c1),
+**INFERRED**). The stored strings contain `fastboot`, `bootm`, `getvar:`,
+`download:`, `Booting kernel` and `rk-kernel.dtb`, which is corroboration, not
+proof of a reachable handler. The reference download path copies bytes into
+`CONFIG_FASTBOOT_BUF_ADDR` subject to `CONFIG_FASTBOOT_BUF_SIZE`; its `boot`
+callback sends `OKAY` **before** invoking `do_bootm` on that buffer and resets if
+it returns, so neither `OKAY` nor `Booting kernel..` proves execution. Android
+userspace fastbootd, RockUSB Loader and MaskROM are different endpoints, and USB
+identity alone cannot prove the command exists or is permitted.
 
-**Candidate relocation (host model only, not booted):** placing kernel
-`0x14000000`, ramdisk `0x1a000000`, second `0x1b000000`, dtb `0x1c000000`
-inside the main bank is 2 MiB aligned and overlaps no live reservation —
-verified here by range arithmetic. It is **not** cleared to use: the packed
-header, the loader's actual component handling, and relocation must still be
-proven on hardware by the operator.
+### Reserved memory map
 
-**Packed and screened (2026-12-25):** `boot-layout-lab.sh <kernel> <Image>
-<ramdisk> <out> original relocated` emitted a 36,411,392-byte `layout.img`
-SHA-256 `5b25daf737fbf30f1d66865ad098a7861f7bcb0bfc80ccc799315a5799849517`
-declaring kernel `0x14000000`, ramdisk `0x1a000000`, second `0x1b000000`,
-dtb `0x1c000000` (tags land at `0x14000000`; diagnostic boot passes no tags).
-`check-boot-memory.py` now reads the declared addresses and printed
-`PACKED PLACEMENT CLEAN` (exit 0) with zero literal conflicts, and
-`smoke-packed.sh` verified all four payloads and reached PID 1/IDLE in QEMU.
+**CONFIRMED** from the live read-only capture (live `/proc/iomem` and DT):
 
-**Superseded (2026-12-25):** the stored U-Boot does **not** read the v2 header
-load addresses at all. See
-[UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md). The "clean relocated
-header" result above therefore proves only that the *artifact* is internally
-consistent; it does **not** control where this board loads anything.
-Placement follows the environment (`android_addr_r`, `ramdisk_addr_r`,
-`fdt_addr_r`), and `android_addr_r` is unset in the default environment. Any
-future placement screen must model that hypothesis instead.
+| Bank | Range |
+|---|---|
+| 1 | `00200000-083fffff` (hole at `00000000-001fffff`) |
+| 2 | `09400000-efffffff` (hole `08400000-093fffff`) |
+| 3 | `100000000-17fffffff` |
 
-### Post-policy diagnostic fixture (2026-12-25)
+Static reservations in the main bank: `0a100000` (18,432 B, DTB staging),
+`0a200000` (823,296 B, ramdisk staging), `10000000` (CMA, 8 MiB),
+`e9f00000` (DRM logo, 5,534,776 B), `eff00000`/`efff7000` (LUT/available/OP-TEE).
+Live `MemTotal` was 7,892,900 kB, which double-counts the high bank. Physical DRAM
+is 6 GiB (five independent live signals; the seller's "8 GB" is REPORTED and
+contradicted — see [LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md) §2.1).
 
-The fresh diagnostic Image (resolved config SHA-256
-`afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`, Image
-35,823,624 bytes SHA-256
-`f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`,
-`text_offset=0`, effective size 36,831,232 bytes) packed with the pinned
-262,243-byte ramdisk and the original FIQ lab DTB produced a 36,411,392-byte
-`layout.img` SHA-256
-`afa3e24dd850e40c49674e6d41be20b83cb7fb971acef9bb937fefcfac5aa0c4`
-(`resource.img` `9221e572d389e0b02d17ecbe2e03fd7fba42069c19c26f92a20d258ac3f3f9c0`,
-lab DTB `71ebb9b3621a9517ef98ff73dff4889879c14d8c41be0ad207cecaca30b40ef0`).
-`check-boot-memory.py` again exited **1 (BLOCKED)**:
+Conservative handling rule for any handoff: treat `0x0e9f00000`–`0x0efffffff`
+(≈72 MiB, logo/LUT/dyndbg/OP-TEE) and `0x179000000`–`0x17fffffff` (≈152 MiB of
+carves/IOMMU/firmware) as do-not-use, plus everything in the table above and the
+bank holes.
 
-- **Copy:** reference staging overlap is 34,246,664 bytes.
-- **Reservation:** effective kernel/staged-image overlap is 35,256,320 bytes.
-- **Literal:** both bases fail 2 MiB alignment; the kernel overlaps `second` by
-  159,744, ramdisk by 262,243, DTB by 158,519 and stock CMA by 8,355,840 bytes.
-  The live measurements above explain why: `0x10008000` with a 35.8 MB kernel
-  runs through CMA and the header ramdisk/second/dtb regions.
+### Offline placement screen
 
-QEMU virt PID 1/IDLE passed for both raw and extracted payloads; no hardware
-boot, transfer or write was attempted. Packing the same Image/ramdisk with the
-`uart2` fallback profile produced a 36,411,392-byte `layout.img` SHA-256
-`162166d7657095bbc4591b9687fb90a5457f4e2d2c6fa3d179c0b908627c5582`
-(`resource.img` `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794`,
-lab DTB `54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d`);
-the checker again returned 1 (BLOCKED), with DTB overlap 158,571 bytes and the
-other counts unchanged, and `smoke-packed.sh` passed (serial log SHA-256
-`e00bb14d0090eac6ddb48d016cc79eab8457a0b9c3e990c5bf2594629472a5bc`). QEMU
-does not exercise the UART2 device tree.
+`python3 -I -B scripts/build/check-boot-memory.py <layout.img>` on the build host
+exits **1 (BLOCKED)** after reporting its two hypotheses (literal = header
+addresses, reference = public-snapshot U-Boot defaults), or **2** for malformed
+or unsupported input. It cannot authorize a boot, and it does **not** model the
+environment hypothesis that actually drives this board. It checks uncompressed
+ARM64 files in this board's Android v2 format only, uses the larger of file and
+effective image size, and treats touching ranges as disjoint. It also checks DTB
+alignment and a shared 1 GiB-aligned window of at most 32 GiB for kernel and
+initrd; neither establishes usable DRAM or mapping attributes. The checker is a
+constant-size extension of the existing offline Python parser and adds no runtime
+code or dependency. Its unit tests cover touching ranges, one-byte overlaps,
+window boundaries and DTB alignment. No live address was measured by it. A
+collected `iomem_root` kernel-code range can also be compared offline against the
+stored default and the stock offset; masked or missing ranges stay unknown, and a
+running kernel address may differ from initial placement because of relocation,
+so neither that address nor the absence of a warning settles staging.
 
-## Stock boot and connector evidence (2026-12-24 UTC)
+**Why the stock-address fixture is blocked, exactly:** the packed layout keeps
+kernel `0x10008000` with a 35,823,624-byte kernel, spanning
+`0x10008000-0x12232008`. That crosses CMA `10000000-107fffff` (8,355,840 B) and
+the header ramdisk/second/dtb regions, and the `text_offset=0` base
+`0x10008000` is not 2 MiB aligned (`0x14000000` would be). The stock kernel was
+31,318,024 bytes and fitted; the 6.1 diagnostic kernel is about 4.5 MB larger,
+which is the whole conflict. Under the reserve model the artifact screen reports
+35,256,320 bytes of overlap; under the copy model, 34,246,664 bytes.
 
-Network ADB shell uid 2000: live `/chosen/linux,initrd-start` and `-end`
-decode as `[0x0a200000, 0x0a2c8cd4)` (822,484 bytes). This agrees with
-the [stock boot ramdisk length](../hardware/BOOT_CHAIN_ANALYSIS.md) and the
-reference ramdisk destination. The chosen arguments report eMMC normal mode,
-DTB/DTBO index zero, `ttyFIQ0` and early console MMIO `0xfe660000`.
-The indices cannot distinguish the identical DTB copies. No USB handoff,
-kernel destination, physical UART header or recovery transport is established.
+A second static family matters to the isolation argument: the lab check passed
+on both VM-built lab DTBs and on a fresh `apply` copy of the VM-built board tree
+on 2026-12-24, while the source board DTB stayed unchanged at SHA-256
+`bfc3942e81a016516a1f720d59fb8ec9233ae8ba86ae1c767933188904322144`.
+Synthetic missing/ambiguous/tampered node tests passed locally and on the VM. The
+hashes of that round are in [EVIDENCE_LOG.md](EVIDENCE_LOG.md).
 
-Both `fe8a0000.usb2-phy` and `fe8b0000.usb2-phy` reported `USB=0`,
-`USB-HOST=1`, `USB_VBUS_EN=1`. UDC state remained `not attached`. This is
-stock software state, not a voltage measurement or physical port map. Avoid
-powered host-to-host cables. No mode switch, USB transfer or reboot performed.
+### Device and connector evidence
 
-The offline placement screen compares both address hypotheses against all
-three E6 memory banks and the four static stock reservation tuples (CMA,
-ramoops, DRM logo and LUT). A region spanning a bank hole fails even if its
-endpoints fall in RAM. Dynamic carveouts and handoff lifetimes are unknown.
-
-### Diagnostic console (offline only)
-
-The original lab tree keeps `ttyFIQ0` and disables UART2, while the reduced
-kernel omits FIQ debugger. E6 and the compiled board tree both assign the FIQ
-debugger and UART2 the same pin group (GPIO0 offsets 24 and 25, function 1),
-serial ID 2 and debugger speed 1500000. Compare phandles within each tree only.
-The pinned `8250_dw.c` reads the serial alias and `8250_core.c` uses its line
-on Rockchip. The optional `uart2` packing profile checks the source mappings,
-disables the debugger, enables UART2 and selects `ttyS2,1500000n8` in the lab
-copy. Omitting the profile preserves the original packing experiment.
-
-The DT cannot confirm the physical header, voltage, loader fixups, console
-registration or usable output. QEMU uses PL011 and a different tree. Require
-passive observation of stock startup before considering any board trial.
+- **CONFIRMED from repository records:** [inventory E4](../hardware/HARDWARE_INVENTORY.md)
+  reports `orange`, `flash.locked=0`, verity enforcing. The
+  [stored boot chain](../hardware/BOOT_CHAIN_ANALYSIS.md) contains U-Boot
+  `2017.09-gda9cccb-210610`, SPL, TF-A and OP-TEE, and its FIT component hashes
+  verify. The [non-A/B layout](../hardware/PARTITION_ANALYSIS.md) has a 64 MiB
+  `boot` partition. Stock uses Android header v2, 2,048-byte pages, a gzip
+  ramdisk, `second` containing an RSCE `rk-kernel.dtb`, and an identical v2 DTB.
+  These facts establish neither the executing build nor its USB commands,
+  security policy or tree selection.
+- **Connector state (2026-12-24, network ADB shell uid 2000):** both
+  `fe8a0000.usb2-phy` and `fe8b0000.usb2-phy` reported `USB=0`, `USB-HOST=1`,
+  `USB_VBUS_EN=1`; UDC state remained `not attached`. Avoid powered
+  host-to-host cables. No mode switch, transfer or reboot was performed.
+- **Offline bank check:** the placement screen compares both address hypotheses
+  against all three live memory banks and the four static stock reservation
+  tuples (CMA, ramoops, DRM logo and LUT). A region spanning a bank hole fails
+  even if its endpoints fall in RAM. Dynamic carveouts and handoff lifetimes are
+  unknown.
 
 ### Host-only lab isolation check
 
 Both console profiles require the same 20 root paths for storage, wireless,
-Ethernet, USB, SATA, PCIe and SPI in [lab-isolation.sh](../../scripts/build/lab-isolation.sh).
-The helper checks exact paths before copying, so an addressed sibling cannot
-stand in for a missing node. After packing, the lab verifies both embedded
-copies against the normalized DTB and rechecks every required `status` on
-that DTB. Each must contain exactly `disabled` followed by one NUL.
-
-From the repository root with `dtc`, `fdtget` and `fdtput`, run the synthetic
-test or check existing build VM artifacts offline (`LAB` is the layout output):
+Ethernet, USB, SATA, PCIe and SPI in
+[lab-isolation.sh](../../scripts/build/lab-isolation.sh). The helper checks
+exact paths before copying, so an addressed sibling cannot stand in for a
+missing node. After packing, the lab verifies both embedded copies against the
+normalized DTB and rechecks every required `status` on that DTB; each must
+contain exactly `disabled` followed by one NUL. From the repository root with
+`dtc`, `fdtget` and `fdtput`, run the synthetic test, or check existing build VM
+artifacts offline (`LAB` is the layout output):
 
 ```bash
 bash tests/build/test_lab_isolation.sh
@@ -212,59 +282,196 @@ bash scripts/build/lab-isolation.sh apply "$LAB/dt/rk3566-nexus-x88pro.dtb" "$sc
 bash scripts/build/lab-isolation.sh check "$scratch/lab.dtb"
 ```
 
-An isolated `check` reads only the named DTB. The fixed list cannot detect
-new controllers elsewhere or establish what the loader passes to Linux.
-This check leaves the hardware gate blocked.
+An isolated `check` reads only the named DTB. The fixed list cannot detect new
+controllers elsewhere or establish what the loader passes to Linux. This check
+leaves the hardware gate blocked.
 
-On 2026-12-24 it passed on both VM-built lab DTBs and on a fresh `apply`
-copy of the VM-built board tree; the source board DTB stayed unchanged
-(SHA-256 `bfc3942e81a016516a1f720d59fb8ec9233ae8ba86ae1c767933188904322144`).
-Re-running the full `uart2` pack with the reduced diagnostic kernel and pinned
-ramdisk reproduced `layout.img` SHA-256
-`d27d0cfa4a1b9285b62b2b24cd2667b0670fb588fd1fc139473f4578a9f056d9`,
-`resource.img` `1c68fcf699af5ee6245f8e9156724c3633e59b5fe9fddfbbcc72540082fd7ba4`
-and `rk-kernel.dtb` `3b02f0a4e7acc2a3c0481ed6a19f5d5112e8b919187fd08585a5ebfe9fae05a6`.
-Synthetic missing/ambiguous/tampered node tests passed locally and on the VM.
+### ramoops behaviour
 
-### Reduced profile result (2026-12-24)
+**CONFIRMED.** DT node `ramoops@110000`, size `0xF0000`, `timeout=0`,
+`console_size=0x80000` (524,288), `pmsg_size=0x50000` (262,144),
+`record_size=0x20000` (131,072); also `ftrace-size` present. Observed
+`/sys/module/ramoops/parameters/dump_oops` is `1`, the driver default, not a
+property. No boot argument is required.
 
-The [reduced kernel](../../BUILD_HISTORY.md) passed the emulator smoke test.
-Reference direct-copy overlap falls to 16,236,552 bytes; the effective kernel
-still overlaps staging by 17,102,848 bytes. Both bases fail 2 MiB alignment.
-Literal placement intersects second (159,744 bytes), ramdisk (262,243 bytes)
-and stock CMA (8,355,840 bytes). **Placement remains blocked.**
+One clean **warm** reboot on 2026-12-25 captured the full previous-boot console:
+`/sys/fs/pstore/console-ramoops-0` 390,400 B (3,672 lines, `[0.000000] Booting
+Linux…` through `reboot: Restarting system with command 'shell'`) and
+`pmsg-ramoops-0` 262,132 B carrying the probe marker. Post-reboot hashes of
+`boot`, `misc`, `uboot` and `recovery` matched the backups and the BCB was still
+clean, so the test persisted nothing.
+
+Constraints: the region sits in low System RAM without `no-map`, so
+**cold-power-cycle persistence is NOT TESTED** (probable, not relied upon);
+`/dev/pmsg0` has a dynamic major so the ramdisk does not create a static node;
+`/proc` and `/sys` are not mounted by the diagnostic `/init`, so DT-proof lines
+appear only if the environment already exposes them. Both packed lab trees
+disable `/ethernet@fe010000`, so a `netconsole=` argument cannot enable it.
+
+### Diagnostic console (offline only)
+
+The original lab tree keeps `ttyFIQ0` and disables UART2, while the reduced
+kernel omits the FIQ debugger. The live tree and the compiled board tree both
+assign the FIQ debugger and UART2 the same pin group (GPIO0 offsets 24 and 25,
+function 1), serial ID 2 and debugger speed 1500000. Compare phandles within each
+tree only. The pinned `8250_dw.c` reads the serial alias and `8250_core.c` uses
+its line on Rockchip. The optional `uart2` packing profile checks the source
+mappings, disables the debugger, enables UART2 and selects `ttyS2,1500000n8` in
+the lab copy; omitting the profile preserves the original packing experiment.
+
+The DT cannot confirm the physical header, voltage, loader fixups, console
+registration or usable output. QEMU uses PL011 and a different tree. Passive
+observation of stock startup is required before any board trial. The
+`uart2` fallback is checked against the compiled DTB by
+`scripts/build/diagnostic-console.sh` plus `tests/build/test_build_guards.sh`.
+
+### Symbol-presence sample (offline only)
 
 `llvm-nm` found `dw8250_probe` and `pl011_probe` and no definitions for the
-sampled `mmc_blk_probe`, `mmc_add_host`, `register_blkdev`, `usb_register_driver`,
-`sock_register`, `pstore_register` or `watchdog_register_device`. Remaining
-review includes linked RK808 RTC and OTP probes, RTC synchronization, enabled
-OP-TEE, syscon reboot-mode and OTP nodes, and the final loader-modified tree.
-Symbol presence alone cannot show that a driver probed or wrote anything.
-Do not infer absence of persistent effects from this offline sample.
+sampled `mmc_blk_probe`, `mmc_add_host`, `register_blkdev`,
+`usb_register_driver`, `sock_register`, `pstore_register` or
+`watchdog_register_device`. Remaining review includes linked RK808 RTC and OTP
+probes, RTC synchronization, enabled OP-TEE, syscon reboot-mode and OTP nodes,
+and the final loader-modified tree. Symbol presence alone cannot show that a
+driver probed or wrote anything; do not infer absence of persistent effects from
+an offline sample.
 
-## Persistent effects to exclude
+## What a handoff requires
 
-[E6](../hardware/HARDWARE_INVENTORY.md#stock-revisit-e6) also places the stock
-DT's reusable `linux,cma` pool at `[0x10000000, 0x10800000)`. The literal
-diagnostic kernel range intersects it by 8,355,840 bytes. Stock reports
-`CmaTotal: 8192 kB` and the node has an `inactive` property. Treat this as
-a conditional reservation conflict: neither the active pool address nor the
-DT and reservations selected at a future handoff are established.
+A handoff is a deliberate, per-run-authorized use of the stock loader to run
+this project's kernel from RAM without writing any partition. It requires all of
+the following; anything less is an experiment, not a handoff.
 
-These are conditional source paths and review questions, **not observed writes on this unit**.
+**Transport (what the host must actually use).** Two USB paths exist and they are
+different endpoints:
 
-- **Entry and reset:** [reboot handlers](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/drivers/usb/gadget/f_fastboot.c#L552-L579) can write `boot-fastboot` or `boot-recovery` to the bootloader control block (BCB). [Mode selection](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/common/android_bootloader.c#L56-L120) distinguishes a RAM flag from consuming and clearing `bootonce-bootloader` on `misc`. The [saved misc inspection](BACKUP_RECORD.md#restore-test-2026-12-22-pass) records stale `boot-recovery` / `--wipe_all` at `0x4000`. Its interpretation depends on the active offset and recovery. Stop until resolved; do not clear it or try recovery as a probe.
-- **Firmware state:** [board setup](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/arch/arm/mach-rockchip/board.c#L98-L135) can persist a generated LAN MAC. [FIT rollback protection](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/arch/arm/mach-rockchip/board.c#L934-L965) can write through Trusty. Even [AVB read callbacks](https://github.com/rockchip-linux/u-boot/blob/00fc4eee1a7fa3322621b793248769723baa97c1/lib/avb/libavb_user/avb_ops_user.c#L218-L307) can initialize rollback or lock state on certain TEE errors. Establish reachability, secure storage backend, environment saves, boot counters and failure handling for the actual build. A normal eMMC hash cannot rule out RPMB changes.
-- **Payload and fallback:** a stock ramdisk, Android shutdown/startup, recovery, filesystem journal replay or watchdog fallback can write independently. Disabled nodes in a packaged DTB protect nothing before Linux or if a different tree is passed. A read-only root option alone is insufficient.
+- **MaskROM loader download — `rkdeveloptool db` (RAM-ONLY class, approval
+  required).** Rockchip
+  [main.cpp `download_boot`](https://github.com/rockchip-linux/rkdeveloptool/blob/304f073752fd25c854e1bcf05d8e7f925b1f4e14/main.cpp#L1763-L1826)
+  checks for MaskROM and opens a loader package; `CRKDevice::DownloadBoot` sends
+  entry groups 471 and 472 via vendor requests. This needs a compatible, trusted
+  DDR initialization and USB loader package for the board and ROM policy. The
+  host routine supplies no Android image parsing, DTB selection, initramfs setup
+  or Linux handoff, so loader-mode enumeration demonstrates a loader endpoint
+  only. Its code can access storage. Neither a raw kernel nor `layout.img` is that
+  package, and no loader substitution is proposed.
+- **Bootloader fastboot — `fastboot boot` (RAM-ONLY class, approval required per
+  run).** On this build it arms a reboot instead of running the image, so it is
+  not a handoff transport until gate 6 closes.
 
-## Evidence required before reconsideration
+**Evidence (before the run).**
 
-All gates must close. Record dated, redacted evidence, build identifiers and hashes; any unknown keeps T13 blocked.
+1. The runtime value of `android_addr_r` (and a re-read of `kernel_addr_r`,
+   `ramdisk_addr_r`, `fdt_addr_r`) from a U-Boot console or a passive serial log.
+2. A placement screen re-run against the *environment* hypothesis — not the v2
+   header and not the public-snapshot staging defaults. `check-boot-memory.py`
+   models the literal and reference hypotheses only; it does not yet model the
+   environment hypothesis.
+3. `fastboot getvar all` output from this board's loader, proving a `boot`
+   handler and a `download` transfer limit exist (**READ**).
+4. A pinned artifact set: `Image`, ramdisk, DTB, packed layout, each with
+   SHA-256 recorded from the build host.
+5. A verified-clean BCB (`misc` offset `0x4000`, 32 zero bytes —
+   [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)) and re-verified partition backups.
+6. A recorded maintainer approval naming the exact command and artifact hash for
+   this run.
 
-1. **Recovery:** verified accessible backups, proven board-specific recovery independent of Android, documented rollback and safe power/reset plan. [Backup record](BACKUP_RECORD.md): only `misc` write-back tested; `userdata` and RPMB excluded. [Loader and MaskROM restore](RESTORE_STOCK_FIRMWARE.md) remain untested. Resolve OTG port, power isolation, DRAM compatibility and recovery prerequisites first.
-2. **Transport and policy:** matching firmware/configuration and approved passive UART evidence identifying active stages, safe entry/exit without BCB changes, bootloader fastboot identity (userspace false), `download` and `boot` support, actual transfer limit, Android v2 handler, image checks and permitted verification state. Require evidence for each, including error/reset paths. No unlock, verification changes or fallback to flashing.
-3. **Image and memory:** record exact transferred bytes and SHA-256, full padded layout, ID, compression, effective arguments and DTB source. Check half-open ranges for staging, relocated header/kernel, decompression workspace/output, ramdisk, FDT growth, U-Boot, secure firmware and reserved memory against proven DRAM banks. Require safe alignment, available space and no conflicting live ranges.
-4. **Isolation and observation:** review final DT after overlays, kernel drivers, built-in command line and minimal RAM-only `/init`. Exclude persistent storage access, normal Android init, mounts, networking, updates and automatic reboot. Require a verified passive serial console and distinct markers for candidate kernel, effective tree and diagnostic init, plus a bounded halt and approved return path. Plan independent write observation and before/after integrity checks; identical hashes alone miss transient writes.
-5. **Authorization:** follow [engineering policy](../project/ENGINEERING_POLICY.md) and [backup gates](BACKUP_PLAN.md). Obtain separate maintainer approval for mode changes and each exact trial. Any possible persistent effect disqualifies the route as RAM-only. No speculative probes, loader swaps, environment saves, partition changes, lock or fuse operations.
+**Approvals.**
 
-If later evidence shows an unexpected mode, write, reset, timeout, missing marker, different DTB or integrity mismatch, stop further actions, preserve the log and follow only the preapproved recovery plan. Never infer support from a host layout pass, USB acknowledgement or return to stock.
+- Gate 5 sign-off per run, and a separate approval for the mode change itself
+  (`adb reboot bootloader` drops ADB).
+- `saveenv` is forbidden outright. `setenv` is a persistent change and needs its
+  own approval. Writing the image to `boot` is forbidden.
+- A query-only mode-entry session is a mode change too and needs separate review;
+  it cannot by itself establish safe placement or handoff.
+
+**Observation (during and after the run).**
+
+- A diagnostic `/init` that mirrors every line to `/dev/kmsg` so the record
+  reaches ramoops (**CONFIRMED** in the current ramdisk,
+  [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md#diagnostic-kernel-config-additions)),
+  with the markers `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`, `NEXUS_DIAG: PID=1`,
+  `NEXUS_DIAG: IDLE`, `NEXUS_DIAG_PROOF_BEGIN/END`, `NEXUS_DIAG_RELEASE` and the
+  pmsg marker `NEXUS_DIAG_PMSG_MARKER_6_1`.
+- A bounded halt and an approved return path; a **warm** reboot, never a cold
+  power cycle, so the ramoops record survives.
+- Independent write observation: BCB re-check plus before/after hashes of
+  `boot`, `uboot`, `vbmeta`, `misc`. Identical hashes alone miss transient writes.
+
+**Contingency.** If any unexpected mode, write, reset, timeout, missing marker,
+different DTB or integrity mismatch appears, stop further action, preserve the
+log, and follow only the preapproved recovery plan. Never infer support from a
+host layout pass, a USB acknowledgement or a return to stock.
+
+### Persistent effects to exclude
+
+These are conditional source paths and review questions, **not observed writes
+on this unit**:
+
+- **Entry and reset:** the fastboot reboot handlers can write `boot-fastboot` or
+  `boot-recovery` to the boot control block (BCB). Mode selection distinguishes a
+  RAM flag from consuming and clearing `bootonce-bootloader` on `misc`. The saved
+  pre-wipe `misc` image holds a factory `boot-recovery` / `--wipe_all` string at
+  `0x4000` (see [EVIDENCE_LOG.md](EVIDENCE_LOG.md#2026-12-24--saved-image-inspection-misc));
+  its interpretation depends on the active offset and recovery. Stop until
+  resolved; do not clear it or try recovery as a probe.
+- **Firmware state:** board setup can persist a generated LAN MAC; FIT rollback
+  protection can write through Trusty; even AVB read callbacks can initialize
+  rollback or lock state on certain TEE errors (all from the public snapshot,
+  **INFERRED** for this build). Establish reachability, secure storage backend,
+  environment saves, boot counters and failure handling for the actual build. A
+  normal eMMC hash cannot rule out RPMB changes.
+- **Payload and fallback:** a stock ramdisk, Android shutdown/startup, recovery,
+  filesystem journal replay or watchdog fallback can write independently.
+  Disabled nodes in a packaged DTB protect nothing before Linux or if a different
+  tree is passed. A read-only root option alone is insufficient.
+- **Reference-source entry and reset paths** (public snapshot, INFERRED only):
+  the USB gadget reboot handlers can write `boot-fastboot` or `boot-recovery` to
+  the BCB, and mode selection consumes and clears `bootonce-bootloader` on
+  `misc`. The [saved `misc` inspection](BACKUP_RECORD.md#restore-test-2026-12-22-pass)
+  records the stale factory string that the 2026-12-24 inspection explains; its
+  interpretation depends on the active offset and the recovery, so it is not
+  cleared and recovery is not used as a probe. The reachability of these paths in
+  the stored build is **NOT TESTED**.
+- **CMA:** the stock DT's reusable `linux,cma` pool is `[0x10000000, 0x10800000)`,
+  and the stock node carries an `inactive` property while `CmaTotal` reports
+  8192 kB. Treat the overlap with the literal diagnostic kernel range as a
+  conditional reservation conflict; neither the active pool address nor the DT
+  selected at a future handoff is established.
+
+## Proven versus unproven
+
+**Proven (CONFIRMED).**
+
+- The stored loader ignores the Android v2 header load addresses and places
+  components from the environment, with `malloc` for second/dtbo.
+- `0x10008000` is not a sentinel in this build.
+- `fastboot boot` writes the boot-mode magic and resets without calling `bootm`.
+- The embedded default environment values listed above, and that `android_addr_r`
+  has no default and no `env_set` cross reference.
+- The live memory map, static reservations, physical DRAM size and stock header
+  values, from the read-only capture.
+- Warm-reboot ramoops capture works end to end on stock, and persisted nothing.
+- Stock 4.19.172 has no `CONFIG_KEXEC`, no `CONFIG_NETCONSOLE`, and ramoops is
+  bound.
+- The repo DTB compiles at pinned 6.1 with the reviewed values, and the 6.1
+  diagnostic Image passes its config checker and QEMU PID 1/IDLE.
+
+**Unproven (NOT TESTED or UNKNOWN).**
+
+- The runtime value of `android_addr_r` — so the kernel destination on this
+  board for an `ANDROID!` image is unknown outside stock boot.
+- Whether the fastboot `boot` handler and an Android image handler are compiled
+  into `2017.09-gda9cccb-210610`, and what the transfer limit is.
+- Which DTB the loader passes (embedded `second`, header dtb, or a storage tree).
+- Any hardware boot of this project's kernel by any route; no transfer, no
+  write, no probe has been attempted.
+- Cold power-cycle persistence of ramoops.
+- Recovery after a failed handoff, and the exact OTG port and cable.
+- Whether the diagnostic kernel would produce console output on this board
+  (QEMU uses PL011 and its own tree; UART2 was never exercised).
+- Bit-for-bit kernel reproducibility, and every driver-behaviour claim derived
+  from symbol presence alone (`llvm-nm` found `dw8250_probe` and `pl011_probe`
+  and no definitions for the sampled `mmc_blk_probe`, `mmc_add_host`,
+  `register_blkdev`, `usb_register_driver`, `sock_register`, `pstore_register` or
+  `watchdog_register_device`; symbol presence cannot show that a driver probed).

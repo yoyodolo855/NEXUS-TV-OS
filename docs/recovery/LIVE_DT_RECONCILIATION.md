@@ -7,6 +7,12 @@ Scope: reconcile the live stock device tree captured from this unit against
 pinned Hardkernel 6.1 tree, and record what is still missing before a RAM-only
 diagnostic kernel could use it.
 
+The dated capture record (inputs, commands and hashes) is in
+[EVIDENCE_LOG.md § 2026-12-25 live device tree and memory reconciliation](EVIDENCE_LOG.md#2026-12-25--live-device-tree-and-memory-reconciliation);
+gate status and the RAM-boot conclusion are in
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md). This page records the
+reconciliation itself.
+
 ## Inputs (not re-pulled)
 
 | Input | Path | Class |
@@ -288,13 +294,16 @@ ability to survive a cold power cycle remains untested.
 | `0x179000000`–`0x17fffffff` | top of bank 3: ~152 MiB of carves/IOMMU/firmware |
 | Entire hole `0x08400000`–`0x093fffff` and other regions above `0x180000000` | not RAM |
 
-**Safest placement window** for a diagnostic image, clear of all of the above:
+Safest placement window
+for a diagnostic image, clear of all of the above:
 `0x03000000`–`0x08000000` (bank 1 tail) or `0x0c000000`–`0x0e000000` (bank 2 early), and
 anything below `0x160000000` in bank 3 away from `0x179000000`. Re-verify on the host with
 `scripts/build/check-boot-memory.py` before any handoff; that checker already encodes the
-static reservations and fails a range that spans a bank hole. It currently reports
-**BLOCKED** for existing layouts because it needs owner risk acceptance or a cleared
-artifact/hash; it has not been changed here.
+static reservations and fails a range that spans a bank hole. It models the literal
+(header) and reference (U-Boot default) hypotheses only, so it cannot clear a placement
+under the environment hypothesis that actually drives this board; see
+[RAM_BOOT_READINESS.md § What a handoff requires](RAM_BOOT_READINESS.md#what-a-handoff-requires).
+No relocation is authorized by this page.
 
 ## 3. Patch status for the repo DTS
 
@@ -347,10 +356,11 @@ and the hardware path remains blocked.**
   QEMU reached PID 1/IDLE; physical boot is still untested.
 - **Remaining gates are not DT gaps:** hardware RAM-boot path (no USB fastboot
   host bridge or serial console has been available; the stock kernel lacks
-  `CONFIG_KEXEC`), a cleared boot-memory placement (`check-boot-memory.py`
-  reports BLOCKED), and actual runtime validation of the 6.1 DTB (UART,
-  pstore/ramoops, cold-cycle persistence, recovery return). Do not represent
-  a compiled DTB as a successful boot.
+  `CONFIG_KEXEC`), a cleared boot-memory placement, and actual runtime
+  validation of the 6.1 DTB (UART, pstore/ramoops, cold-cycle persistence,
+  recovery return). The placement situation is stated once in
+  [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md); do not represent a compiled DTB
+  as a successful boot.
 
 What is **already correct and should not be changed**: all IO-domain voltages,
 the gmac1 board timing/pin values, the USB VBUS rails, the eMMC bus

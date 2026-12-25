@@ -1,36 +1,48 @@
-# U-Boot load-path audit (X88 Pro 20 stored U-Boot)
+# U-Boot load-path audit — supporting page
 
-Status: offline disassembly of the stored payload only. Confirms how this board's
-U-Boot chooses Android component destinations, and that `fastboot boot` does not
-call `bootm`. Corroborates [HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md).
+Status: offline disassembly of the stored payload only.
+Scope: the evidence trail for how this board's U-Boot chooses Android component
+destinations, and for what the fastboot `boot` verb does. It does not restate the
+conclusions; those are recorded once, in
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md):
+
+- [§ The loader ignores v2 header addresses](RAM_BOOT_READINESS.md#the-loader-ignores-v2-header-addresses)
+- [§ `fastboot boot` only arms a reboot](RAM_BOOT_READINESS.md#fastboot-boot-only-arms-a-reboot)
+
+The measurement record is in
+[EVIDENCE_LOG.md § 2026-12-25 U-Boot load-path audit](EVIDENCE_LOG.md#2026-12-25--u-boot-load-path-audit-offline-disassembly).
+
 Independently spot-checked: the `0xa84c20` boot-mode write and the absent header
 address constants were re-verified by hand on the same binary.
 
-# NEXUS-TV-OS — U-Boot fastboot `boot` / Android header address audit
+## Scope and question
 
-**Scope:** Read-only static disassembly of the *real* stored U-Boot payload on the build VM.
-**Question:** Does `fastboot boot <layout.img>` honor the load addresses declared in an Android v2 boot header (`kernel_addr=0x10008000`, `ramdisk_addr=0x11000000`, `second_addr=0x10f00000`, `dtb_addr=0x11f00000`), or does it use the fixed U-Boot env addresses (`kernel_addr_r=0x00a80000`, `ramdisk_addr_r=0x0a200000`, `fdt_addr_r=0x0a100000`)?
+Read-only static disassembly of the stored U-Boot payload on the build VM. The
+question was whether `fastboot boot <layout.img>` honors the load addresses in an
+Android v2 boot header (`0x10008000`, `0x11000000`, `0x10f00000`, `0x11f00000`),
+or uses the fixed U-Boot environment addresses (`kernel_addr_r=0x00a80000`,
+`ramdisk_addr_r=0x0a200000`, `fdt_addr_r=0x0a100000`).
 
----
-
-## 0. Artifact & method
+## 0. Artifact and method
 
 * Binary: the U-Boot payload extracted from the stored stock FIT (`uboot`
   partition, first payload at byte `0xe00`, length `0x1218b0`).
 * **SHA-256:** `18481342b0aff97e0a1014a18765a03b33fb640af184b8c3f0a2668145333c6f`
 * **Size:** `1185968` bytes
-* **Identity:** `board=evb_rk3568`, `vendor=rockchip`, `soc=rockchip`, `cpu=armv8`
-  (from the embedded default env at file offset `0xabce28`: `board=evb_rk3568`, `board_name=evb_rk3568`)
+* **Identity:** `board=evb_rk3568`, `vendor=rockchip`, `soc=rockchip`,
+  `cpu=armv8` (from the embedded default env at file offset `0xabce28`:
+  `board=evb_rk3568`, `board_name=evb_rk3568`)
 * Raw ARM64 image, load VA base **`0xa00000`** (`--adjust-vma=0xa00000`).
-  All VAs below = file offset + `0xa00000`. (Note: `strings -t x` prints **file offsets**; VAs quoted here already have `0xa00000` added.)
+  All VAs below = file offset + `0xa00000`. (`strings -t x` prints file
+  offsets; VAs quoted here already have `0xa00000` added.)
 
-Tooling: `aarch64-linux-gnu-objdump -D -b binary -m aarch64 -EL`, plus a custom ADRP+ADD xref resolver and jump-table decoder.
+Tooling: `aarch64-linux-gnu-objdump -D -b binary -m aarch64 -EL`, plus a custom
+ADRP+ADD xref resolver and jump-table decoder.
 
----
+## 1. Fastboot command table
 
-## 1. Fastboot command table — locating `boot`
-
-Fastboot upload PARSER at `0xa880d0` scans a command table at `0xabc320` (stride 16 bytes: `{name_ptr, handler_ptr}`):
+Fastboot upload parser at `0xa880d0` scans a command table at `0xabc320`
+(stride 16 bytes: `{name_ptr, handler_ptr}`):
 
 ```
 entry  4 @0xabc360: name="boot"      handler=0xa88998
@@ -38,25 +50,27 @@ entry  2 @0xabc340: name="download:" handler=0xa88b50
 entry  0 @0xabc320: name="reboot"    handler=0xa89e48
 ```
 
-`"boot"` → **`0xa88998`**. Disassembly of `0xa88998` (the fastboot `boot` node hand-off):
+`"boot"` → **`0xa88998`**:
 
 ```
   a88998: adrp x0, 0xb74000            ; &fastboot global client struct
   a8899c: ldr  x0, [x0, #568]
   a889a0: ldr  x1, [x0, #152]
   a889a4: adrp x0, 0xa87000
-  a889a8: add  x0, x0, #0xe48           ; {tx} state
-  a889ac: str  x0, [x1, #32]            ; install .boot callback
+  a889a8: add  x0, x0, #0xe48          ; {tx} state
+  a889ac: str  x0, [x1, #32]           ; install .boot callback
   {
   a889b0: adrp x0, 0xae2000
-  a889b4: add  x0, x0, #0x466           ; "FAIL"  (0xae2466)
-  a889b8: b    0xa87f90                 ; fastboot_response("FAIL", ...)
+  a889b4: add  x0, x0, #0x466          ; "FAIL"  (0xae2466)
+  a889b8: b    0xa87f90                ; fastboot_response("FAIL", ...)
   }
 ```
 
-So the `boot` verb sets up the fastboot transfer state and (in the download path) ultimately drives the transfer completion routine `0xa88c28`, which calls the **device boot callback `[x0+0x20]` = `0xa84c20`**.
+The `boot` verb sets up the fastboot transfer state and, in the download path,
+drives transfer completion `0xa88c28`, which calls the device boot callback
+`[x0+0x20]` = `0xa84c20`.
 
-**`0xa84c20` (the actual fastboot `boot` callback):**
+**`0xa84c20`:**
 
 ```
   a84c20: str   wzr, [x1, #512]
@@ -75,30 +89,41 @@ So the `boot` verb sets up the fastboot transfer state and (in the download path
   a84c54: b     0xa4c158                ; tail-call with all-zero args
 ```
 
-**Critical finding #1 — `fastboot boot` does NOT boot the downloaded buffer in place.**
-`0xfdc20000` is the RK3568 **`pmugrf` (PMU GRF) syscon** (confirmed: `uboot-fdt.dts` line 106 `syscon@fdc20000 / compatible="rockchip,rk3568-pmugrf"`, reg `0xfdc20000` len `0x10000`). Writing `0x5242c300` to `pmugrf+0x200` is Rockchip's boot-mode/reboot marker. It then calls `0xa4c158(0,0,0,0)` → `0xa4c100(0)` which runs a bootm state dispatcher with a **NULL image pointer** (the `bootm` handler lookup fails and it just resets). In other words, on this image `fastboot boot` **arms the boot-mode register and resets/reboots into the already-staged layout**, it does not `bootm` the RAM buffer with header addresses.
+`0xfdc20000` is the RK3568 **`pmugrf`** syscon (confirmed against `uboot-fdt.dts`
+line 106, `syscon@fdc20000`, `compatible="rockchip,rk3568-pmugrf"`, reg
+`0xfdc20000` len `0x10000`). `0xa4c158` → `0xa4c100` runs a bootm state dispatcher
+with a NULL image pointer; the handler lookup fails and it resets.
 
-Everything the fastboot path does with a downloaded image is a **transfer into a fixed staging buffer** (`0xa88b50`/`0xa88c28`), never an "honor header addresses and jump" path.
-
----
+Everything the fastboot path does with a downloaded image is a transfer into a
+fixed staging buffer (`0xa88b50`/`0xa88c28`); there is no "honor header addresses
+and jump" path.
 
 ## 2. The Android image loader — the only code that touches header fields
 
-The *only* routine family that parses the `ANDROID!` v0/v1/v2 header and copies components into RAM is reached exclusively from `bootm` (`boot_get_*`), not from fastboot:
+The only routine family that parses the `ANDROID!` v0/v1/v2 header and copies
+components into RAM is reached exclusively from `bootm` (`boot_get_*`), not from
+fastboot:
 
-* Android format detector: `0xa26404` (checks magic `0x56190527`, then `"ANDROID!"` via `0xa27674`); returns **3** = Android.
-* bootm dispatch: `0xa193d8` → format 3 → `0xa19730` → `0xa27474` (full Android load) / `0xa27318` (per-component `.load`).
-* **Callers of `0xa27474` in the entire image: exactly one — `0xa19750` (the bootm Android branch).**
+* Android format detector: `0xa26404` (checks magic `0x56190527`, then
+  `"ANDROID!"` via `0xa27674`); returns **3** = Android.
+* bootm dispatch: `0xa193d8` → format 3 → `0xa19730` → `0xa27474` (full Android
+  load) / `0xa27318` (per-component `.load`).
+* **Callers of `0xa27474` in the entire image: exactly one — `0xa19750` (the
+  bootm Android branch).**
+
   ```
   a19750: bl 0xa27474        ; android_image_load(images, addr, &start, &end)
   ```
-* Callers of `0xa27318` (`android_image_load_components`): `0xa27860`, `0xa2794c` (both inside the Android load flow).
+
+* Callers of `0xa27318` (`android_image_load_components`): `0xa27860`,
+  `0xa2794c` (both inside the Android load flow).
 
 ### 2.1 Per-component copy engine `0xa26c70`
 
-`0xa26c70(w0=component, x1=hdr, x2=hdr_img_size, x3=dest_out, x4=?)` dispatches on `w0` via a jump table at `0xad7cf0`:
+`0xa26c70(w0=component, x1=hdr, x2=hdr_img_size, x3=dest_out, x4=?)` dispatches
+on `w0` via a jump table at `0xad7cf0`:
 
-| component | jump target | role | source-size field read | **destination address source** |
+| component | jump target | role | source-size field read | destination address source |
 |---|---|---|---|---|
 | 0 | `0xa26cf0` | kernel | header off **8** (`kernel_size`, 0x08–0x0b) | **`env_get_addr("android_addr_r")`** |
 | 1 | `0xa26ee0` | ramdisk | header off **16** (`ramdisk_size`, 0x10–0x13) | **`env_get_addr("ramdisk_addr_r")`** |
@@ -107,9 +132,10 @@ The *only* routine family that parses the `ANDROID!` v0/v1/v2 header and copies 
 | 4 | `0xa27208` | dtb/fdt | — | **`env_get_addr("fdt_addr_r")`** (compared to `state->images.ft_addr[0]`) |
 | 5 | `0xa27138` | (dtbo secondary) | header off 1648 (`0x670`) | `malloc` buffer |
 
-Component handler bodies of record:
+Component handler bodies:
 
 **Kernel (type 0) `0xa26cf0`:**
+
 ```
   a26cf0: ldrb w21,[x19,#8]             ; kernel_size bytes 0..3
   a26cf8: ldrb w0, [x19,#9]
@@ -127,9 +153,10 @@ Component handler bodies of record:
 ```
 
 **Ramdisk (type 1) `0xa26ee0`:**
+
 ```
-  a26ef4: ldrb w20,[x19,#10]
-  a26efc: ldrb w20,[x19,#11]            ; ramdisk_size (off 0x10..0x13)
+  a26ef4: ldrb w20, [x19,#10]
+  a26efc: ldrb w20, [x19,#11]           ; ramdisk_size (off 0x10..0x13)
   a26f34: adrp x0, 0xadb000
   a26f38: add  x0, x0, #0x55e           ; "ramdisk_addr_r" (0xadb55e)
   a26f3c: bl   0xa1611c                 ; env_get_addr("ramdisk_addr_r")
@@ -139,6 +166,7 @@ Component handler bodies of record:
 ```
 
 **dtb (type 4) `0xa27208`:**
+
 ```
   a27210: adrp x0, 0xae4000
   a27214: add  x0, x0, #0x826           ; "fdt_addr_r" (0xae4826)
@@ -147,11 +175,13 @@ Component handler bodies of record:
   a27220: cmp  x1, x0                   ; compare against board fdt addr
 ```
 
-`0xa1611c` = `env_get_addr()`: calls `env_get(name)` (`0xa15978`) then `simple_strtoull(value,NULL,16)` (`0xab5030`); returns 0 if the variable is absent.
+`0xa1611c` = `env_get_addr()`: calls `env_get(name)` (`0xa15978`) then
+`simple_strtoull(value,NULL,16)` (`0xab5030`); returns 0 if the variable is absent.
 
 ### 2.2 Exhaustive header-offset read audit (load region `0xa26c70`–`0xa27474`)
 
-Decoding every `ldr/ldrb [x19, #N]` in the Android load region and de-duplicating:
+Decoding every `ldr/ldrb [x19, #N]` in the Android load region and
+de-duplicating:
 
 ```
 offset   8 (0x08) .. 11 (0x0b): 6× each  -> kernel_size
@@ -166,31 +196,34 @@ READS OF ADDRESS FIELDS 0xc / 0x14 / 0x1c / 0x3c (kernel_addr, ramdisk_addr,
 second_addr, dtb_addr):  NONE
 ```
 
-**Critical finding #2 — the Android loader NEVER reads the header address fields.**
-Across the entire load engine the header is read only for *sizes*, *page_size*, and *header_version*. The declared load addresses (offsets 0xc/0x14/0x1c/0x3c = the `0x10008000 … 0x11f00000` set) are **never loaded, never used**. Destinations come from `env_get_addr("android_addr_r" | "ramdisk_addr_r" | "fdt_addr_r")` (and `malloc` buffers for second/dtbo).
-
-The `0x10008000`/`0x11000000`/`0x10f00000`/`0x11f00000` values likewise do **not** appear as code immediates anywhere.
-
----
+The `0x10008000`/`0x11000000`/`0x10f00000`/`0x11f00000` values likewise do not
+appear as code immediates anywhere.
 
 ## 3. The `0x10008000` sentinel question
 
 Searched the whole 1,185,968-byte image for:
-* the 32-bit literal `0x10008000` (LE `00 80 00 10`) in data/literal pools → **0 hits**
+
+* the 32-bit literal `0x10008000` (LE `00 80 00 10`) in data/literal pools →
+  **0 hits**
 * the string `10008000` in the full disassembly → **0 hits**
 
-There is **no sentinel special-case** for `0x10008000 == header+page` in this U-Boot. It is simply not present. (The Rockchip "header+page" behavior found in some trees is a *fastboot download staging* heuristic, not an address sentinel in this build; it plays no role in choosing a load destination here.)
-
----
+The Rockchip "header+page" behaviour found in some trees is a *fastboot download
+staging* heuristic, not an address sentinel in this build, and plays no role in
+choosing a load destination here.
 
 ## 4. Reservation / Sysmem / LMB rejection on relocation
 
-* The copy primitive used by every component is `0xa9b8e0` → `0xa9aed0` (an `image_read`/block-read into a caller-supplied destination). It performs the copy to the given pointer; it is **not** an allocator and does **not** validate/reject the destination.
-* This build uses Rockchip's **Sysmem/Bidram** allocator, not LMB. Present strings: `Sysmem Error: … alloc is overlap with existence`, `Bidram Error: …`, `LMB.reserved[]…` (debug print only). No `arch_lmb_reserve`/`lmb_reserve` gating was found on the Android component-copy path.
-* Component destinations are taken **verbatim** from `env_get_addr(...)`; the loader does not call a reserve/check before `0xa9b8e0`. (The `malloc`-backed second/dtbo buffers are separate.)
-* Net: relocating `android_addr_r`/`ramdisk_addr_r`/`fdt_addr_r` in the environment directs the load there, subject only to whatever the caller (bootm) does with its own state — **the header addresses do not influence reservation or placement**.
-
----
+* The copy primitive used by every component is `0xa9b8e0` → `0xa9aed0` (an
+  `image_read`/block-read into a caller-supplied destination). It copies to the
+  given pointer; it is not an allocator and does not validate or reject the
+  destination.
+* This build uses Rockchip's **Sysmem/Bidram** allocator, not LMB. Present
+  strings: `Sysmem Error: … alloc is overlap with existence`, `Bidram Error: …`,
+  `LMB.reserved[]…` (debug print only). No `arch_lmb_reserve`/`lmb_reserve`
+  gating was found on the Android component-copy path.
+* Component destinations are taken verbatim from `env_get_addr(...)`; the loader
+  does not call a reserve/check before `0xa9b8e0`. The `malloc`-backed
+  second/dtbo buffers are separate.
 
 ## 5. Confidence table
 
@@ -199,28 +232,26 @@ There is **no sentinel special-case** for `0x10008000 == header+page` in this U-
 | **a** | Header load addresses (`kernel_addr`, `ramdisk_addr`, `second_addr`, `dtb_addr` @ 0xc/0x14/0x1c/0x3c) are honored | **CONFIRMED = NO** | Exhaustive offset-read audit of `0xa26c70`–`0xa27474` shows **zero** reads of 0xc/0x14/0x1c/0x3c; header read only for sizes/version. |
 | **b** | Component copy destinations | **CONFIRMED** | kernel → `env_get_addr("android_addr_r")` (`0xa26d14`/`0xa26d20`); ramdisk → `env_get_addr("ramdisk_addr_r")` (`0xa26f38`/`0xa26f3c`); dtb → `env_get_addr("fdt_addr_r")` (`0xa27214`/`0xa27218`); second/dtbo → `malloc` (`0xa24f98`). |
 | **c** | `0x10008000` treated as `header+page` sentinel | **CONFIRMED = NO** | 0 occurrences of the constant `0x10008000` or literal bytes `00 80 00 10` in the entire image; no such branch. |
-| **d** | Any reservation (Sysmem/LMB/`arch_lmb_reserve`) rejecting the relocated destination | **STRONG INFERENCE = none on the copy path** | Copy primitive `0xa9b8e0`→`0xa9aed0` is a plain read-into-destination; no reserve/validate call precedes it; Sysmem overlap checks exist only inside the Sysmem allocator (not invoked for env-sourced dests). Not exhaustively proven for every bootm sub-state, hence STRONG INFERENCE. |
-| **e** | `fastboot boot` boots the downloaded buffer in place via `bootm` | **CONFIRMED = NO** | `0xa84c20` writes boot-mode magic `0x5242c300` to `pmugrf+0x200` (`0xfdc20200`) and tail-calls `0xa4c158(0,0,0,0)`; it arms a reboot/stage switch, it does not `bootm` the RAM buffer. |
-| **f** | Whether `fastboot boot` even reaches the Android loader | **STRONG INFERENCE = via the subsequent reboot into staged layout only** | The Android loader `0xa27474` has exactly one caller (`0xa19750`, bootm `boot_get_*`); no fastboot path calls it directly. The actual load therefore happens on the next boot (e.g. `boot_android`/`bootcmd`), and *that* path uses env addresses as above. |
+| **d** | Any reservation (Sysmem/LMB/`arch_lmb_reserve`) rejecting the relocated destination | **STRONG INFERENCE = none on the copy path** | Copy primitive `0xa9b8e0`→`0xa9aed0` is a plain read-into-destination; no reserve/validate call precedes it; Sysmem overlap checks exist only inside the Sysmem allocator (not invoked for env-sourced dests). Not exhaustively proven for every bootm sub-state. |
+| **e** | `fastboot boot` boots the downloaded buffer in place via `bootm` | **CONFIRMED = NO** | `0xa84c20` writes boot-mode magic `0x5242c300` to `pmugrf+0x200` (`0xfdc20200`) and tail-calls `0xa4c158(0,0,0,0)`; it arms a reboot, it does not `bootm` the RAM buffer. |
+| **f** | Whether `fastboot boot` even reaches the Android loader | **STRONG INFERENCE = via the subsequent reboot into staged layout only** | The Android loader `0xa27474` has exactly one caller (`0xa19750`, bootm `boot_get_*`); no fastboot path calls it directly. The actual load therefore happens on the next boot (e.g. `boot_android`/`bootcmd`), and that path uses env addresses. |
 | **g** | Default env address values on this board | **CONFIRMED** | `kernel_addr_r=0x00a80000`, `ramdisk_addr_r=0x0a200000`, `fdt_addr_r=0x0a100000`, `kernel_addr_c=0x04080000` (file offset `0xbced7`/`0xbcf09`/`0xbce9c`/`0xbcef0`). `android_addr_r` has **no** default in the embedded env (only its name string `0xae44a8`; no `android_addr_r=` literal anywhere). |
 | **h** | Where `android_addr_r` is set at runtime | **UNKNOWN** | No `android_addr_r=` literal and no `env_set("android_addr_r")` xref exists in the image (only 3 read sites in the loader). It must be injected at runtime (board env import / resource partition / script), which is outside this binary. If left unset, the kernel component takes the `"No memory for image(%d)"` error path at `0xa26ec0`. |
 
----
+## 6. Boundaries of this audit
 
-## 6. Bottom line
+- The audit covers the stored payload only. Whether the fastboot `boot` handler
+  and the Android image handler are reachable in the `2017.09-gda9cccb-210610`
+  build, and what the download staging limit is, are NOT TESTED. The public
+  Rockchip `u-boot` snapshot at
+  [00fc4eee](https://github.com/rockchip-linux/u-boot/commit/00fc4eee1a7fa3322621b793248769723baa97c1)
+  is a different revision and is INFERRED reference behaviour only.
+- Conclusion (a), together with that the header addresses are inert on this board,
+  invalidates any placement argument built on them, including the "clean
+  relocated header" screen result. What replaces such an argument is recorded in
+  [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md#what-a-handoff-requires).
 
-On the real RK3568 U-Boot (`evb_rk3568`, SHA-256 `18481342…333c6f`):
-
-1. **The Android v2 header load addresses are ignored.** The loader reads only *sizes/page_size/header_version* from the header and picks destinations from **`android_addr_r` / `ramdisk_addr_r` / `fdt_addr_r`** (env), plus `malloc` buffers for second/dtbo. There is no code path that copies a component to `kernel_addr`/`ramdisk_addr`/`second_addr`/`dtb_addr`.
-2. **`0x10008000` is not a sentinel** — the constant does not exist in the binary.
-3. **`fastboot boot <layout.img>` does not boot the RAM buffer in place**: it writes a boot-mode/reboot magic to `pmugrf+0x200` (`0xfdc20200`) and re-enters the boot state machine with a NULL image; the actual Android load (when the staged layout is booted next) follows the env-address logic above.
-4. **No LMB/`arch_lmb_reserve` rejection** gates the env-sourced destinations; the copy primitive writes directly to the chosen address.
-
-Implication for NEXUS-TV-OS: if a layout relies on the header's `0x10008000/0x11000000/0x10f00000/0x11f00000` to place kernel/ramdisk/dtb, that will **not** happen on this U-Boot. Placement is controlled by `kernel_addr_r` (and `android_addr_r` if/when set), `ramdisk_addr_r`, and `fdt_addr_r`, or by the fastboot staging layout that the reboot later consumes.
-
----
-
-### Appendix — key exact snippets relied on
+## Appendix — key exact snippets relied on
 
 `env_get_addr` (`0xa1611c`):
 ```

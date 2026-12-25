@@ -20,7 +20,8 @@ Every document states its own evidence status. Treat claims as follows:
 | [Decisions](../DECISIONS.md) | Architecture decision record index |
 | [Risks](../RISKS.md) | Open risks and mitigations |
 | [Known issues](../KNOWN_ISSUES.md) | Defects and limitations |
-| [Build history](../BUILD_HISTORY.md) | Dated record of every build and measurement |
+| [Build history](../BUILD_HISTORY.md) | Current build state and artifact tables |
+| [Build ledger](kernel/BUILD_LEDGER.md) | Chronological record of every build and measurement |
 | [Hardware test results](../HARDWARE_TEST_RESULTS.md) | On-device test outcomes |
 
 ## Design and architecture
@@ -63,6 +64,7 @@ Every document states its own evidence status. Treat claims as follows:
 | Document | Purpose |
 |---|---|
 | [Kernel evaluation](kernel/KERNEL_EVALUATION.md) | Candidate trees and trade-offs |
+| [Build ledger](kernel/BUILD_LEDGER.md) | Chronological build and measurement record |
 | [Kernel base](android/KERNEL_BASE.md) | Stock kernel facts |
 | [Config fragments](../kernel/README.md) | Product and diagnostic profiles |
 | [Wi-Fi driver](../kernel/wifi/README.md) | RTL8821CS module build and ABI check |
@@ -70,15 +72,19 @@ Every document states its own evidence status. Treat claims as follows:
 
 ## Recovery and bring-up
 
+The first row is the authoritative statement of the RAM-boot question; the others
+are supporting pages that each cover one narrow topic and defer to it.
+
 | Document | Purpose |
 |---|---|
-| [Live hardware state](recovery/LIVE_HARDWARE_STATE.md) | Measured device facts |
+| [RAM boot readiness](recovery/RAM_BOOT_READINESS.md) | **Authoritative:** status, six gates, measured facts, handoff requirements, proven versus unproven |
+| [Evidence log](recovery/EVIDENCE_LOG.md) | Dated measurement records, commands and artifact hashes |
+| [U-Boot load path audit](recovery/UBOOT_LOAD_PATH_AUDIT.md) | Supporting: disassembly evidence trail for the loader |
+| [Hardware handoff](recovery/HARDWARE_HANDOFF_STEPS.md) | Supporting: ordered next actions before a handoff |
+| [Cable procedure](recovery/CABLE_RAM_BOOT_PROCEDURE.md) | Route analysis, operator procedure and prohibited operations |
+| [Live hardware state](recovery/LIVE_HARDWARE_STATE.md) | Reference set of measured device facts |
 | [Live DT reconciliation](recovery/LIVE_DT_RECONCILIATION.md) | Repo tree versus live tree |
 | [Boot log capture](recovery/BOOT_LOG_CAPTURE.md) | pstore, netconsole and marker reference |
-| [RAM boot readiness](recovery/RAM_BOOT_READINESS.md) | Gates and evidence for a RAM-only boot |
-| [U-Boot load path audit](recovery/UBOOT_LOAD_PATH_AUDIT.md) | How the stored loader places components |
-| [Hardware handoff](recovery/HARDWARE_HANDOFF_STEPS.md) | What a deliberate handoff requires |
-| [Cable procedure](recovery/CABLE_RAM_BOOT_PROCEDURE.md) | Route analysis and prohibited operations |
 | [Backup plan](recovery/BACKUP_PLAN.md) | What to capture before any write |
 | [Backup record](recovery/BACKUP_RECORD.md) | Verified backup evidence |
 | [Restore stock firmware](recovery/RESTORE_STOCK_FIRMWARE.md) | Recovery path |
@@ -89,6 +95,7 @@ Every document states its own evidence status. Treat claims as follows:
 | Document | Purpose |
 |---|---|
 | [Build scripts](../scripts/build/README.md) | Reproducible host builds |
+| [Markdown link checker](../scripts/docs/check_markdown_links.py) | Verifies every relative link and anchor resolves |
 | [Host requirements](setup/HOST_REQUIREMENTS.md) | Toolchain and dependencies |
 | [Language and tool review](project/LANGUAGE_AND_TOOL_REVIEW.md) | Choosing a language per component |
 | [Backup scripts](../scripts/backup/README.md) | eMMC capture tooling |

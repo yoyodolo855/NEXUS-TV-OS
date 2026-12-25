@@ -30,3 +30,32 @@
 - Every hardware statement needs evidence and a confidence level.
 - Every new service, tool, app module and parser needs a language review. Consider Rust first for memory safety, concurrency and low-overhead native work; preserve required Android, kernel and vendor ABIs when another language is the correct boundary.
 - Every user-facing command needs: what it does, where to run it, expected output, what to do on failure.
+
+## Writing style
+
+Reference documentation (`docs/**`, `BUILD_HISTORY.md`, `README.md` and the other
+top-level pages) is written for a reader who does not know the history.
+
+- **Factual voice.** State what is, what was measured and what follows. Record
+  opinion and speculation as an explicitly labelled open question, not as
+  narration.
+- **No first person.** Do not use "I", "we" or "our". Name the actor instead
+  ("the operator", "the build VM", "the audit").
+- **No second-person instructions in reference docs.** "You should run…" belongs
+  in a procedure page, and there it is an imperative ("Run…"). Reference pages
+  state requirements: "A handoff requires a verified-clean BCB."
+- **Evidence classes on empirical claims.** Tag every factual claim about the
+  device, a loader, a build or a measurement with **CONFIRMED** (verified against
+  the device, a recorded artifact or a hash), **INFERRED** (derived from indirect
+  evidence) or **NOT TESTED** (written or compiled but never validated on
+  hardware). Use UNKNOWN for a value that was never determined. Do not upgrade a
+  class without a new measurement.
+- **No emoji.** Use plain text and Markdown structure for emphasis.
+- **ISO 8601 dates.** `2026-12-25`, and `2026-12-25T14:03Z` when a time is
+  needed. Never "yesterday", "recently" or a month name.
+- **One statement, one home.** Give each conclusion a single authoritative
+  document; other pages link to it instead of restating it. Point-in-time
+  measurements go in [docs/recovery/EVIDENCE_LOG.md](docs/recovery/EVIDENCE_LOG.md);
+  dated build entries go in [docs/kernel/BUILD_LEDGER.md](docs/kernel/BUILD_LEDGER.md).
+- **Run the link checker** before a pull request that touches documentation:
+  `python3 -I -B scripts/docs/check_markdown_links.py`.

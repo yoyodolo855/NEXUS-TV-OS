@@ -59,6 +59,23 @@ GitHub API checks of [Hardkernel repositories](https://api.github.com/users/hard
 - **Product:** [device directory](../../device/nexus/rk3566_x88pro/) has a DTS and notes. Supply `AndroidProducts.mk`, a registered product makefile, `BoardConfig.mk`, device packages, init, first-stage fstab, SELinux policy, VINTF fragments and vendor sources. On 21.0 inherit [common_tv.mk](https://github.com/LineageOS/android_vendor_lineage/blob/85fbbf9a6601ca7af759aa0aa06d32f7a9800b36/config/common_tv.mk), which inherits [lineage_atv.mk](https://github.com/LineageOS/android_device_lineage_atv/blob/a85571a4aa9135577912444a4274310466a111ad/lineage_atv.mk). Verify Leanback, remote input, HDMI audio and a TV home activity without GMS. Recheck inheritance on upgrades.
 - **Image limits:** [non-A/B GPT](../hardware/PARTITION_ANALYSIS.md): boot 64 MiB, recovery 96 MiB, super 3112 MiB, no dedicated vendor_boot or init_boot. Verify expanded logical image sizes, group limits, metadata, alignment and AVB overhead with `lpdump` and build size checks. [Offline boot evidence](../hardware/BOOT_CHAIN_ANALYSIS.md) shows v2, 2048-byte pages and matching DTBs in `second` resources and the header DTB area. Inspect candidate packaging with `unpack_bootimg`; loader selection remains unknown. Stop on overflow or a required layout change. No repartition or boot authorization follows from a build.
 
+### 3.1 A smaller build target does not reduce the tree
+
+`lunch aosp_arm64` followed by `m` is not cheaper than `m droid`: Soong loads
+the whole build graph to resolve any module, so building a single component
+still needs the full checkout (roughly 250 GB). Below the 16 GB real floor in
+AOSP's own build logic, highmem parallelism collapses to one job and the build
+is liable to fail with misleading compiler errors rather than a clear
+out-of-memory message. Consequently there is no "build just enough Android to
+test" path on a small host; the only meaningful offline Android work is
+host-side tooling and component builds that do not need the full tree.
+
+Measured 2026-12-25 on the shared builder: 7.75 GiB physical RAM, 312 GiB free
+disk, 4 vCPU, 32 GiB swap. Against the 64 GB / 400 GB planning floor that is
+short by about 56 GiB of RAM and 88 GiB of disk, and a full clone alone would
+consume most of what remains. A platform build therefore needs a different
+machine class; it is not a tuning problem.
+
 ## 4. Kernel and VINTF acceptance (T20)
 
 **Stock baseline, 2026-12-24 UTC:** `ro.product.first_api_level` and

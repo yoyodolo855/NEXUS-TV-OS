@@ -16,15 +16,14 @@ diagnostic kernel and cannot stream logs while one runs:
 | `CONFIG_KEXEC` | *not set* | ADB-only soft RAM boot of a diagnostic Image |
 
 Facts and evidence for each row are in
-[LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md).
+[LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md) and, with dates and hashes, in
+[EVIDENCE_LOG.md](EVIDENCE_LOG.md). Gate status is in
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md).
 
 ## Live validation (2026-12-25) — PASS
 
-On the real unit, with the BCB clean:
-
-1. `printf 'NEXUS-PMSG-PROBE-20261225-A1' > /dev/pmsg0` (wrote to the pmsg ramoops channel).
-2. `adb reboot`; the box came back in ~18 s with a new boot ID and `sys.boot_completed=1`.
-3. `/sys/fs/pstore/` contained:
+A marker was written to `/dev/pmsg0`, the unit was warm rebooted with the BCB
+clean, and `/sys/fs/pstore/` then held:
 
 | File | Size | Observed |
 |---|---|---|
@@ -39,7 +38,10 @@ Post-reboot hashes of `boot`, `misc`, `uboot`, `recovery` all matched the
 backups and BCB at `misc+0x4000` was still 32 zero bytes, so the test wrote
 nothing persistent. Copies of the pstore files stay in the owner-private
 snapshot (`$WORKDIR/live/pstore-test/`), not in the repo (they contain
-the serial).
+the serial). The dated record — exact marker, return time, boot ID, hashes and
+file digests — is in
+[EVIDENCE_LOG.md](EVIDENCE_LOG.md#2026-12-25--live-ramoops-warm-reboot-test-pass);
+raw device facts are in [LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md).
 
 Practical notes:
 - After a reboot adbd comes back as `uid=2000(shell)`; run `adb root` before
@@ -70,8 +72,8 @@ Records to grep for in `console-ramoops-0`:
 
 | Marker | Meaning |
 |---|---|
-| `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC` | our init started |
-| `NEXUS_DIAG: PID=1 machine=... release=6.1.172-nexus-diagnostic` | our kernel + init |
+| `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC` | diagnostic init started |
+| `NEXUS_DIAG: PID=1 machine=... release=6.1.172-nexus-diagnostic` | diagnostic kernel and init |
 | `NEXUS_DIAG: IDLE` | init reached its idle loop |
 | `NEXUS_DIAG_PROOF_BEGIN` / `..._END` | effective-DTB proof block follows |
 | `NEXUS_DIAG_FDT .../fdt size=` | size of the kernel's effective FDT |

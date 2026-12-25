@@ -1,20 +1,29 @@
 # Cable RAM-boot procedure (nonpersistent kernel trial)
 
-**Status: DRAFT · operator procedure · NOT TESTED · 2026-12-24.** The reference unit is reached over Wi-Fi ADB. Entering U-Boot fastboot or MaskROM drops that channel, and no serial console or host USB bridge has been available. Every action below is therefore written for a **human operator with a PC, a USB cable and the board in hand**. No step in this procedure has been executed; nothing on the device is rebooted or flashed by this document.
+**DRAFT · operator procedure · NOT TESTED · 2026-12-24.** The reference unit is reached over Wi-Fi ADB. Entering U-Boot fastboot or MaskROM drops that channel, and no serial console or host USB bridge has been available. Every action below is therefore written for a human operator with a PC, a USB cable and the board in hand. No step in this procedure has been executed; nothing on the device is rebooted or flashed by this document.
 
 Read first:
-- [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md) — the T13 gate that keeps RAM boot BLOCKED until evidence closes.
+- [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md) — the authoritative T13 status, gates and loader facts.
 - [LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md) — the on-device facts this procedure relies on.
+- [EVIDENCE_LOG.md](EVIDENCE_LOG.md) — dated measurement records behind those facts.
 - [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) — how to pull logs back over ADB/pstore after a boot attempt (live-validated 2026-12-25 with a warm reboot).
 - [../hardware/BOOT_CHAIN_ANALYSIS.md](../hardware/BOOT_CHAIN_ANALYSIS.md) and [../hardware/PARTITION_ANALYSIS.md](../hardware/PARTITION_ANALYSIS.md) — stored boot chain and layout.
 
-This procedure classifies every command against [engineering policy](../project/ENGINEERING_POLICY.md). It authorizes **nothing**. Each RAM-only step needs its own maintainer approval immediately before that run.
+This procedure classifies every command against [engineering policy](../project/ENGINEERING_POLICY.md). It authorizes nothing. Each RAM-only step needs its own maintainer approval immediately before that run.
+
+> **Superseded premise (2026-12-25).** The `fastboot boot` route described under
+> Route A was written when it was assumed that the handler would run a
+> transferred image from RAM. The disassembly audit in
+> [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md) shows it arms a reboot
+> instead. Route A is kept only as the record of what was intended and measured;
+> it cannot boot a diagnostic kernel without a proven loader mechanism
+> ([RAM_BOOT_READINESS.md gate 6](RAM_BOOT_READINESS.md#the-six-gates)).
 
 ---
 
 ## 0. The one-paragraph verdict
 
-Two routes can put a diagnostic kernel in RAM without writing a partition: **Route A** asks the *stock U-Boot's* USB-fastboot handler to `boot` a transferred image from a PC over USB; **Route B** asks the *running Android kernel* to `kexec` into a new kernel from ADB without dropping the network. On the **stock** firmware only Route A is even theoretically reachable over a cable, and even it is gated by unknown overlap/placement risk (see [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md#arm64-placement-screen)). **Route B is impossible on the stock kernel** because `CONFIG_KEXEC is not set`; it only becomes an option after a NEXUS diagnostic kernel with kexec is itself booted by some other means. Given the current constraints, **Route A over a PC + USB cable is the only viable route**, and it requires a human operator and a maintainer approval per run.
+Two routes can put a diagnostic kernel in RAM without writing a partition: **Route A** asks the *stock U-Boot's* USB-fastboot handler to `boot` a transferred image from a PC over USB; **Route B** asks the *running Android kernel* to `kexec` into a new kernel from ADB without dropping the network. On the **stock** firmware only Route A is even theoretically reachable over a cable, and the stored loader does not use the v2 header load addresses at all (see [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md#the-loader-ignores-v2-header-addresses)). **Route B is impossible on the stock kernel** because `CONFIG_KEXEC is not set`; it only becomes an option after a NEXUS diagnostic kernel with kexec is itself booted by some other means. Given the current constraints, **Route A over a PC + USB cable is the only viable route**, and it requires a human operator and a maintainer approval per run.
 
 ---
 
@@ -76,10 +85,11 @@ EOF
 | kexec in **stock** kernel | `# CONFIG_KEXEC is not set` | CONFIRMED |
 | pstore / ramoops | `CONFIG_PSTORE=y`, `CONFIG_PSTORE_RAM=y`, `CONFIG_PSTORE_CONSOLE=y`; DT `ramoops@110000`, size `0xF0000`, `console_size=0x80000`, `pmsg_size=0x50000`, `record_size=0x20000` | CONFIRMED |
 | pstore durability | clean **warm** reboot captured the full previous-boot console log (390,400 B) + pmsg (live, 2026-12-25); cold power-cycle persistence unverified | CONFIRMED (warm reboot) |
-| RAM destinations (stored U-Boot strings) | `kernel_addr_r=0x00a80000`, `fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000` | INFERRED (strings, not measured) |
+| RAM destinations (stored U-Boot strings) | `kernel_addr_r=0x00a80000`, `fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000` | CONFIRMED (strings; match against live `/proc/iomem` shows the executing loader) |
+| `android_addr_r` (kernel destination) | no default, no `env_set` cross reference | CONFIRMED absent / UNKNOWN value |
 | Live `/chosen/linux,initrd-start` | `0x0a200000` — agrees with `ramdisk_addr_r` | CONFIRMED |
 | USB gadget | `fcc00000.dwc3` present, `not attached` | CONFIRMED |
-| Network / only channel | `wlan0` the LAN address of the host; `eth0` down | CONFIRMED |
+| Network / only channel | `wlan0` the private LAN address of the host; `eth0` down | CONFIRMED |
 
 ---
 
@@ -89,10 +99,17 @@ EOF
 
 **Why it may fail before Linux even runs (read this):**
 - The stock U-Boot's fastboot `boot` handler identity is INFERRED from a near-dated public Rockchip snapshot, not from this board's build. Whether `boot` exists, and whether the android-image/v2 handler is compiled in, is **unproven** for `2017.09-gda9cccb-210610`.
-- The download staging address in the reference is `0x00c00800` with a `0x04000000` cap, but the stored `kernel_addr_r=0x00a80000` and the baseline kernel span `[…0x02cca808)` **intersect** the staging range. The Android v2 handler can `memcpy` over a live image. The offline `check-boot-memory.py` reports both hypotheses as BLOCKED until resolved.
+- The download staging address in the reference is `0x00c00800` with a `0x04000000` cap, but the stored `kernel_addr_r=0x00a80000` and the baseline kernel span `[…0x02cca808)` **intersect** the staging range. The offline `check-boot-memory.py` reports both hypotheses as BLOCKED until resolved.
 - The DTB the loader actually passes (embedded in `second` vs header-DTB vs a storage tree) is **unknown**, so "which tree ran" needs a runtime marker, not an assumption.
 
 Unless P4 has been closed with an artifact that clears every placement screen, treat Route A as a **transfer/identity experiment with a large chance of a non-boot or reboot**, not as a confirmed boot.
+
+> **Loader result that overrides this section's premise.** The stored U-Boot
+> ignores the v2 header addresses and `fastboot boot` resets rather than calling
+> `bootm` ([UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md),
+> [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md)). The packed header addresses in
+> the commands below therefore control nothing on this board, and `P4` (a clean
+> literal placement screen) is no longer a sufficient precondition.
 
 ### A.1 Physical and mode preconditions (operator)
 

@@ -1,0 +1,314 @@
+# Evidence log — dated measurement records
+
+Chronological record of measurements, captures and host experiments made against
+this project's recovery and diagnostic work, with the artifacts and hashes each
+one produced. This page is the record of *what was measured, when and how*.
+
+It does not interpret. Conclusions live in
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md); build results live in the
+[build ledger](../kernel/BUILD_LEDGER.md). Every entry below states its evidence
+class: **CONFIRMED** (verified against the device, a recorded artifact or a
+hash), **INFERRED** (derived from indirect evidence), **NOT TESTED** (written or
+compiled but never validated on hardware).
+
+Address context for several entries: the stored U-Boot payload is the first FIT
+payload in the `uboot` partition at byte `0xe00`, length `0x1218b0`, SHA-256
+`18481342b0aff97e0a1014a18765a03b33fb640af184b8c3f0a2668145333c6f`
+(`board=evb_rk3568`, load VA `0xa00000`). All virtual addresses below equal file
+offset + `0xa00000`.
+
+## 2026-12-24 — saved-image inspection (`misc`)
+
+Read from the saved partition images on the host; no device access.
+
+| Item | Value |
+|---|---|
+| `misc.bin.orig` SHA-256 | `c2ab9340…e1ee` |
+| `misc.after` SHA-256 | `709be7d58cda…a1` |
+| Non-zero bytes in the live image | 105, all in a metadata struct near offset `0x800`, starting `00 41 42 30 01` (`\x00AB0\x01`), i.e. bootloader/AVB slot metadata |
+| BCB command block | offset `0x4000`, `struct bootloader_message.command[32]` |
+| Live BCB contents | 32 zero bytes |
+| Pre-wipe BCB contents | factory `boot-recovery` string with `--wipe_all` (the only 32 differing bytes between `orig` and `after`) |
+
+Class: CONFIRMED (artifact hashes and byte offsets). The corrected safety gate
+derived from this is "BCB at `0x4000` is 32 zero bytes", not "the partition is all
+zero". Method: `dd` of `misc` plus `xxd`/comparison of the two saved images; the
+host fallback reads `d[0x4000:0x4020]`.
+
+## 2026-12-24 — first read of the stored U-Boot payload
+
+Inspected the first U-Boot payload at byte `0xe00`, length `0x1218b0`, inside the
+hash-verified stock FIT. Recorded NUL-terminated assignments and strings by
+reading the payload out of the saved FIT copy; nothing was executed.
+
+- Exact assignments: `kernel_addr_r=0x00a80000`, `kernel_addr_c=0x04080000`,
+  `fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000`.
+- Strings present: `fastboot`, `bootm`, `getvar:`, `download:`, `Booting kernel`,
+  `rk-kernel.dtb`.
+- Size arithmetic: at `0x00a80000` the 35,956,744-byte baseline kernel file alone
+  spans `[0x00a80000, 0x02cca808)`, which intersects the public-snapshot download
+  range starting at `0x00c00800`. The comparison excludes BSS, relocation and
+  alignment.
+
+Class: CONFIRMED as stored strings (INFERRED for what the build does with them at
+that date); the size intersection is arithmetic on recorded sizes.
+
+## 2026-12-24 — normalized and reduced diagnostic layouts (host only)
+
+- Two 2026-12-24 36,409,344-byte normalized layouts produced identical SHA-256
+  `4ace0e76643e7f770cb6503c7c0a9137be71ccb20048211a7825d03e5287dae7`. The
+  diagnostic Image in them declares `text_offset=0`, file size 35,821,576 bytes
+  and effective size 36,831,232 bytes; both modeled destinations fail 2 MiB base
+  alignment.
+- Copy model: source and destination share 34,244,616 bytes when a direct file
+  copy from the reference staging address plus the 2,048-byte header page is
+  assumed. Reservation model: the effective kernel range intersects 35,256,320
+  bytes of the whole staged package if both stay live (header page plus
+  1,009,656 bytes of extra kernel space beyond the file). These two counts
+  describe different lifetimes and are not additive. Literal fields: the kernel
+  covers all of `second`, the ramdisk and the DTB.
+- Reduced profile: reference direct-copy overlap falls to 16,236,552 bytes; the
+  effective kernel still overlaps staging by 17,102,848 bytes; both bases fail
+  2 MiB alignment; literal placement intersects `second` (159,744), ramdisk
+  (262,243) and stock CMA (8,355,840) bytes. Reduced Image was 17,813,512 bytes
+  (effective 18,677,760), reusable `uart2` packs reproduced at 18,401,280 bytes.
+- Checker-behaviour notes recorded on the same date: the screen treats touching
+  ranges as disjoint, uses the larger of file and effective image size, and
+  checks DTB alignment plus a shared 1 GiB-aligned window of at most 32 GiB for
+  kernel and initrd. Unit tests cover touching ranges, one-byte overlaps, window
+  boundaries and DTB alignment.
+
+Class: CONFIRMED as host computation on recorded artifacts; NOT TESTED on
+hardware. Method: `boot-layout-lab.sh`, `verify-boot-layout.py`,
+`check-boot-memory.py`, `smoke-packed.sh`.
+
+## 2026-12-24 — stock boot and connector state (network ADB shell, uid 2000)
+
+Read-only queries from a network ADB shell.
+
+- `/chosen/linux,initrd-start` and `-end` decode to
+  `[0x0a200000, 0x0a2c8cd4)` (822,484 bytes), agreeing with the stock boot
+  ramdisk length and the reference ramdisk destination.
+- `/chosen` arguments report eMMC normal mode, DTB/DTBO index zero, `ttyFIQ0`,
+  and early console MMIO `0xfe660000`.
+- `fe8a0000.usb2-phy` and `fe8b0000.usb2-phy` both reported `USB=0`,
+  `USB-HOST=1`, `USB_VBUS_EN=1`; UDC state `not attached`. No mode switch, USB
+  transfer or reboot was performed.
+
+Class: CONFIRMED as stock software state. Not a voltage measurement and not a
+physical port map.
+
+## 2026-12-24 — lab isolation checks
+
+Passed on both VM-built lab DTBs and on a fresh `apply` copy of the VM-built board
+tree; the source board DTB stayed unchanged at SHA-256
+`bfc3942e81a016516a1f720d59fb8ec9233ae8ba86ae1c767933188904322144`. Re-running
+the full `uart2` pack with the reduced diagnostic kernel and pinned ramdisk
+reproduced `layout.img` SHA-256
+`d27d0cfa4a1b9285b62b2b24cd2667b0670fb588fd1fc139473f4578a9f056d9`,
+`resource.img`
+`1c68fcf699af5ee6245f8e9156724c3633e59b5fe9fddfbbcc72540082fd7ba4` and
+`rk-kernel.dtb`
+`3b02f0a4e7acc2a3c0481ed6a19f5d5112e8b919187fd08585a5ebfe9fae05a6`.
+Synthetic missing/ambiguous/tampered node tests passed locally and on the VM.
+
+Class: CONFIRMED as host checks on recorded artifacts.
+
+## 2026-12-25 — live read-only address capture
+
+Read from the running stock system as root over network ADB. Nothing was written,
+flashed or rebooted for these readings.
+
+**Stored U-Boot environment**, read with `strings /dev/block/by-name/uboot` and
+matched against the live `/proc/iomem` kernel origin:
+
+| Variable | Value |
+|---|---|
+| `kernel_addr_r` | `0x00a80000` |
+| `kernel_addr_c` | `0x04080000` |
+| `kernel_addr_no_low_bl32_r` | `0x00280000` |
+| `fdt_addr_r` | `0x0a100000` |
+| `ramdisk_addr_r` | `0x0a200000` |
+
+The live `Kernel code` range starts at `0x00280000`, matching
+`kernel_addr_no_low_bl32_r`, so the strings describe the executing loader rather
+than stale data.
+
+**Stock `boot` partition header** (`unpack_bootimg` over the first MiB, saved as
+`stock-boot-head.bin`): `ANDROID!`, header v2, page 2048, kernel 31,318,024 @
+`0x10008000`, ramdisk 822,484 @ `0x11000000`, second 5,641,728 @ `0x10f00000`,
+tags `0x10000100`, dtb 108,583 @ `0x11f00000`. `/chosen/linux,initrd-start/end`
+decode to `[0x0a200000, 0x0a2c8cd4)`.
+
+**Live `/proc/iomem`:** first bank `00200000-083fffff`; main bank
+`09400000-efffffff`; high bank `100000000-17fffffff`. In the main bank only
+`0a100000` (18,432 B), `0a200000` (823,296 B), `10000000` (CMA, 8 MiB),
+`e9f00000` (DRM logo, 5,534,776 B), `eff00000`/`efff7000` (LUT/available) are
+reserved. `MemTotal` 7,892,900 kB double-counts the high bank.
+
+Class: CONFIRMED as live reads.
+
+## 2026-12-25 — live ramoops warm-reboot test (PASS)
+
+A reversible warm reboot with the BCB verified clean; no partition written.
+
+1. Wrote the marker to the pmsg channel:
+   `printf 'NEXUS-PMSG-PROBE-20261225-A1' > /dev/pmsg0` (return code 0).
+2. Ran `adb reboot`.
+3. The unit returned in about 18 s with a new boot ID and `sys.boot_completed=1`.
+4. `/sys/fs/pstore/` then held:
+
+| File | Size | Result |
+|---|---|---|
+| `console-ramoops-0` | 390,400 B | full 3,672-line log of the previous boot, `[0.000000] Booting Linux…` through `reboot: Restarting system with command 'shell'` |
+| `pmsg-ramoops-0` | 262,132 B | contains `NEXUS-PMSG-PROBE-20261225-A1` |
+
+Captured console lines: `Machine model: Rockchip RK3566 BOX DEMO V10 ANDROID
+Board`, `Memory: 5785448K/6010880K available (15230K kernel code, ...)`,
+`console [pstore-1] enabled`, `pstore: Registered ramoops as persistent store
+backend`, `ramoops: attached 0xf0000@0x110000, ecc: 0/0`,
+`bootconsole [uart8250] disabled`.
+
+Post-reboot integrity re-check: `boot`, `misc`, `uboot` and `recovery` SHA-256 all
+equal the recorded backups, and the BCB at `misc+0x4000` was still 32 zero bytes.
+
+Copies of the two pstore files stay outside the repo in the owner-private
+snapshot (`$WORKDIR/live/pstore-test/`): console SHA-256
+`6790f6d0c3dab8ea33a3ddbbffec4cf864eb056c0f23f97a3d1b8fdb8a665305`, pmsg
+SHA-256 `ced1b989107865b0948f707c90629d450c3a90ce189de34c1eb6012854fe3d52`.
+Side effect: after reboot adbd returns as `uid=2000(shell)` and `adb root` restores
+`uid=0` (`ro.debuggable=1`); pstore files are readable as shell via group `log`,
+block-device reads need root.
+
+Class: CONFIRMED (warm reboot). Cold power-cycle persistence: NOT TESTED.
+
+## 2026-12-25 — diagnostic layout and screening rounds
+
+| Artifact | Size | SHA-256 |
+|---|---|---|
+| Resolved diagnostic config | 210,685 B | `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9` |
+| Diagnostic `Image` | 35,823,624 B | `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` |
+| Original FIQ lab pack `layout.img` | 36,411,392 B | `afa3e24dd850e40c49674e6d41be20b83cb7fb971acef9bb937fefcfac5aa0c4` |
+| … `resource.img` | — | `9221e572d389e0b02d17ecbe2e03fd7fba42069c19c26f92a20d258ac3f3f9c0` |
+| … lab DTB | — | `71ebb9b3621a9517ef98ff73dff4889879c14d8c41be0ad207cecaca30b40ef0` |
+| `uart2` fallback pack `layout.img` | 36,411,392 B | `162166d7657095bbc4591b9687fb90a5457f4e2d2c6fa3d179c0b908627c5582` |
+| … `resource.img` | — | `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794` |
+| … lab DTB | — | `54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d` |
+| `uart2` smoke serial log | — | `e00bb14d0090eac6ddb48d016cc79eab8457a0b9c3e990c5bf2594629472a5bc` |
+
+`check-boot-memory.py` results under the stock-address hypothesis:
+
+- Original pack, exit **1 (BLOCKED)**: copy overlap 34,246,664 bytes;
+  reservation overlap 35,256,320 bytes; both bases fail 2 MiB alignment; kernel
+  overlaps `second` by 159,744, ramdisk by 262,243, DTB by 158,519 and stock CMA
+  by 8,355,840 bytes.
+- `uart2` pack, exit **1 (BLOCKED)**: DTB overlap 158,571 bytes, other counts
+  unchanged.
+
+QEMU virt PID 1/IDLE passed for both raw and extracted payloads. Packing the same
+Image and ramdisk with the opt-in `relocated` placement (sixth argument to
+`boot-layout-lab.sh`, passing `--base 0x14000000` with offsets
+`0/0x06000000/0x07000000/0/0x08000000` to `mkbootimg`) produced a 36,411,392-byte
+`layout.img` SHA-256
+`5b25daf737fbf30f1d66865ad098a7861f7bcb0bfc80ccc799315a5799849517`,
+declaring kernel `0x14000000`, ramdisk `0x1a000000`, second `0x1b000000`, dtb
+`0x1c000000` (tags land at `0x14000000`; the diagnostic boot passes no tags).
+`check-boot-memory.py` printed `PACKED PLACEMENT CLEAN` (exit 0) with zero literal
+conflicts and `smoke-packed.sh` verified all four payloads and reached PID 1/IDLE
+in QEMU. 58 unit tests passed. This is a host consistency result only: the 2026-12-25
+load-path audit shows the loader ignores these declared addresses.
+
+Class: CONFIRMED as host/QEMU artifacts; NOT TESTED on hardware. QEMU uses PL011
+and its own tree, so neither UART2 nor the UART2 device tree is exercised.
+
+## 2026-12-25 — live device tree and memory reconciliation
+
+Captured the live decompiled tree (`dtc -I dtb -O dts`, `dtc` 1.8.1 for
+inspection; nothing written back), the live FDT and the live `/proc/iomem`, and
+checked them against the compiled repo DTB.
+
+| Item | Value |
+|---|---|
+| Repo DTS | SHA-256 `a80e9e85667514f97326b90138be7cba498c9c5ed8761b68a9fc4f52910dddf3` |
+| Compiled 6.1 DTB | 158,427 B, SHA-256 `96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568` |
+| Build tree | Hardkernel `3d9a2eac47af7496d54715c33045d89e9a27213b` |
+
+Decoded live `/memory/reg` (`#address-cells = 2`, `#size-cells = 2`): bank 1
+`0x00200000` + `0x08200000` (130 MiB) ending `0x083fffff`; bank 2 `0x09400000` +
+`0xe6c00000` (3.605 GiB) ending `0x0efffffff`; bank 3 `0x100000000` +
+`0x80000000` (2.000 GiB) ending `0x17fffffff`; plus a trailing all-zero entry.
+Top of mapped DRAM `0x1_8000_0000`. Sum `0x16ee00000` = 5.732 GiB usable / 6.0
+GiB physical; live `/proc/meminfo` `MemTotal` 7,887,496 kB exceeds managed RAM by
+exactly 2,097,152 kB (the vendor double count of the high bank); boot log
+`Memory: 5785448K/6010880K available`. `/memreserve 0x0a100000 0x1b000` and
+`/memreserve 0x0a200000 0xc8cd4` are U-Boot fixups.
+
+Live `fiq-debugger`: `rockchip,serial-id = <2>`, `rockchip,baudrate = <0x16e360>`
+(1,500,000), IRQ `0xfc` mode 1, `pinctrl-0` → `uart2m0-xfer`, `status = "okay"`;
+live `uart2` is `disabled`. Console pins `uart2m0` = GPIO0 pin 24/25, mux 1,
+pull-down (RK_PC0/RK_PC1). `earlycon=uart8250,mmio32,0xfe660000` matches UART2.
+
+Class: CONFIRMED as live DT/`/proc/iomem` content and as host compile output from
+the pinned commit. Nothing was measured electrically or booted. Full
+reconciliation: [LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md).
+
+## 2026-12-25 — U-Boot load-path audit (offline disassembly)
+
+Static disassembly of the stored payload with
+`aarch64-linux-gnu-objdump -D -b binary -m aarch64 -EL`, a custom ADRP+ADD cross
+reference resolver and a jump-table decoder. Key results (evidence trail and
+snippet appendix in [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md)):
+
+- Fastboot command table at `0xabc320` (stride 16): `reboot`→`0xa89e48`,
+  `download:`→`0xa88b50`, `boot`→`0xa88998`; device boot callback `0xa84c20` at
+  `[client+0x20]`.
+- `0xa84c20` builds `0x5242c300` and stores it to `0xfdc20200` (`pmugrf+0x200`),
+  then tail-calls `0xa4c158(0,0,0,0)`.
+- Android detector `0xa26404`, bootm dispatch `0xa193d8`, Android load
+  `0xa27474` with exactly one caller `0xa19750`, component engine `0xa26c70`
+  (jump table `0xad7cf0`), `android_image_load_components` `0xa27318` called from
+  `0xa27860` and `0xa2794c`.
+- `env_get_addr` `0xa1611c` → `env_get` `0xa15978` then `simple_strtoull`
+  `0xab5030`; absent variables return 0.
+- Header-offset read census over `0xa26c70`–`0xa27474`: sizes, `page_size`,
+  `header_version`, `recovery_dtbo` and `dtb_size` only; zero reads of
+  `0xc`/`0x14`/`0x1c`/`0x3c`. Whole-image search for the literal `0x10008000`
+  (LE `00 80 00 10`) and for the string `10008000`: zero hits.
+- Default environment literals at file offsets file offsets `0xbce9c`/`0xbced7`/`0xbcef0`/
+  `0xbcf09`; the string `android_addr_r` at `0xae44a8` with no `android_addr_r=`
+  literal anywhere.
+
+Independently spot-checked by hand on the same binary: the `0xa84c20` boot-mode
+write and the absent header-address constants.
+
+Class: CONFIRMED for the offset reads and callback behaviour; STRONG INFERENCE
+for "no reservation rejects an env-sourced destination"; UNKNOWN for where
+`android_addr_r` is set at runtime.
+
+## 2026-12-25 — kmsg/pmsg-observable diagnostic init and ramdisk
+
+Rewrote `device/nexus/rk3566_x88pro/diagnostic/init.c` so each legacy line is
+written to fd 1 and mirrored to `/dev/kmsg` as a real printk record
+(`devkmsg_write` → `devkmsg_emit` → `vprintk_emit`), plus an early marker, a
+best-effort effective-DTB proof block and one `/dev/pmsg0` marker. The ramdisk
+list gained `nod /dev/kmsg c 1 11`, `dir /proc` and `dir /sys`; `/dev/pmsg0` is
+deliberately omitted because pstore registers a dynamic major. Verified from the
+pinned tree that kmsg is char 1:11 and `PSTORE_CONSOLE`, `PSTORE_PMSG` and
+`DEVTMPFS` are on.
+
+| Artifact | SHA-256 |
+|---|---|
+| `init` (also reproduced by two independent builds) | `0c7b08f2fa79a1ac55bb0867d479b25fc6dca2a2b97da0e09145a05a8d5f3bef` |
+| `ramdisk.cpio.gz` (also reproducible) | `718edf931149cd63fc260b01e94121e2c516f6a989a51aae8ad04fab95b8753e` |
+
+Reproducibility mechanisms confirmed rather than assumed: gzip `-n` (removing it
+changes the hash) and `gen_init_cpio -t 0` (the cpio entry mtime was the only
+field that varied in a control run). The ELF build-id is a content hash, stable
+across cwd, TZ, umask, HOME, TMPDIR and `SOURCE_DATE_EPOCH`, so
+`-Wl,--build-id=none` is unnecessary. `smoke-qemu.sh` accepts the duplicated
+console + printk pair while rejecting reversed, prefixed, suffixed, wrong-release,
+triple and panic/oops logs; 26 harness cases pass. QEMU shows the early marker,
+proof block bounds and release lines as timestamped printk records; DT/proof file
+lines are absent under QEMU because the init mounts nothing.
+
+Class: CONFIRMED as host/QEMU artifacts; NOT TESTED on hardware.

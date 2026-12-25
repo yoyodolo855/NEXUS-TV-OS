@@ -129,7 +129,9 @@ public final class HomeActivity extends Activity {
             Button tile = tiles.get(i);
             CharSequence appLabel = label(app);
             tile.setText(appLabel);
-            tile.setContentDescription(appLabel);
+            // TalkBack announcement: policy guarantees non-empty, bounded, whitespace-collapsed.
+            tile.setContentDescription(FocusModel.labelFor(appLabel.toString(),
+                app.activityInfo.name));
             android.graphics.drawable.Drawable icon = app.loadIcon(getPackageManager());
             int iconSize = Math.round(40 * getResources().getDisplayMetrics().density);
             icon.setBounds(0, 0, iconSize, iconSize);
@@ -187,15 +189,16 @@ public final class HomeActivity extends Activity {
     }
 
     @Override public boolean onKeyDown(int key, KeyEvent event) {
-        GridFocus.Direction direction;
+        Direction direction;
         switch (key) {
-            case KeyEvent.KEYCODE_DPAD_LEFT: direction = GridFocus.Direction.LEFT; break;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: direction = GridFocus.Direction.RIGHT; break;
-            case KeyEvent.KEYCODE_DPAD_UP: direction = GridFocus.Direction.UP; break;
-            case KeyEvent.KEYCODE_DPAD_DOWN: direction = GridFocus.Direction.DOWN; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: direction = Direction.LEFT; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: direction = Direction.RIGHT; break;
+            case KeyEvent.KEYCODE_DPAD_UP: direction = Direction.UP; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: direction = Direction.DOWN; break;
             default: return super.onKeyDown(key, event);
         }
         if (focus.index() >= 0) {
+            // Layout direction comes from the device locale; Left and Right are mirrored for RTL.
             boolean rtl = grid.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
             tiles.get(focus.move(direction, rtl)).requestFocus();
         }

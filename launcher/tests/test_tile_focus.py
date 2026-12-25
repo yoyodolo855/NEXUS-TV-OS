@@ -4,7 +4,10 @@ import re
 import unittest
 
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'probe/HomeActivity.java').read_text()
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'probe/HomeActivity.java').read_text()
+FOCUS = (ROOT / 'src/org/nexustv/launcher/FocusModel.java').read_text()
+LABELS = (ROOT / 'src/org/nexustv/launcher/TileLabelPolicy.java').read_text()
 
 
 def luminance(rgb):
@@ -39,6 +42,32 @@ class TileFocusTest(unittest.TestCase):
         for state in ('FOCUSED', 'TILE'):
             self.assertGreaterEqual(contrast(colors[state + '_TEXT'], colors[state + '_FILL']), 4.5)
         self.assertGreaterEqual(contrast(colors['FOCUSED_FILL'], colors['TILE_FILL']), 3)
+
+    def test_focus_model_is_android_free(self):
+        # The model must stay compilable and testable on a plain JDK.
+        for path in sorted((ROOT / 'src/org/nexustv/launcher').glob('*.java')):
+            if path.name == 'AppCatalog.java':
+                continue
+            self.assertNotRegex(path.read_text(), r'^\s*import\s+android\.',
+                                f'{path.name} must not import Android')
+
+    def test_focus_contract_is_documented(self):
+        for phrase in ('WrapPolicy', 'rtl', 'placeholder'):
+            self.assertIn(phrase.lower(), (FOCUS + LABELS).lower())
+        self.assertIn('enum WrapPolicy', (ROOT / 'src/org/nexustv/launcher/WrapPolicy.java').read_text())
+        self.assertIn('CLAMP', (ROOT / 'src/org/nexustv/launcher/WrapPolicy.java').read_text())
+        self.assertIn('WRAP', (ROOT / 'src/org/nexustv/launcher/WrapPolicy.java').read_text())
+
+    def test_activity_wires_focus_and_labels(self):
+        compact = ''.join(SOURCE.split())
+        # D-pad keys reach the model and the layout direction reaches every move.
+        self.assertIn('focus.move(direction,rtl)', compact)
+        self.assertIn('getLayoutDirection()==View.LAYOUT_DIRECTION_RTL', compact)
+        # TalkBack gets the policy label, never a raw nullable label.
+        self.assertIn('tile.setContentDescription(FocusModel.labelFor(', compact)
+        self.assertNotIn('tile.setContentDescription(appLabel)', compact)
+        # Focus is restored by stable identity, not by index.
+        self.assertIn('catalog.retainedIndex(ordered,previousPackage,previousActivity)', compact)
 
 
 if __name__ == '__main__':

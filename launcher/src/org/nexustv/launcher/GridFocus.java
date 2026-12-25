@@ -1,43 +1,55 @@
 package org.nexustv.launcher;
 
-/** D-pad focus for a row-major app grid. Indices follow reading order. */
+/**
+ * Backwards-compatible holder around {@link FocusModel}, used by the Android activity.
+ *
+ * <p>Historically this class owned the focus arithmetic. That logic now lives in
+ * {@link FocusModel}, which is pure Java and unit-tested on a workstation. This class keeps
+ * the activity's call sites ({@code update(size, width, retained)} and
+ * {@code move(direction, rtl)}) compiling and forwards them using the
+ * {@link WrapPolicy#CLAMP} policy, which is the behaviour the activity shipped with.
+ *
+ * <p>The activity passes the layout direction with every move, while {@link FocusModel} fixes
+ * it at construction. The adapter therefore keeps two models, one per direction, and copies
+ * the focused index into the other before each move. New code should construct
+ * {@link FocusModel} directly and choose the direction once, which removes that bookkeeping.
+ */
 public final class GridFocus {
-    public enum Direction { LEFT, RIGHT, UP, DOWN }
+    private FocusModel ltr = new FocusModel(1, WrapPolicy.CLAMP, false);
+    private FocusModel rtl = new FocusModel(1, WrapPolicy.CLAMP, true);
+    private int lastColumns = 1;
+    private boolean lastRtl;
 
-    private int index = -1;
-    private int preferredColumn;
-    private int count;
-    private int columns;
-
-    public int index() { return index; }
+    /** Focused tile index, or {@code -1} for an empty grid. */
+    public int index() {
+        return lastRtl ? rtl.index() : ltr.index();
+    }
 
     /** Pass the relocated index of the previously focused app, or -1 if removed. */
     public int update(int size, int width, int retainedIndex) {
-        if (size < 0 || width < 1 || retainedIndex < -1 || retainedIndex >= size) {
-            throw new IllegalArgumentException("Invalid grid or retained index");
-        }
-        count = size;
-        columns = width;
-        index = retainedIndex >= 0 ? retainedIndex : Math.min(size - 1, Math.max(0, index));
-        preferredColumn = index < 0 ? 0 : index % columns;
-        return index;
+        if (width >= 1) lastColumns = width;
+        int result = ltr.update(size, lastColumns, retainedIndex);
+        rtl.update(size, lastColumns, result);
+        return result;
     }
 
     /** Edges hold focus. Moving back from a short row restores the preferred column. */
-    public int move(Direction direction, boolean rtl) {
-        if (index < 0) return -1;
-        int column = index % columns;
-        int start = index - column;
-        if (direction == Direction.LEFT || direction == Direction.RIGHT) {
-            int step = (direction == Direction.RIGHT) != rtl ? 1 : -1;
-            if (column + step >= 0 && column + step < columns && index + step < count) {
-                index += step;
-                preferredColumn = column + step;
-            }
-        } else {
-            long row = (long) start + (direction == Direction.UP ? -columns : columns);
-            if (row >= 0 && row < count) index = (int) Math.min(count - 1, row + preferredColumn);
-        }
-        return index;
+    public int move(Direction direction, boolean rtlLayout) {
+        if (direction == null) throw new IllegalArgumentException("direction is required");
+        FocusModel source = rtlLayout ? rtl : ltr;
+        FocusModel other = rtlLayout ? ltr : rtl;
+        if (source.index() >= 0) other.update(source.count(), source.columns(), source.index());
+        lastRtl = rtlLayout;
+        return source.move(direction);
+    }
+
+    /** Column count used by the last update. */
+    public int columns() {
+        return lastColumns;
+    }
+
+    /** Whether the last move was told to mirror Left and Right. */
+    public boolean lastRtl() {
+        return lastRtl;
     }
 }

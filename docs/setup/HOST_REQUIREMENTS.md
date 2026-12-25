@@ -42,9 +42,9 @@ Builds run on a remote Ubuntu virtual machine, driven over SSH (ADR-005). Access
 |---|---|
 | OS | Ubuntu 24.04.5 LTS, x86_64, KVM guest |
 | CPU | 4 vCPU |
-| RAM | 7.7 GiB, about 4.2 GiB free because other services run on the server |
+| RAM | 7.7 GiB physical, about 5 GiB available (shared host runs other services) |
 | Swap | 32 GiB swap file, mode 0600, in `/etc/fstab` |
-| Disk | 397 GB free |
+| Disk | 312 GiB free (was 365 GB at the 2026-12-24 preflight; shared storage shrinks as other workloads grow) |
 | Build user | Dedicated account; key-only SSH; passwordless sudo only for apt, mkswap, swapon, fallocate, tee |
 | Toolchain | clang/lld 18.1.3, aarch64-linux-gnu-gcc 13.3.0, dtc, ccache (5 GiB), u-boot-tools, bison, flex, libssl-dev, libelf-dev, dwarves |
 

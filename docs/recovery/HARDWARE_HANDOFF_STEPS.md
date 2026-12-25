@@ -1,95 +1,90 @@
-# Hardware handoff: what actually happens (X88 Pro 20, RK3566)
+# Hardware handoff — supporting page
 
-**Status: analysis + procedure. NOT executed, NOT authorized by this document.**
+**Status: analysis and ordered next actions. NOT executed, NOT authorized by
+this page.**
 
-> **Revision note.** An earlier revision of this page assumed
-> `fastboot boot layout.img` would place the kernel, ramdisk and DTB at the
-> addresses declared in the Android v2 header (`0x10008000`, `0x11000000`,
-> `0x10f00000`, `0x11f00000`). **That is wrong for this board's U-Boot** and
-> has been disproved by disassembly; see
-> [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md). The steps below replace
-> it.
+This page holds one thing: the order in which the open questions should be
+closed before a handoff is attempted. It does not restate the loader conclusion
+or the gate definitions.
 
----
+- [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md) is the authority on status,
+  gates, measured facts and what a handoff requires. It also states what the
+  loader does with each component and why a repacked header is inert here.
+- [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md) holds the disassembly
+  evidence for those statements.
+- [EVIDENCE_LOG.md](EVIDENCE_LOG.md) holds the dated measurement records.
+- [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md) is the operator
+  procedure and the prohibited-operation list.
 
-## 1. What the stored U-Boot actually does
-
-From the stored U-Boot payload (SHA-256
-`18481342b0aff97e0a1014a18765a03b33fb640af184b8c3f0a2668145333c6f`,
-`evb_rk3568`, load VA `0xa00000`):
-
-| Question | Answer | Evidence class |
-|---|---|---|
-| Are the v2 header load addresses used? | **No.** The loader reads only sizes, `page_size`, `header_version`. Zero reads of offsets `0xc/0x14/0x1c/0x3c`. | CONFIRMED (exhaustive offset audit) |
-| Where do components go? | kernel → env `android_addr_r`; ramdisk → env `ramdisk_addr_r`; dtb → env `fdt_addr_r`; second/dtbo → `malloc`. | CONFIRMED |
-| Is `0x10008000` a "header+page" sentinel? | **No.** The constant does not occur in the image. | CONFIRMED |
-| Does `fastboot boot` run the buffer via `bootm`? | **No.** It writes `0x5242c300` to `pmugrf+0x200` (`0xfdc20200`) and resets. | CONFIRMED (own disassembly of `0xa84c20`) |
-| Does anything reject a relocated destination? | Nothing on the copy path; the copy primitive writes to the given address. | STRONG INFERENCE |
-| Where is `android_addr_r` set? | **UNKNOWN.** Not in the default env, no `env_set` xref in this binary. | UNKNOWN |
-
-Default environment: `kernel_addr_r=0x00a80000`, `ramdisk_addr_r=0x0a200000`,
-`fdt_addr_r=0x0a100000`, `kernel_addr_c=0x04080000`,
-`bootcmd=boot_fit;boot_android ${devtype} ${devnum};run distro_bootcmd;`.
-
-**Consequences for us:**
-
-1. Repacking the v2 header with different load addresses changes **nothing**
-   about placement on this board. The relocated pack
-   (`5b25daf7…`) is still a valid artifact, but its addresses are inert.
-2. Placement is decided by the **environment** (`android_addr_r`,
-   `ramdisk_addr_r`, `fdt_addr_r`) or by whatever `boot_android` does.
-3. `fastboot boot` is not a "run this image now" primitive here; it arms a
-   reboot. Whatever boots next is the normal boot path.
+> **Revision note.** An earlier revision of this page assumed `fastboot boot
+> layout.img` would place kernel, ramdisk and DTB at the addresses declared in
+> the Android v2 header. That is wrong for this board and was disproved by
+> disassembly; the earlier ordered command list is withdrawn. The order below
+> replaces it.
 
 ---
 
-## 2. Why every previous placement screen was modelling the wrong thing
+## 1. What is unknown, and why it is first
 
-`check-boot-memory.py` compares ranges for a hypothesis. Both hypotheses it
-models (`literal` = header addresses, `reference` = U-Boot defaults) are real
-risks — but only the **environment** hypothesis drives this board, and
-`android_addr_r` (the kernel destination!) is **unset/unresolved**.
+The stored loader takes the kernel destination from the environment variable
+`android_addr_r`. That variable has no default and no `env_set` cross reference
+in the stored image (CONFIRMED absence, UNKNOWN runtime value). Until it is
+known, the kernel's destination for an `ANDROID!`-format image on this board is
+genuinely unknown, and the loader's error path is `"No memory for image(%d)"`.
 
-Until `android_addr_r` is known, the kernel's destination for an
-`ANDROID!`-format image on this board is genuinely unknown, and the loader's
-error path is `"No memory for image(%d)"`.
+Every previous placement screen modelled something else: `check-boot-memory.py`
+compares a `literal` hypothesis (header addresses) and a `reference` hypothesis
+(public-snapshot U-Boot defaults). Both are real risks, but neither drives this
+board. Only the environment hypothesis does, and it is not yet modelled.
 
----
-
-## 3. What is worth doing next, in order
+## 2. Ordered actions
 
 | # | Action | Why | Risk |
 |---|---|---|---|
 | 1 | Confirm what `android_addr_r` resolves to (U-Boot console `printenv`, or a `getvar` that exposes it) | It decides the kernel address | READ-only |
-| 2 | Fix the diagnostic init to log to `/dev/kmsg` + `/dev/pmsg0` | Makes any run verifiable afterwards | none (host) |
-| 3 | Re-run `check-boot-memory.py` against the **environment** hypothesis | The only one that applies | none (host) |
-| 4 | Only then consider a handoff, with a mechanism that actually runs our image | — | owner approved, per run |
+| 2 | Fix the diagnostic init to log to `/dev/kmsg` + `/dev/pmsg0` | Makes any run verifiable afterwards | none (host) | Done 2026-12-25; see [EVIDENCE_LOG.md](EVIDENCE_LOG.md#2026-12-25--kmsgpmsg-observable-diagnostic-init-and-ramdisk) |
 
-Step 1 needs either a U-Boot console or a `getvar`. A `getvar` cannot print
-environment variables, so this most likely needs the serial/U-Boot console
-that is not available on this unit.
+Actions 1 and 2 are ordered as originally written; action 2 has since been
+completed and is listed in place to keep the plan legible. Remaining actions:
 
----
+| # | Action | Why | Risk |
+|---|---|---|---|
+| 3 | Re-run `check-boot-memory.py` against the **environment** hypothesis, or extend it to model that hypothesis | The only one that applies | none (host) |
+| 4 | Re-confirm the fastboot handler identity against this board's build | The handler's presence is INFERRED from a near-dated public snapshot | READ-only or passive UART |
+| 5 | Only then consider a handoff, with a mechanism that actually runs this image | No mechanism is proven today, so no artifact is cleared to run. Placement
+decisions therefore resolve to "obtain a proven loader mechanism" rather than to
+a better pack; repacking the v2 header with other addresses changes nothing. The
+host-only packing workflow is unchanged and remains the way individual artifacts
+are made and checked; what is missing is a loader that reads them from RAM. | owner approved, per run |
 
-## 4. Current honest conclusion
+Action 1 needs either a U-Boot console or a `getvar`. A `getvar` cannot print
+environment variables, so this most likely needs the serial/U-Boot console that
+is not available on this unit.
 
-**There is no established, evidence-backed way to run our kernel on this unit
-from this environment.** Route A's premise (fastboot `boot` runs the image) is
-disproved. Route B (kexec) is impossible on stock 4.19. That leaves:
+## 3. Consumed by the authoritative page
 
-- a U-Boot console (`printenv`, `setenv` is a persistent change → needs
-  approval, and `saveenv` is forbidden) to learn/alter `android_addr_r`, or
+The four-row question table (header addresses honoured; component destinations;
+`0x10008000` sentinel; `fastboot boot` via `bootm`) and the statement that
+repacking the v2 header changes nothing on this board are recorded once, in
+[RAM_BOOT_READINESS.md § The loader ignores v2 header addresses](RAM_BOOT_READINESS.md#the-loader-ignores-v2-header-addresses)
+and [§ `fastboot boot` only arms a reboot](RAM_BOOT_READINESS.md#fastboot-boot-only-arms-a-reboot).
+
+## 4. Current conclusion
+
+**There is no established, evidence-backed way to run this project's kernel on
+this unit from this environment.** The `fastboot boot` premise (that it runs the
+image) is disproved, and kexec is impossible on stock 4.19. That leaves:
+
+- a U-Boot console (`printenv` to read, `setenv` is a persistent change needing
+  approval, `saveenv` is forbidden) to learn or alter `android_addr_r`, or
 - writing the image to the `boot` partition (**forbidden**), or
 - a serial console to watch a stock boot and infer placement.
 
-The blocker is now *better characterised* than before — that is real progress,
-but it is still a blocker.
-
----
+The blocker is better characterised than before, but it is still a blocker.
 
 ## 5. Do-not list
 
-Unchanged from [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md#5-do-not-do-list).
-In particular: no `fastboot flash`, no `fastboot erase`, no `fastboot oem`,
-no `fastboot flashing`, no `saveenv`, and do not treat `fastboot boot` as
-proof our kernel ran — it does not even call `bootm` here.
+Unchanged from [CABLE_RAM_BOOT_PROCEDURE.md §5](CABLE_RAM_BOOT_PROCEDURE.md#5-do-not-do-list).
+In particular: no `fastboot flash`, no `fastboot erase`, no `fastboot oem`, no
+`fastboot flashing`, no `saveenv`, and do not treat `fastboot boot` as proof this
+project's kernel ran.
