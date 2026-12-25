@@ -247,3 +247,16 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   layout. `smoke-packed.sh` reached PID 1/IDLE in QEMU with all four payloads
   intact. 58 unit tests pass. This is not authorization to boot; loader
   honor of these addresses is unproven.
+
+- **U-Boot load-path audit (offline disassembly, decisive).** The stored U-Boot
+  (SHA-256 `18481342…333c6f`, `evb_rk3568`) does **not** use the Android v2
+  header load addresses: the loader reads only sizes/page_size/header_version,
+  and copies kernel→`android_addr_r`, ramdisk→`ramdisk_addr_r`,
+  dtb→`fdt_addr_r`, second/dtbo→`malloc`. `0x10008000` is not a sentinel (absent
+  from the image). `fastboot boot` writes `0x5242c300` to `pmugrf+0x200`
+  (`0xfdc20200`) and resets; it never calls `bootm`. `android_addr_r` has no
+  default and no `env_set` xref. Consequences: the relocated-header pack is
+  internally consistent but its addresses are inert on this board, and the
+  previous fastboot-boot handoff plan is withdrawn. See
+  [UBOOT_LOAD_PATH_AUDIT.md](docs/recovery/UBOOT_LOAD_PATH_AUDIT.md) and the
+  rewritten [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md).

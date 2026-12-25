@@ -110,10 +110,15 @@ dtb `0x1c000000` (tags land at `0x14000000`; diagnostic boot passes no tags).
 `check-boot-memory.py` now reads the declared addresses and printed
 `PACKED PLACEMENT CLEAN` (exit 0) with zero literal conflicts, and
 `smoke-packed.sh` verified all four payloads and reached PID 1/IDLE in QEMU.
-The `reference:` lines still describe the U-Boot-default hypothesis at
-`0xa80000`; they do not apply to this header. This is still **not** authorized
-to boot: it proves the packed header is aligned and clear of modeled stock
-reservations, not that the loader honors these addresses.
+
+**Superseded (2026-12-25):** the stored U-Boot does **not** read the v2 header
+load addresses at all. See
+[UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md). The "clean relocated
+header" result above therefore proves only that the *artifact* is internally
+consistent; it does **not** control where this board loads anything.
+Placement follows the environment (`android_addr_r`, `ramdisk_addr_r`,
+`fdt_addr_r`), and `android_addr_r` is unset in the default environment. Any
+future placement screen must model that hypothesis instead.
 
 ### Post-policy diagnostic fixture (2026-12-25)
 
