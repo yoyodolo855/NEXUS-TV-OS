@@ -260,3 +260,21 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   previous fastboot-boot handoff plan is withdrawn. See
   [UBOOT_LOAD_PATH_AUDIT.md](docs/recovery/UBOOT_LOAD_PATH_AUDIT.md) and the
   rewritten [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md).
+
+- **kmsg/pmsg-observable diagnostic init PASS (host/QEMU).** Rewrote
+  `device/nexus/rk3566_x88pro/diagnostic/init.c` so each legacy line is written
+  to fd 1 **and** mirrored to `/dev/kmsg` as a real printk record
+  (`devkmsg_write`→`devkmsg_emit`→`vprintk_emit`), plus an early marker, a
+  best-effort effective-DTB proof block and one `/dev/pmsg0` marker. Ramdisk
+  list gained `nod /dev/kmsg c 1 11`, `dir /proc`, `dir /sys`; `/dev/pmsg0` is
+  deliberately omitted because pstore registers it with a **dynamic** major.
+  Verified from the pinned tree that kmsg is char 1:11 and `PSTORE_CONSOLE`,
+  `PSTORE_PMSG`, `DEVTMPFS` are all on. `smoke-qemu.sh` now accepts the
+  duplicated (console + printk) pair while still rejecting reversed, prefixed,
+  suffixed, wrong-release, triple and panic/oops logs; 26 harness cases pass.
+  Fresh VM build: init SHA-256 `0c7b08f2fa79a1ac55bb0867d479b25fc6dca2a2b97da0e09145a05a8d5f3bef`,
+  ramdisk `718edf931149cd63fc260b01e94121e2c516f6a989a51aae8ad04fab95b8753e`;
+  QEMU PASS with `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`,
+  `NEXUS_DIAG_PROOF_BEGIN/END` and `NEXUS_DIAG_RELEASE` all present as
+  timestamped printk lines. DT/proof file lines are absent under QEMU because
+  the init mounts nothing and `/proc`/`/sys` are unpopulated — as designed.

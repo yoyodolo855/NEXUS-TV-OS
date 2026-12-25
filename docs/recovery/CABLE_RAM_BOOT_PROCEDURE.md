@@ -146,7 +146,7 @@ fastboot -c "console=ttyFIQ0,1500000n8 rdinit=/init nexus-diag=1" \
 
 **Expected output:** `fastboot` prints `Sending 'boot.img' …` then `OKAY`. **Beware:** per [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md), the reference U-Boot sends `OKAY` **before** invoking `do_bootm` and resets on return. Therefore `OKAY` proves the bytes arrived, **not** that Linux ran, the right DTB was used, or placement was safe.
 
-**Evidence gap:** the current ramdisk prints `NEXUS_DIAG: PID=1 ...` and `NEXUS_DIAG: IDLE` to the serial console. It neither dumps the DTB nor writes printk records. A separate way to identify the effective tree is still required.
+**Evidence (updated 2026-12-25):** the ramdisk now mirrors its lines into `/dev/kmsg` (real printk records, so pstore and netconsole capture them), emits an early greppable marker, and logs a small effective-DTB proof block (kernel release, FDT size, root compatible/name, chosen bootargs). See the marker table in [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md#diagnostic-kernel-config-additions). The loader-address question is a separate matter — see [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md).
 
 ### A.4 Verification after the attempt
 

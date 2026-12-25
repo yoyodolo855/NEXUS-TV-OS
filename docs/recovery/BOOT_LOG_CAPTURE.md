@@ -57,11 +57,36 @@ adb -s 192.168.100.8:5555 pull /sys/fs/pstore/console-ramoops-0 ./
 ```
 
 The banner identifies the release only. Both profiles share that release.
-`/init` writes `NEXUS_DIAG: PID=1 ...` and `NEXUS_DIAG: IDLE` to stdout on
-`/dev/console`. Those writes are not printk records. Use serial to check the
-ordered pair; neither pstore nor netconsole guarantees capture of stdout.
-A missing banner may also reflect truncation. No current marker identifies
-the effective DTB.
+
+`/init` (2026-12-25 revision) writes each line twice: once to fd 1
+(`/dev/console`) and once to `/dev/kmsg` with a `<6>` prefix. A `/dev/kmsg`
+write becomes a real printk record (`devkmsg_write` → `devkmsg_emit` →
+`vprintk_emit`), so it reaches the ramoops pstore console when
+`CONFIG_PSTORE_CONSOLE=y`. That means a diagnostic boot **can** leave
+retrievable evidence even if it never returns to Android, provided the box is
+warm-rebooted and pstore is read afterwards.
+
+Records to grep for in `console-ramoops-0`:
+
+| Marker | Meaning |
+|---|---|
+| `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC` | our init started |
+| `NEXUS_DIAG: PID=1 machine=... release=6.1.172-nexus-diagnostic` | our kernel + init |
+| `NEXUS_DIAG: IDLE` | init reached its idle loop |
+| `NEXUS_DIAG_PROOF_BEGIN` / `..._END` | effective-DTB proof block follows |
+| `NEXUS_DIAG_FDT .../fdt size=` | size of the kernel's effective FDT |
+| `NEXUS_DIAG_DT .../compatible str=` | the **effective tree's** compatible strings |
+| `NEXUS_DIAG_DT .../name first8=` | root node name |
+| `NEXUS_DIAG_RELEASE uname-r=... uname-v=` | exact kernel build |
+
+The pmsg channel carries one extra line, `NEXUS_DIAG_PMSG_MARKER_6_1`, which
+survives a warm reboot as `/sys/fs/pstore/pmsg-ramoops-0`.
+
+**Limits.** `/dev/pmsg0` has a dynamic major, so the ramdisk deliberately does
+not create a static node; it exists only when devtmpfs and a live ramoops
+backend are present. `/proc` and `/sys` are not mounted by this init, so the
+DT/proof lines appear only if the environment already exposes them. None of
+this proves the loader honoured any address.
 
 ### Wired logging limits (6.1)
 

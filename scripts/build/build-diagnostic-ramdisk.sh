@@ -32,10 +32,13 @@ touch -d @0 init
 cat > list <<'EOF'
 dir /dev 0755 0 0
 nod /dev/console 0600 0 0 c 5 1
+nod /dev/kmsg 0600 0 0 c 1 11
+dir /proc 0555 0 0
+dir /sys 0555 0 0
 file /init init 0755 0 0
 EOF
 ./gen_init_cpio -t 0 list | gzip -n -9 > ramdisk.cpio.gz
 gzip -dc ramdisk.cpio.gz | cpio -it --quiet > contents
-diff -u <(printf 'dev\ndev/console\ninit\n') contents
+diff -u <(printf 'dev\ndev/console\ndev/kmsg\nproc\nsys\ninit\n') contents
 sha256sum init ramdisk.cpio.gz
 echo RAMDISK_DONE
