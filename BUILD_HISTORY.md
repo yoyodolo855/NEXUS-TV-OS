@@ -301,3 +301,16 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   path and session-narration wording from the recovery documents; the README
   host description is now generic. No device serial, MAC address, key material
   or personal name has ever been committed.
+
+- **Hardening gap audit (product profile).** Both profiles were missing four
+  low-risk, high-value settings that the tree offers on this ARMv8.2 SoC:
+  `BPF_UNPRIV_DEFAULT_OFF` (the tree default is `y` but the resolved config had
+  `BPF_SYSCALL=y` with the switch absent), `SECURITY_YAMA`,
+  `SECURITY_LOCKDOWN_LSM`/`_EARLY`, and `RANDOMIZE_MODULE_REGION_FULL`. All
+  five were confirmed MISSING from the shipped `cc71e27d…` config and are now
+  pinned in `kernel/configs/x88-hardening.config` and enforced by
+  `check-x88-config.py`. Also recorded as infeasible on this board/toolchain:
+  `CFI_CLANG` (needs LTO, which would change every module's build),
+  `ARM64_PTR_AUTH`/`ARM64_BTI_KERNEL` (Cortex-A55 is v8.2, no pointer
+  authentication or BTI), `ZERO_CALL_USED_REGS` (x86-only), `PANIC_ON_OOPS`
+  (not in 6.1), and `INIT_ON_FREE_DEFAULT_ON` (absent from this tree).
