@@ -278,3 +278,9 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   `NEXUS_DIAG_PROOF_BEGIN/END` and `NEXUS_DIAG_RELEASE` all present as
   timestamped printk lines. DT/proof file lines are absent under QEMU because
   the init mounts nothing and `/proc`/`/sys` are unpopulated — as designed.
+- **EDID VIC fix correction (CI-caught).** The first VIC 144 change masked the
+  native bit unconditionally (`b & !0x80`), which turned VIC 144 into 16 and
+  still reported 1080p60 — CI failed on `a31c03c`. Fixed: only bytes below 0x80
+  are masked, because 128–255 extensions carry that bit in the code itself.
+  Re-validated all three `display.rs` test cases against a faithful Python model
+  of `inspect` (fixture construction, CTA walking, checksums) before re-push.

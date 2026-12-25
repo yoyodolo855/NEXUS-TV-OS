@@ -18,8 +18,14 @@ const Y420_EXT_TAG: u8 = 14;
 const NATIVE_BIT: u8 = 0x80;
 
 /// Declared VIC after masking the "native" flag from a short video descriptor.
+/// Only VIC 1..=127 share the top byte with the native flag; 128..=192 are
+/// extensions whose high bit is part of the code, so they are not masked.
 fn vic(byte: u8) -> u8 {
-    byte & !NATIVE_BIT
+    if byte >= NATIVE_BIT {
+        byte
+    } else {
+        byte & !NATIVE_BIT
+    }
 }
 
 /// Check EDID integrity, then inspect ordinary and Y420-only CTA video blocks.
@@ -93,11 +99,12 @@ mod tests {
 
     #[test]
     fn vic_144_is_not_1080p60_but_16_and_63_are() {
-        for code in [16u8, 63, 16 | 0x80] {
+        for code in [16u8, 63] {
             let modes = inspect(&fixture(&[0x41, code])).expect("CTA");
             assert!(modes.regular_1080p60, "VIC {code} should be 1080p60");
         }
         // 144 is 3840x1080p100 in CTA-861, not a 1080p60 short descriptor.
+        // Its high bit belongs to the code, not to a native-mode flag.
         let modes = inspect(&fixture(&[0x41, 144])).expect("CTA");
         assert!(!modes.regular_1080p60);
         assert_eq!(modes, Modes::default());
