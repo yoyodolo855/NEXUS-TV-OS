@@ -176,10 +176,10 @@ a pure diagnostic kernel.
 
 | Gate | Status |
 |---|---|
-| Backups intact & verified | ✅ |
-| misc clean (no pending command) | ✅ |
-| Serial-free log channel | ✅ pstore/ramoops — validated live on a clean warm reboot |
-| ADB soft RAM boot | ❌ needs `CONFIG_KEXEC` in custom kernel |
+| Backups intact & verified | Yes |
+| misc clean (no pending command) | Yes |
+| Serial-free log channel | Yes — pstore/ramoops — validated live on a clean warm reboot |
+| ADB soft RAM boot | No — needs `CONFIG_KEXEC` in custom kernel |
 | Fastboot RAM boot | operator + PC USB required (drops ADB) |
 
 See `CABLE_RAM_BOOT_PROCEDURE.md` and `BOOT_LOG_CAPTURE.md` for the

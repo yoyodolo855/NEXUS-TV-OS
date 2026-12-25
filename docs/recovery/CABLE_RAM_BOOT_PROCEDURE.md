@@ -255,7 +255,7 @@ Both routes rely on [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) for the post-boot
 
 These are explicitly out of scope for every attempt under this procedure. Doing any of them can brick the board with no in-session recovery channel.
 
-| ❌ DO NOT | Why |
+| Prohibited | Why |
 |---|---|
 | `fastboot flash boot` / `fastboot flash recovery` (or any `fastboot flash`) | Persistent WRITE; overwrites the only boot path; approval + restore not established (RESTORE_STOCK_FIRMWARE.md is DRAFT/NOT TESTED) |
 | `fastboot erase` (any partition, especially `boot`, `misc`, `uboot`) | Persistent and destructive; erases the loader or command area; not a rollback strategy |
