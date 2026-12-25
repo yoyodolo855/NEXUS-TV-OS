@@ -60,6 +60,48 @@ in the existing offline Python parser: constant-size range arithmetic adds no
 runtime code to the box or new dependencies. Tests cover touching and one-byte
 overlaps, window boundaries and DTB alignment. No live addresses were measured.
 
+### Live address measurements (2026-12-25, read-only ADB)
+
+These replace the earlier guesses. All were read from the running stock system
+as root; nothing was written, flashed or rebooted for them.
+
+**Stored U-Boot environment** (`strings /dev/block/by-name/uboot`, matched to the
+live `/proc/iomem` kernel origin): `kernel_addr_r=0x00a80000`,
+`kernel_addr_c=0x04080000`, `kernel_addr_no_low_bl32_r=0x00280000`,
+`fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000`. The live `Kernel code`
+starts at `0x00280000`, matching `kernel_addr_no_low_bl32_r`, which shows the
+strings describe the executing loader and are not stale.
+
+**Stock `boot` partition header** (`unpack_bootimg`, SHA over the first MiB
+`stock-boot-head.bin`): `ANDROID!`, header v2, page 2048,
+kernel 31,318,024 @ `0x10008000`, ramdisk 822,484 @ `0x11000000`,
+second 5,641,728 @ `0x10f00000`, tags `0x10000100`, dtb 108,583 @ `0x11f00000`.
+The header addresses, not the U-Boot defaults, are what the stock boot used:
+`/chosen/linux,initrd-start/end` decode to `[0x0a200000, 0x0a2c8cd4)` for the
+ramdisk source staging and the header moves the components to `0x10f00000..`.
+
+**Live `/proc/iomem` banks and reservations:** first bank
+`00200000-083fffff`; main bank `09400000-efffffff`; high bank
+`100000000-17fffffff`. In the main bank only `0a100000` (18,432 B),
+`0a200000` (823,296 B), `10000000` (CMA, 8 MiB), `e9f00000` (DRM logo,
+5,534,776 B), `eff00000`/`efff7000` (LUT/available) are reserved.
+`MemTotal` 7,892,900 kB still double-counts the high bank.
+
+**Why the existing fixture is BLOCKED (now exact):** the packed layout keeps
+`kernel load address 0x10008000` and a 35,823,624-byte kernel, so the kernel
+spans `0x10008000-0x12232008`. That crosses CMA `10000000-107fffff` (8,355,840
+B), the header ramdisk `11000000`, second `10f00000` and dtb `11f00000`, and the
+`text_offset=0` base `0x10008000` is not 2 MiB aligned (`0x14000000` would be).
+The stock kernel was 31,318,024 bytes and fitted; the 6.1 diagnostic kernel is
+4.5 MB larger, which is the whole conflict.
+
+**Candidate relocation (host model only, not booted):** placing kernel
+`0x14000000`, ramdisk `0x1a000000`, second `0x1b000000`, dtb `0x1c000000`
+inside the main bank is 2 MiB aligned and overlaps no live reservation —
+verified here by range arithmetic. It is **not** cleared to use: the packed
+header, the loader's actual component handling, and relocation must still be
+proven on hardware by the operator.
+
 ### Post-policy diagnostic fixture (2026-12-25)
 
 The fresh diagnostic Image (resolved config SHA-256
@@ -78,6 +120,8 @@ lab DTB `71ebb9b3621a9517ef98ff73dff4889879c14d8c41be0ad207cecaca30b40ef0`).
 - **Reservation:** effective kernel/staged-image overlap is 35,256,320 bytes.
 - **Literal:** both bases fail 2 MiB alignment; the kernel overlaps `second` by
   159,744, ramdisk by 262,243, DTB by 158,519 and stock CMA by 8,355,840 bytes.
+  The live measurements above explain why: `0x10008000` with a 35.8 MB kernel
+  runs through CMA and the header ramdisk/second/dtb regions.
 
 QEMU virt PID 1/IDLE passed for both raw and extracted payloads; no hardware
 boot, transfer or write was attempted. Packing the same Image/ramdisk with the

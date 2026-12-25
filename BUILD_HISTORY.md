@@ -207,3 +207,29 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
 | `rtw_sdio.ko` | `21d6ac2c76ead1407a68eb39d8395afb1f616f12d476c0a6571ac3ebb8e2e6db` |
 | `rtw_8821c.ko` | `629b50147008e699e9865120342de4041c78c89877c878f737bcdee052b2cfe6` |
 | `rtw_8821cs.ko` | `efba3901418fc0a39ae60b58c161e293a4521c34b5910dd47709224cef6587ca` |
+
+## 2026-12-25 live address capture (read-only)
+
+- **Old blocker explained with live data.** Read the stack U-Boot environment
+  and stock header while idling between modes (no write, no flash, no mode
+  change by us):
+  - U-Boot strings: `kernel_addr_r=0x00a80000`, `kernel_addr_c=0x04080000`,
+    `kernel_addr_no_low_bl32_r=0x00280000`, `fdt_addr_r=0x0a100000`,
+    `ramdisk_addr_r=0x0a200000`. Live `Kernel code` starts at `0x00280000`,
+    matching, so the strings describe the executing loader.
+  - Stock `boot` header (first MiB): kernel 31,318,024 @ `0x10008000`,
+    ramdisk 822,484 @ `0x11000000`, second 5,641,728 @ `0x10f00000`,
+    dtb 108,583 @ `0x11f00000`, tags `0x10000100`. Stock `/chosen` initrd
+    decodes to `[0x0a200000,0x0a2c8cd4)`.
+  - `/proc/iomem`: first bank `00200000-083fffff`, main bank
+    `09400000-efffffff`, high bank `100000000-17fffffff`; main-bank
+    reservations only `0a100000`, `0a200000`, `10000000` (CMA), `e9f00000`
+    (logo), `eff00000`. `MemTotal` 7,892,900 kB still double-counts the high bank.
+- **Exact failure of the current fixture:** it keeps header kernel `0x10008000`
+  with a 35,823,624-byte kernel, spanning `0x10008000-0x12232008`, through CMA,
+  header ramdisk, second and dtb; and `0x10008000` is not 2 MiB aligned. Stock
+  fitted because its kernel was 31.3 MB.
+- **Unbooted relocation model:** kernel `0x14000000`, ramdisk `0x1a000000`,
+  second `0x1b000000`, dtb `0x1c000000` in the main bank is aligned and clear of
+  every live reservation (range arithmetic only). Not authorized; the packed
+  header and loader component handling still need hardware proof.
