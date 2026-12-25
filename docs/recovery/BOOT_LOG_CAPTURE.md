@@ -1,0 +1,123 @@
+# Boot-log capture on the X88 Pro 20 (RK3566)
+
+**Host-only analysis plus one live capture test (2026-12-25): a single warm reboot validated ramoops end to end. No partition was written or flashed.** This page records the log channels available on the unit and the kernel configuration needed to make a *diagnostic* boot observable without a cable. The hardware gate for RAM-booting stays blocked; see [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md).
+
+## Why there is a problem to solve
+
+The unit runs stock Linux 4.19.172 (build #87) and is only reachable over Wi-Fi
+ADB at `192.168.1.173:5555`; `eth0` is DOWN and there is no verified reachable
+UART header. Stock already captures post-panic output, but it cannot *start* a
+diagnostic kernel and cannot stream logs while one runs:
+
+| Capability | Stock 4.19 config | Needed for |
+|---|---|---|
+| `CONFIG_PSTORE*` / ramoops | present and bound | reading the console tail after the next warm boot |
+| `CONFIG_NETCONSOLE` | *not set* | streaming printk over UDP |
+| `CONFIG_KEXEC` | *not set* | ADB-only soft RAM boot of a diagnostic Image |
+
+Facts and evidence for each row are in
+[LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md).
+
+## Live validation (2026-12-25) — PASS
+
+On the real unit, with the BCB clean:
+
+1. `printf 'NEXUS-PMSG-PROBE-20261225-A1' > /dev/pmsg0` (wrote to the pmsg ramoops channel).
+2. `adb reboot`; the box came back in ~18 s with a new boot ID and `sys.boot_completed=1`.
+3. `/sys/fs/pstore/` contained:
+
+| File | Size | Observed |
+|---|---|---|
+| `console-ramoops-0` | 390,400 B | complete 3,672-line log of the *previous* boot, from `[0.000000] Booting Linux…` to `reboot: Restarting system with command 'shell'` |
+| `pmsg-ramoops-0` | 262,132 B | `grep -a NEXUS-PMSG-PROBE /sys/fs/pstore/pmsg-ramoops-0` matches the marker |
+
+Captured log highlights: `Memory: 5785448K/6010880K available`,
+`console [pstore-1] enabled`, `pstore: Registered ramoops as persistent
+store backend`, `ramoops: attached 0xf0000@0x110000, ecc: 0/0`.
+
+Post-reboot hashes of `boot`, `misc`, `uboot`, `recovery` all matched the
+backups and BCB at `misc+0x4000` was still 32 zero bytes, so the test wrote
+nothing persistent. Copies of the pstore files stay in the owner-private
+snapshot (`~/nexus-review/live/pstore-test/`), not in the repo (they contain
+the serial).
+
+Practical notes:
+- After a reboot adbd comes back as `uid=2000(shell)`; run `adb root` before
+  block-device reads. Pstore files are readable as shell via group `log`.
+- A clean warm reboot therefore captures the full console log of the run
+  that just ended — enough to see a diagnostic boot's output *if the board
+  returns to Android*. Cold power-cycle persistence is still unverified.
+
+To reproduce on any later boot attempt:
+
+```bash
+adb -s 192.168.1.173:5555 shell 'ls -la /sys/fs/pstore/'
+adb -s 192.168.1.173:5555 shell 'grep -a nexus-diag-boot /sys/fs/pstore/console-ramoops-0'
+adb -s 192.168.1.173:5555 pull /sys/fs/pstore/console-ramoops-0 ./
+```
+
+## Diagnostic kernel config additions
+
+The change is a single host-side Kconfig fragment plus a dry-merge validator.
+It is applied to the **stock 4.19 `.config`**, not to the 6.1 Hardkernel
+experiment tree (that profile is `kernel/configs/diagnostic.config`).
+
+| Item | Path |
+|---|---|
+| Fragment | `kernel/configs/diagnostic-boot-4.19.config` |
+| Dry merge / validator | `scripts/build/diagnostic-boot-config.sh` |
+| Symbol checker | `scripts/build/check-diagnostic-boot-config.py` |
+| Regression tests | `tests/build/test_diagnostic_boot_config.py` |
+
+### Enabled symbols and why
+
+| Symbol | Value | Why |
+|---|---|---|
+| `CONFIG_KEXEC` | `y` | The only change that reaches userspace: `kexec_load` becomes a `CAP_SYS_BOOT` syscall so ADB can load a diagnostic Image into RAM without flashing. |
+| `CONFIG_NETCONSOLE` | `y` | Sends printk to a UDP collector, the only way to see a diagnostic boot that never returns to Android. |
+| `CONFIG_PSTORE` | `y` | ramoops backing store, already present in stock; pinned so it cannot drift. |
+| `CONFIG_PSTORE_RAM` | `y` | Reserved-RAM backend (`ramoops@110000`, `0x110000`+`0xF0000`). |
+| `CONFIG_PSTORE_CONSOLE` | `y` | Copies the console tail into ramoops on oops/panic, surfacing as `console-ramoops-0`. |
+| `CONFIG_PSTORE_PMSG` | `y` | Keeps the userspace pmsg channel available after reboot. |
+| `CONFIG_PSTORE_DEFLATE_COMPRESS` | `y` | Already in use; retains compressed records. |
+| `CONFIG_SECURITY_DMESG_RESTRICT` | `y` | Stock leaves it off; the validator requires it so the diagnostic kernel does not expose the ring buffer to unprivileged apps. |
+
+The ramoops `dump_oops=1` parameter is provided by the DT node, and the
+validator also accepts it as a `--cmdline '… dump_oops=1'` boot argument for a
+diagnostic init that supplies its own bootargs.
+
+### Symbols that cannot be set on this hybrid 4.19 arm64 kernel
+
+These are deliberately **not** in the fragment. Listing them makes
+`merge_config.sh` warn and the resolved config omits them.
+
+| Symbol | Status on 4.19.172 arm64 | Consequence |
+|---|---|---|
+| `CONFIG_KEXEC_FILE` | no arm64 prompt on this tree | Only the legacy `kexec_load` ABI is available; the `kexec_file_load` + signed-Image path is unavailable. |
+| `CONFIG_KEXEC_VERIFY_SIG` | x86-only Kconfig | The kernel cannot signature-check a diagnostic Image; the packer and operator are the only gate. |
+| `CONFIG_CRASH_DUMP` | x86 kdump path | Pinned **off**: a `crashkernel=` reserve would collide with ramoops, CMA and the DRM logo carveout. arm64 selects `KEXEC_EVENTS`/`CRASH_CORE` itself. |
+| `CONFIG_NETCONSOLE_DYNAMIC` | available | Pinned **off**: configfs/netconsole would let Android root redirect kernel logs to any LAN host at runtime. The static `netconsole=` boot argument is enough for one run. |
+
+## Running the dry merge
+
+No kernel build is required for `verify`; `configure` needs the 4.19 source tree
+for `scripts/kconfig` but still runs `olddefconfig` only, never a compile.
+
+```bash
+# Validate an already merged .config (no kernel tree needed).
+bash scripts/build/diagnostic-boot-config.sh verify /path/to/merged/.config \
+  --cmdline 'console=ttyFIQ0 dump_oops=1'
+
+# Dry merge against a resolved stock config in a temporary output directory.
+bash scripts/build/diagnostic-boot-config.sh configure \
+  "$HOME/nexus/kernel-rk-4.19" /path/to/stock-4.19.config
+
+# Regression tests.
+python3 -B tests/build/test_diagnostic_boot_config.py
+```
+
+Expect `DIAGNOSTIC_BOOT_CONFIG_OK` and a list ending in
+`CONFIG_PSTORE_CONSOLE=y`. A missing symbol exits non-zero with
+`CONFIG_X: expected y, got …`. `configure` never writes the kernel source tree.
+Do not commit a merged `.config`, and do not treat a passing merge as
+authorization to boot anything.
