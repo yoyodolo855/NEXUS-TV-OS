@@ -48,7 +48,7 @@ bash scripts/build/smoke-packed.sh "$KERNEL" "$LAB" "$OUT/arch/arm64/boot/Image"
 ```
 
 The resolved config must omit block devices, MMC, MTD, USB, PCI, networking,
-modules, vendor storage, pstore and watchdog support, retain serial consoles,
+modules, vendor storage, pstore, watchdog and kexec, retain serial consoles,
 initramfs support and hardening, and specify empty built-in boot arguments and
 initramfs source. Parent dependencies can hide disabled Kconfig symbols. The
 existing Python checker rejects duplicate declarations and enabled children;
