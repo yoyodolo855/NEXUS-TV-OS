@@ -1,6 +1,6 @@
 # Build host requirements
 
-The TV box is the target. AntiGem builds lightweight app components locally using its Ubuntu JDK ([launcher test](../../launcher/README.md)). The VM handles kernel and driver builds. The requirements below apply to a full Android platform build (ADR-005).
+The TV box is the target. The developer workstation builds lightweight app components locally using its Ubuntu JDK ([launcher test](../../launcher/README.md)). The VM handles kernel and driver builds. The requirements below apply to a full Android platform build (ADR-005).
 
 | Item | Minimum (official AOSP) | Recommended |
 |---|---|---|

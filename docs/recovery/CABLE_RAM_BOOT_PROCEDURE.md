@@ -37,7 +37,7 @@ Satisfy all of these **before** choosing a route. If any one fails, stop.
 
 ## 2. The "misc must be clean" gate — corrected definition
 
-The original task brief said "confirm dd of `misc` is all zeros." **That literal check fails and is the wrong check** (LIVE_HARDWARE_STATE.md now records the corrected gate). Measured from the saved images (2026-12-24):
+An earlier version of this check tested that `dd` of `misc` was all zeros. **That literal test fails and is the wrong test** (LIVE_HARDWARE_STATE.md records the corrected gate). Measured from the saved images (2026-12-24):
 
 - `misc.bin.orig` SHA-256 `c2ab9340…e1ee` and `misc.after` SHA-256 `709be7d58cda…a1` are **not** all-zero images.
 - The **current live** `misc` (`709be7d5…a1`) has **105 non-zero bytes**, all in a metadata struct near offset `0x800` (starts `00 41 42 30 01` = `\x00AB0\x01`, i.e. bootloader/AVB slot metadata). These bytes are **not** a boot command and do not redirect the next boot.

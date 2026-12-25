@@ -25,7 +25,7 @@ and `/memreserve/` entries are post-fixup. `dtc` 1.8.1 was used for inspection
 only; nothing was written back to the device. The repo DTB is built from source
 by `cpp` + `dtc 1.7.0 -@`; it is a host artifact and has not been booted.
 
-A correction to the earlier draft of this page: the repo DTS is not standalone.
+The repo DTS is not standalone.
 It includes `rk3566.dtsi` and `rk3568-android.dtsi` from the pinned 6.1 tree, and
 those files supply `/chosen`, `/aliases`, `fiq-debugger`, the
 `reserved-memory` container (`linux,cma`, `ramoops`) and the two labels
@@ -237,7 +237,7 @@ labels and compiles the board file without an unresolved-label failure.
 
 ### 2.1 DRAM size — the 8 GB claim is contradicted by the live map
 
-The task brief says "8GB DRAM". The live data does **not** support that. Summing the
+An earlier assumption reported 8 GB of DRAM. The live data does **not** support that. Summing the
 three banks gives `0x16ee00000` = **5.732 GiB usable / 6.0 GiB physical**, with the top of
 DRAM at `0x1_8000_0000`. Live `/proc/meminfo` (`MemTotal` 7,887,496 kB) exceeds
 managed RAM by exactly 2,097,152 kB because the vendor accounting double-counts

@@ -2,7 +2,7 @@
 
 **Status: analysis + procedure. NOT executed, NOT authorized by this document.**
 
-> **Correction notice.** An earlier revision of this page assumed
+> **Revision note.** An earlier revision of this page assumed
 > `fastboot boot layout.img` would place the kernel, ramdisk and DTB at the
 > addresses declared in the Android v2 header (`0x10008000`, `0x11000000`,
 > `0x10f00000`, `0x11f00000`). **That is wrong for this board's U-Boot** and

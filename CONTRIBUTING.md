@@ -4,7 +4,7 @@
 
 - Read the [engineering policy](docs/project/ENGINEERING_POLICY.md) (device safety, evidence, licensing) and [SECURITY.md](SECURITY.md).
 - Check [PROJECT_STATUS.md](PROJECT_STATUS.md) and [ROADMAP.md](ROADMAP.md) for the current phase and open work.
-- Before each work package, inspect the relevant installed skills and plugins. Record the language choice and why it fits the component's performance, responsiveness, security and platform boundary.
+- Before each work package, review the reference material that applies to it and record the language choice, explaining why it fits the component's performance, responsiveness, security and platform boundary.
 
 ## Branches and commits
 

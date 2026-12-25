@@ -86,17 +86,18 @@ bootloader rewrites. This preference extends beyond maintenance and security.
   plan, licensing review and a fallback or migration boundary. A faster
   language alone is not evidence of better performance; measure it on the
   target or a clearly identified emulator.
-- At the start of each work package, inspect the installed skills and plugins
-  and use the suitable ones for architecture, security, implementation,
-  accessibility, testing, performance and documentation. Skills and plugins
-  guide the work; they do not replace source review, tests or hardware evidence.
+- At the start of each work package, review the reference material and checklists
+  that apply to it. Documentation and tooling guide the work; they do not
+  replace source review, tests or hardware evidence.
 
-For owner-authorized parallel work, use VM build time for independent tasks.
-Assign separate files to each worker and review the combined changes before
-pushing. Use lighter effort for lookups and deeper review for boot, integrity,
-security and ABI decisions. Check available skills, integrations and model costs
-within the approved budget. Keep device operations, release authority and
-private evidence out of unattended jobs. Never duplicate a running build.
+### Parallel and background work
+
+Independent tasks may run in parallel on the build host. Assign separate files
+to each worker and review the combined changes before pushing. Reserve the
+deepest review for boot, integrity, security and ABI decisions. Keep device
+operations, release authority and private evidence out of unattended jobs.
+Never duplicate a running build, and never run more than two compile jobs on
+the shared host.
 
 ## 5. Proprietary binaries
 

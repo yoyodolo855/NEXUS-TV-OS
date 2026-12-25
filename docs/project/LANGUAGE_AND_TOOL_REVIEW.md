@@ -18,7 +18,7 @@ Use this short review for each new project component or substantial refactor.
 | Kotlin/Java | Android framework and UI contracts | Runtime overhead or JNI boundary | |
 | Python/shell | Orchestration and offline analysis | Not suitable for privileged long-running services | |
 
-## Tool and skill review
+## Tooling review
 
 - Relevant installed skills:
 - Relevant plugins or integrations:

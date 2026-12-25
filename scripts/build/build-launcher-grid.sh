@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AntiGem only: unsigned test artifact, no device or release key access.
+# Local build only: unsigned test artifact, no device or release key access.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 tools=$HOME/.cache/nexus-android
