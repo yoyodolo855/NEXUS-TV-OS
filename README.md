@@ -30,8 +30,8 @@ Other X88 Pro 20 units ship with different RAM and Wi-Fi parts. Only the unit ab
 
 - Hardware research: most components CONFIRMED from the device; see [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - A full backup of the stock eMMC was taken and verified on 2026-12-22. The restore procedure is NOT TESTED.
-- The Android 14 kernel (6.1) compiles on the build server. A board device tree draft compiles. Boot is NOT TESTED.
-- No bootloader, Android build, launcher or image exists yet.
+- The Rockchip 6.1 kernel (Hardkernel Android 14 BSP) compiles on the build server; the host-only diagnostic profile reaches PID 1 and IDLE under QEMU. A board device tree draft compiles. Physical boot is NOT TESTED.
+- No bootable image, bootloader or Android platform build exists yet. A minimal launcher APK compiles offline but is untested on a device.
 
 Development is done without a desktop PC; builds run on a remote Linux build server.
 

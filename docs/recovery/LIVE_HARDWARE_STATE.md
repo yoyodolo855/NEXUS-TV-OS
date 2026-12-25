@@ -94,8 +94,9 @@ CONFIG_PSTORE_DEFLATE_COMPRESS=y
   diagnostic kernel must enable `CONFIG_PSTORE_CONSOLE` and the device must be
   **warm rebooted** — then read `console-ramoops-0` via ADB after Android
   returns. A truly headless bringup that never returns to Android needs serial,
-  or a diagnostic kernel with `CONFIG_NETCONSOLE` (not built today) and
-  `eth0` up.
+  or a diagnostic kernel with `CONFIG_NETCONSOLE` and `eth0` up. The host-only
+  6.1 diagnostic profile enables `CONFIG_NETCONSOLE` and `CONFIG_KEXEC` (plus
+  PSTORE/ramoops), but has only run under QEMU, never on this unit.
 
 ## Live ramoops validation (2026-12-25)
 
