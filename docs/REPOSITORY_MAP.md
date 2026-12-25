@@ -177,6 +177,7 @@ Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
 |---|---|
 | `frame-pacing-snapshot.sh` | Read-only SurfaceFlinger counter snapshot |
 | `check_markdown_links.py` | Every relative link and anchor resolves |
+| `check_repository_map.py` | Every tracked file is described by this page |
 
 ## `tests/`
 
