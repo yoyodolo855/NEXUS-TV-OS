@@ -264,3 +264,19 @@ reproducibility remains unverified.
 - The first version of the tool hashed the `.gz` container rather than the
   decompressed region and therefore refused the real backup; the run caught it
   and the check now matches the manifest's definition.
+
+- **Self-recovery design flaw found and corrected.** The diagnostic init panics
+  after a bounded idle so a failed boot returns on its own. Checking how that
+  reset is issued showed a gap: on arm64 `psci_sys_reset` calls the *cold*
+  `SYSTEM_RESET` unless `reboot_mode` is warm or soft, and `panic_reboot_mode`
+  defaults to `REBOOT_UNDEFINED`. A cold reset would discard the ramoops record —
+  exactly the evidence the panic was meant to preserve. The kernel does provide
+  the control: `reboot=panic_warm` sets `panic_reboot_mode`, which `panic.c`
+  applies to `reboot_mode` before `emergency_restart()`
+  (`kernel/reboot.c`, `kernel/panic.c`).
+- **QEMU check.** With `panic=5 reboot=panic_warm` the current artifact prints
+  `NEXUS_DIAG_TREE present=absent` at 2.4 s, panics at 62.9 s and logs
+  `Rebooting in 5 seconds..`; ramdisk `933e6276…` unchanged. QEMU's `virt`
+  machine does not exercise the PSCI reset path this board uses, so the boot
+  argument is accepted and the sequence is right, but whether this SoC honours
+  `SYSTEM_RESET2(SYSTEM_WARM_RESET)` remains **NOT TESTED**.

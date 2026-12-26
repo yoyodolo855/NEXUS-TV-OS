@@ -244,3 +244,23 @@ Expect `DIAGNOSTIC_BOOT_CONFIG_OK` and a list ending in
 `CONFIG_X: expected y, got …`. `configure` never writes the kernel source tree.
 Do not commit a merged `.config`, and do not treat a passing merge as
 authorization to boot anything.
+
+### Warm reset after a failed diagnostic boot
+
+The diagnostic init panics after a bounded idle so a failed run returns to the
+normal boot path on its own. On arm64 the reset type matters: `psci_sys_reset`
+issues `SYSTEM_RESET2(SYSTEM_WARM_RESET)` only when `reboot_mode` is `warm` or
+`soft`, and otherwise falls back to the cold `SYSTEM_RESET`. `panic_reboot_mode`
+starts as `REBOOT_UNDEFINED`, so a plain `panic=` produces a **cold** reset and
+the ramoops record is not guaranteed to survive.
+
+Add `reboot=panic_warm` to the diagnostic command line so the panic path
+requests a warm reset. That parameter sets `panic_reboot_mode`, which
+`panic()` copies into `reboot_mode` before `emergency_restart()`
+(`kernel/reboot.c` `reboot_setup`, `kernel/panic.c`).
+
+Status: the sequence is verified in QEMU (`NEXUS_DIAG_TREE`, panic at ~63 s,
+`Rebooting in 5 seconds..`). Whether this SoC implements
+`SYSTEM_RESET2(SYSTEM_WARM_RESET)` is **NOT TESTED**; if it does not, the reset is
+cold and cold persistence of ramoops remains the unverified assumption it
+already was.
