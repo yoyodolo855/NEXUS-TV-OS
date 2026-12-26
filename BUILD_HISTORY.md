@@ -104,3 +104,21 @@ reproducibility remains unverified.
   established that `lunch aosp_arm64 && m` is not cheaper than `m droid`
   (Soong resolves the full graph), so there is no small-tree Android build.
   Recorded in [PLATFORM_BRINGUP.md](docs/android/PLATFORM_BRINGUP.md#31-a-smaller-build-target-does-not-reduce-the-tree).
+
+- **Loader address question answered from the live partition (no console).** The
+  `uboot` partition was read over root ADB; the first payload hashes to
+  `18481342…333c6f`, identical to the audited copy. Disassembling the compiled
+  `boot_android` handler (`0xa08580`, reached from the command table row at
+  `0xb1ce20`) shows it reads **`kernel_addr_r`**, not `android_addr_r`, and
+  rounds the value **down to a 2 MiB boundary** (`and x20, x0,
+  #0xfffffffffff80000`), falling back to `0x00c00800` when unset. So
+  `kernel_addr_r=0x00a80000` places the kernel at `0x00a00000`.
+- **Placement screen result changes.** The diagnostic kernel at `0x00a00000`
+  spans `0x00a00000-0x02c2a008`, inside bank 1, clear of the staging buffers,
+  CMA, logo/LUT and the bank holes; the ramdisk and DTB land in their own
+  staging slots by design. `check-boot-memory.py` with the real values returns
+  **ENV PLACEMENT CLEAN** (exit 0). The previous BLOCKED result came from
+  screening the header address `0x10008000`, which this code path never reads.
+- **What remains unproven:** whether the loader accepts an image of this size at
+  that base, and whether the board returns to Android after a failed run. Both
+  need a hardware attempt, not more static analysis.

@@ -289,3 +289,61 @@ Fastboot `boot` boot-mode write (`0xa84c20`):
   a84c48: str  w0, [x1]
   a84c54: b    0xa4c158
 ```
+
+## `boot_android` disassembly (2026-12-26, read from the live partition)
+
+Saturday 2026-12-26: the `uboot` partition was read over root ADB and its first
+payload at byte `3584` (length `1185968`) hashed to
+`18481342b0aff97e0a1014a18765a03b33fb640af184b8c3f0a2668145333c6f`, identical
+to the copy audited above. The live loader is therefore the analysed binary.
+
+The compiled `boot_android` command is found through the command table row at
+`0xb1ce20` (name `0xaebfae`, handler `0xa08580`). Its disassembly settles the
+question that this page previously left UNKNOWN.
+
+```
+a085ec: adrp x0, 0xadb000
+a085f0: add  x0, x0, #0x550        ; "kernel_addr_r"
+a085f4: bl   0xa15978              ; env_get("kernel_addr_r")
+a085f8: cbz  x0, 0xa08644          ; unset -> fallback below
+a085fc: mov  w2, #0x10
+a08600: mov  x1, #0x0
+a08604: bl   0xab5030              ; simple_strtoull(value, NULL, 16)
+a08608: and  x20, x0, #0xfffffffffff80000   ; round DOWN to 2 MiB
+...
+a08644: mov  x0, #0x800
+a08648: movk x0, #0xc0, lsl #16    ; 0x00c00800, the fallback base
+a0864c: b    0xa08608              ; also rounded down
+...
+a08650: mov  x1, x20
+a08654: bl   0xa29d04              ; load the Android image at that base
+```
+
+Findings, each CONFIRMED from the disassembly:
+
+1. **`boot_android` reads `kernel_addr_r`, not `android_addr_r`.** The
+   `android_addr_r` name that appears once in the payload is used only by the
+   `bootm` Android loader examined earlier. The normal boot path this board
+   actually runs (`bootcmd=boot_fit;boot_android ${devtype} ${devnum}`) uses
+   `kernel_addr_r`.
+2. **The base is rounded down to a 2 MiB boundary**, which satisfies the ARM64
+   `text_offset` alignment rule for a relocatable `text_offset=0` image.
+3. **`kernel_addr_r=0x00a80000` rounds to `0x00a00000`**, and the unset
+   fallback `0x00c00800` rounds to `0x00c00000`.
+
+Consequences for the diagnostic kernel:
+
+| Placement | Kernel span | Verdict |
+|---|---|---|
+| `kernel_addr_r` present, `0x00a80000` -> `0x00a00000` | `0x00a00000`-`0x02c2a008` | Fits bank 1 (`0x00200000`-`0x083fffff`) and avoids the staging buffers, CMA and both bank holes. |
+| `kernel_addr_r` unset -> `0x00c00000` | `0x00c00000`-`0x02e2a008` | Same bank, still clear of everything reserved. |
+
+The stock 31,318,024-byte kernel at `0x00a00000` ends at `0x027de008`, also
+clear. The earlier "blocked" result came from screening the **header** address
+`0x10008000`, which this path never reads.
+
+**This reduces, but does not close, gate 6.** Placement is now understood from
+the loader's own code. Still unproven: whether the loader accepts an image of
+this size at that base (reservation, relocation and `bootm`-versus-`boot_android`
+component handling), and whether the board returns to Android after a failed
+run. Those need a hardware attempt, not more static analysis.
