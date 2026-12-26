@@ -38,8 +38,13 @@ def verify(image, kernel, ramdisk, dtb):
     fields = struct.unpack_from('<9I', image, 8)
     kernel_addr, ramdisk_addr, second_addr = fields[1], fields[3], fields[5]
     tags_addr = fields[6]
-    # Read the extended v2 block with the same native-aligned layout the writer
-    # uses: Q at 1632, I at 1644, Q at 1652.
+    # Boot image header v2 is declared __attribute__((packed)) in AOSP bootimg.h, so its
+    # extended block has no interior padding: recovery_dtbo_size(I)@1632,
+    # recovery_dtbo_offset(Q)@1636, header_size(I)@1644, dtb_size(I)@1648, dtb_addr(Q)@1652.
+    # '<IQIIQ' from 1632 lays those five fields out with no padding, which is the packed
+    # form. A native-aligned C struct would instead put dtb_addr at 1656 and header_size at
+    # 1648; such an image fails the header_size==1660 geometry check downstream rather than
+    # being misread.
     _, _, _, _, dtb_addr = struct.unpack_from('<IQIIQ', image, 1632)
     header = bytearray(PAGE)
     struct.pack_into('<8s10I', header, 0, b'ANDROID!', len(kernel), kernel_addr,

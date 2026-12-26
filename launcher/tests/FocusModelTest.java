@@ -30,6 +30,7 @@ public final class FocusModelTest {
         run("RTL mirroring (CLAMP and WRAP)", FocusModelTest::rtlMirroring);
         run("focus memory and column restore", FocusModelTest::focusMemory);
         run("grid refresh via update", FocusModelTest::updateAndRetained);
+        run("refresh in short row, wrap shapes", FocusModelTest::refreshAndEdgeShapes);
         run("empty catalog", FocusModelTest::emptyCatalog);
         run("single tile", FocusModelTest::singleTile);
         run("degenerate 10x1 and 1x10", FocusModelTest::degenerateGrids);
@@ -318,6 +319,59 @@ public final class FocusModelTest {
         eq(0, model.column(), "column after focus first");
     }
 
+    /**
+     * Cases the drop-in suites above do not reach: a refresh while focus sits in a short row,
+     * a wrap in a single-column grid, and a grid whose count exactly equals the column count.
+     * These pin the {@link FocusModel} contract for update() and for the degenerate shapes a
+     * one-shot catalogue query can produce.
+     */
+    private static void refreshAndEdgeShapes() {
+        // Focus memory must be re-derived from the landed tile after update(-1), even when
+        // the tile focus ends on sits in a short row (remembered column shortened to 1).
+        FocusModel shorted = grid(10, 4, WrapPolicy.CLAMP, false, 7);
+        eq(9, shorted.move(Direction.DOWN), "down from 7 clamps onto the short row");
+        eq(9, shorted.update(10, 4, -1), "refresh keeps the index");
+        eq(5, shorted.move(Direction.UP), "refresh re-derives column 1 from tile 9");
+
+        // Columns changing on update re-derives row and column from the retained tile.
+        FocusModel widened = grid(10, 4, WrapPolicy.CLAMP, false, 9);
+        eq(9, widened.update(10, 3, 9), "retained tile survives a column change");
+        eq(3, widened.row(), "row recomputed after widening the rows");
+        eq(0, widened.column(), "column recomputed after widening the rows");
+        eq(9, widened.move(Direction.DOWN), "down on the last row clamps in place");
+
+        // A column count change with no retained tile still re-derives the column.
+        FocusModel cold = grid(10, 4, WrapPolicy.CLAMP, false, 7);
+        eq(7, cold.update(10, 2, -1), "index kept with no retained tile");
+        eq(1, cold.column(), "column re-derived for two columns");
+        eq(9, cold.move(Direction.DOWN), "down onto the last row keeps column 1");
+
+        // Wrap in a single-column grid: LEFT and RIGHT never leave the row (each is its own
+        // one-tile row), so they are no-ops even under WRAP; only UP and DOWN wrap.
+        FocusModel oneColumn = grid(5, 1, WrapPolicy.WRAP, false, 2);
+        eq(2, oneColumn.move(Direction.LEFT), "single-column LEFT is a no-op");
+        eq(2, oneColumn.move(Direction.RIGHT), "single-column RIGHT is a no-op");
+        eq(1, oneColumn.move(Direction.UP), "single-column UP steps up a row");
+        eq(2, oneColumn.move(Direction.DOWN), "single-column DOWN steps back");
+        eq(4, grid(5, 1, WrapPolicy.WRAP, false, 0).move(Direction.UP),
+            "single-column UP wraps inside the grid to the last row");
+        eq(1, grid(5, 1, WrapPolicy.WRAP, false, 0).move(Direction.DOWN),
+            "single-column DOWN moves to row 1, not out of the grid");
+
+        // Count exactly equal to columns: a single full row. Vertical moves stay put.
+        FocusModel exact = grid(4, 4, WrapPolicy.WRAP, false, 0);
+        eq(1, exact.rowCount(), "four tiles in four columns is one row");
+        eq(0, exact.move(Direction.DOWN), "single full row DOWN is a no-op under WRAP");
+        eq(0, exact.move(Direction.UP), "single full row UP is a no-op under WRAP");
+        eq(3, exact.move(Direction.LEFT), "single full row LEFT wraps to the last tile");
+
+        // Count one short of the next row edge (the near-miss of the case above).
+        FocusModel nearExact = grid(7, 4, WrapPolicy.CLAMP, false, 6);
+        eq(2, nearExact.rowCount(), "seven tiles in four columns is two rows");
+        eq(3, nearExact.rowSize(1), "the second row holds the remainder");
+        eq(2, nearExact.move(Direction.UP), "up from the short row keeps column 2");
+    }
+
     private static void emptyCatalog() {
         FocusModel model = new FocusModel(4, WrapPolicy.CLAMP, false);
         eq(-1, model.update(0, 4, -1), "empty grid has no focus");
@@ -567,11 +621,17 @@ public final class FocusModelTest {
     }
 
     /**
-     * Independent reference implementation of the documented focus rules.
+     * Reference implementation of the documented focus rules.
      *
-     * <p>It is written from the specification prose, not from the model code, so a divergence
-     * means one of the two disagrees with the documentation. State is a plain `int[]`: the
-     * current tile and the remembered column. This is the oracle the model is checked against.
+     * <p><strong>Caveat on independence:</strong> this oracle is a near line-for-line rework
+     * of {@code FocusModel.move} — the same row/column arithmetic, the same
+     * {@code Math.min(remembered, targetLength - 1)} clamp and the same wrap branches — so a
+     * conceptual mistake made in both would cancel out and go unseen here. Its value is
+     * catching transcription slips between the two copies and pinning long key sequences;
+     * the genuinely independent checks are {@link #exhaustiveInvariants} (range and
+     * row/column invariants written without reference to the model) and the hand-computed
+     * tables in the per-suite tests above. State is the current tile and the remembered
+     * column. This is the oracle the model is checked against.
      */
     private static final class Oracle {
         private final int count;

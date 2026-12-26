@@ -12,6 +12,13 @@ platform adapters. Existing shell probes collect data; adding a resident daemon,
 JNI, or modifying kernel drivers is unnecessary. No third-party dependencies.
 Run `rustc --edition=2021 --test lib.rs -o <temporary-path>` and execute that
 binary. Android.bp is an unregistered Soong candidate, pending platform builds.
+There is deliberately no `Cargo.toml`: the crate has no dependencies, is built by
+`rustc` directly here, and is registered for Android through `Android.bp`. Lint
+it with the same tools instead: `rustfmt --edition 2021 --check` over every
+`.rs` file and `clippy-driver --edition 2021 --crate-type lib --crate-name
+nexus_performance -D warnings lib.rs` (see `.github/workflows/static-checks.yml`).
+`inspect.rs` (the `std` stdin adapter) is a separate binary crate and is built
+with `rustc -D warnings`, so it is build-checked rather than clippy-checked.
 Use the existing manual review if counters are missing. No limits are applied
 to a device. Test budget: constant work per sample, no polling or storage.
 

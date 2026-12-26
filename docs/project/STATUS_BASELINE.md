@@ -11,9 +11,11 @@ Read-only. It collects, in order:
 1. `git log --oneline -1` and `git log --since='24 hours ago' --oneline | wc -l`
    — head commit and churn.
 2. `python3 -B -m unittest discover -s tests/build|host|product|recovery -p 'test_*.py'`
-   — Python suite counts. `tests/signing` needs a compiled Rust binary as
-   `argv[1]` and is run by CI, so a local run of that directory is expected to
-   error; that is a harness artifact, not a failure.
+   — Python suite counts. `tests/signing` holds a Rust-binary test: run
+   directly it needs the built `nexus-artifact-guard` as `argv[1]`; under
+   `discover` it uses a `target/` build if one exists and otherwise skips with
+   that instruction instead of erroring. The authoritative run is the CI step
+   that passes the release binary to `tests/signing/test_artifact_guard.py`.
 3. `proot-distro login ubuntu --bind "$PWD:/nexus" -- bash /nexus/tests/build/test_launcher_core.sh`
    — launcher suites and check count.
 4. `python3 -B scripts/docs/check_markdown_links.py` — link integrity.
