@@ -84,6 +84,7 @@ are supporting pages that each cover one narrow topic and defer to it.
 | [Loader decision tree](recovery/LOADER_DECISION_TREE.md) | Supporting: turns the `printenv` output into an accept / reject decision and lists what must hold before a boot |
 | [Cable procedure](recovery/CABLE_RAM_BOOT_PROCEDURE.md) | Route analysis, operator procedure and prohibited operations |
 | [Failed handoff recovery](recovery/FAILED_HANDOFF_RECOVERY.md) | Operator decision branches for a RAM-boot attempt that goes wrong: before-you-start checklist, symptoms, last resort, accepted risks |
+| [Windows operator guide](recovery/WINDOWS_OPERATOR_GUIDE.md) | Step-by-step evidence collection from a Windows 11 PC: fastboot, ADB, the BCB check, the inventory collector |
 | [Live hardware state](recovery/LIVE_HARDWARE_STATE.md) | Reference set of measured device facts |
 | [Live DT reconciliation](recovery/LIVE_DT_RECONCILIATION.md) | Repo tree versus live tree |
 | [Boot log capture](recovery/BOOT_LOG_CAPTURE.md) | pstore, netconsole and marker reference |

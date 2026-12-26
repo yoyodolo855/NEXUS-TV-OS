@@ -316,3 +316,12 @@ reproducibility remains unverified.
   [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) is the one
   the kernel will receive, subject only to the loader's additions. Reading
   `/proc/cmdline` afterwards remains the confirmation, not the discovery.
+
+- **Operator guide for a Windows host added.** `docs/recovery/WINDOWS_OPERATOR_GUIDE.md`
+  collects the evidence path into one page written for someone who does not use
+  a command line: platform-tools setup, entering the bootloader over the OTG
+  port, a read-only `getvar` set, the bootloader-console branch, the ADB fact
+  set with the recorded baseline to compare against, the BCB check, the
+  inventory collector, and a deliberately narrow recovery test (a warm reboot
+  only). It states which commands write and which are read-only, and lists the
+  five ways an attempt can look broken without being broken.
