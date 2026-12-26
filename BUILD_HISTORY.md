@@ -232,3 +232,21 @@ reproducibility remains unverified.
   repository.
 - Also corrected the Phase 4 row in `ROADMAP.md`, which still described the RAM
   boot as blocked after the loader destination was established.
+
+## 2026-12-26 loader package located in the backup
+
+- **The unit's own loader is in the verified backup.** The `head` region holds an
+  MBR at sector 0, GPT at sector 1, and a Rockchip `RKNS` idblock at sector 64
+  (`0x8000`). The idblock declares one entry of **131,456 bytes (`0x20180`)**
+  spanning `0x8000-0x28180`, with no padding inside that span and nothing after
+  it, so the image is complete and not truncated. Verified twice on the build VM
+  from `head.img.gz` (SHA-256 of the gzip stream `83886cc2…`, of the extracted
+  loader `b23b1e62263cd0cd39eb36fbfe2927a766af7277b61be689083263b09fca3234`).
+- Contents: the `DDR Version V1.06 20210326` banner and `LPDDR4`/`LPDDR4X`
+  strings. The strings do **not** name RK3568 (no `rockchip_rk3568_otp_read`), so
+  the silicon target is not established from them alone; the board does run this
+  loader, which is stronger evidence than the strings.
+- What this changes: the last-resort MaskROM recovery described in
+  [FAILED_HANDOFF_RECOVERY.md](docs/recovery/FAILED_HANDOFF_RECOVERY.md) no longer
+  has "no loader package" as a gap. What remains is that the blob has never been
+  used, and writing it is a persistent operation outside that procedure's scope.

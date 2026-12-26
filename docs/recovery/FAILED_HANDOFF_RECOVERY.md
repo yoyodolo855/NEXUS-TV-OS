@@ -666,14 +666,26 @@ Recorded here so that no later reader assumes these were covered.
    [RAM_BOOT_READINESS.md § Diagnostic console](RAM_BOOT_READINESS.md#diagnostic-console-offline-only)).
    Every branch here therefore identifies boot stages from the screen and USB
    identity only. Closing it needs a physical UART measurement.
-2. **No proven loader package.** §7.2 cannot be completed from the repository
-   today: the correct DDR init blob for this board's DRAM is UNKNOWN.
+2. **The loader package is recoverable but has not been exercised.** The unit's
+   own loader sits in the verified backup's `head` region at sector 64 (offset
+   `0x8000`): an `RKNS` idblock declaring one entry of 131,456 bytes
+   (`0x20180`), spanning `0x8000-0x28180`, with no padding inside that span and
+   nothing after it. It contains the `DDR Version V1.06 20210326` string and
+   LPDDR4/4X support strings (but no `rk3568` OTP symbol, so the silicon target
+   is not established from the strings alone), and its payload hashes to
+   `b23b1e62263cd0cd39eb36fbfe2927a766af7277b61be689083263b09fca3234`. This is
+   the blob a `rkdeveloptool db` step would need. **It has never been used**, the
+   DRAM type it was built for is not independently confirmed, and writing it back
+   would be a persistent operation outside this procedure's scope.
 3. **No recorded MaskROM entry method** for this unit.
 4. **No tested cold-power-cycle persistence.** If a handoff fails and the only
    reset is cold, the ramoops record of the run is lost by design and the run
    cannot be classified beyond "the box came back".
-5. **No recorded pre-run identity baseline** (the §6.1 properties have never
-   been captured as a baseline for a run).
+5. **Pre-run identity baseline.** `scripts/device/identity_baseline.py capture`
+   records the §6.1 properties, the kernel identity, the six partition digests and
+   the BCB sector; `compare` reports any difference after an attempt. A baseline
+   was captured for the reference unit on 2026-12-26 and is kept with the private
+   evidence. What remains is that no attempt has yet been run against it.
 6. **No measured power-cycle tolerance** of the stock loader; the limit of two in
    §4.3 is a procedure choice.
 7. **No reset-button semantics.** Warm, cold, or mode entry is not established.
