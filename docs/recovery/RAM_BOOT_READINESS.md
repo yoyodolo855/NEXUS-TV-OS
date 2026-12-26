@@ -19,29 +19,41 @@ Supporting pages, each narrowly scoped:
 
 ## Current status
 
-**BLOCKED · hardware NOT TESTED · 2026-12-25.** No nonpersistent kernel boot
-method is established for this unit. This page authorizes no reboot, transfer,
-probe or write. "Nonpersistent" means no persistent change from mode entry
-through handoff, diagnostic execution, failure and return to stock. A RAM
-transfer alone establishes only where bytes arrived.
+**PARTIALLY RESOLVED · hardware NOT TESTED · 2026-12-26.** The kernel destination
+is now known from the live loader's own code, and the placement screen reports
+CLEAN for it. What remains is not analysis: it is whether the board accepts and
+runs this image, and whether it returns to Android afterwards. This page still
+authorizes no reboot, transfer or write.
 
-Reasons, in order of weight:
+Findings, in order of weight:
 
-1. **The candidate primitive is withdrawn.** `fastboot boot` on this board's
-   U-Boot does not run a transferred image; it arms a reboot
-   (**CONFIRMED**, [audit](UBOOT_LOAD_PATH_AUDIT.md)).
-2. **The kernel destination is unknown.** Placement follows the loader
-   environment, and `android_addr_r` has no default value and no `env_set` cross
-   reference in the stored image (**CONFIRMED absence**, **UNKNOWN** runtime value).
-3. **No physical channel.** No host USB fastboot bridge and no serial console
-   has been available; the unit is reachable only over Wi-Fi ADB, which a mode
-   change drops (**CONFIRMED**).
-4. **No in-kernel fallback.** Stock 4.19.172 has `# CONFIG_KEXEC is not set`
+1. **The kernel destination is known (CONFIRMED).** `boot_android`, the compiled
+   command in this board's `bootcmd`, reads `kernel_addr_r` and rounds it down to
+   a 2 MiB boundary; the unset fallback is `0x00c00800`. With the stored
+   `kernel_addr_r=0x00a80000` the base is therefore **`0x00a00000`**. `android_addr_r`
+   belongs to the separate `bootm` path this board does not take. See
+   [the audit](UBOOT_LOAD_PATH_AUDIT.md#boot_android-disassembly-2026-12-26-read-from-the-live-partition).
+   The blocked result recorded earlier came from screening the v2 header address
+   `0x10008000`, which this code path never reads.
+2. **The placement screens CLEAN (CONFIRMED arithmetic).** The diagnostic kernel
+   at `0x00a00000` spans `0x00a00000-0x02c2a008`, inside bank 1 and clear of the
+   staging buffers, CMA, the logo/LUT reservations and both bank holes. The
+   ramdisk and DTB occupy their own staging slots by design.
+   `check-boot-memory.py --env-addr android_addr_r=0x00a00000 ...` exits 0.
+3. **`fastboot boot` is not the primitive.** On this board it writes a boot-mode
+   marker and resets; it does not run the transferred buffer (**CONFIRMED**).
+   A handoff must go through the normal boot path or an explicit loader command.
+4. **No physical channel yet.** The unit is reachable only over Wi-Fi ADB, which
+   a mode change drops, and no host USB fastboot bridge or serial console has
+   been available (**CONFIRMED**).
+5. **No in-kernel fallback.** Stock 4.19.172 has `# CONFIG_KEXEC is not set`
    (**CONFIRMED** from the live `/proc/config.gz`).
-5. **No placement can be screened yet.** `check-boot-memory.py` exits 1
-   (**UNDETERMINED**) because `android_addr_r` is not known; its literal and
-   reference lines are comparison output only ([§ Offline placement
-   screen](#offline-placement-screen)).
+
+What is genuinely unproven: whether the loader accepts an image of this size at
+`0x00a00000` (reservation, relocation, and the difference between `bootm`
+component handling and `boot_android`), whether the component handoff is complete,
+and whether the board returns to Android after a failed run. Those require one
+hardware attempt.
 
 What did advance on 2026-12-25: one live warm reboot validated stock ramoops
 capture ([BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)); the repo DTB compiles
