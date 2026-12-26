@@ -192,6 +192,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
 | `tests/recovery/` | 3 files, 22 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals) |
+| `tests/device/` | 1 file, 8 tests | Identity baseline capture and comparison against a fake adb (properties, kernel, partitions, BCB) |
 | `tests/security/` | 1 file | Read-only audit of scripts |
 | `tests/signing/` | 3 files, 4+ tests | Artifact guard (takes the compiled binary as the only argument and skips under `discover`; CI runs it directly), detached signing, Wi-Fi module signing |
 | `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, no tracked binaries |
