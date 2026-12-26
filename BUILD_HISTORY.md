@@ -199,3 +199,17 @@ reproducibility remains unverified.
   [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) is
   therefore reproducible from the repository, not just from one working
   directory.
+
+- **Final artifact QEMU smoke PASS.** The 36,413,440-byte handoff layout booted
+  under QEMU from the freshly built ramdisk. Serial markers present:
+  `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`, `NEXUS_DIAG: PID=1 ...` (twice,
+  console and printk), `NEXUS_DIAG: IDLE` (twice), `NEXUS_DIAG_PROOF_BEGIN`/
+  `_END`, `NEXUS_DIAG_RELEASE`, `NEXUS_DIAG_TREE`, `NEXUS_DIAG_PANIC_AFTER_IDLE`,
+  then the designed panic. This exercises the complete artifact, not an
+  intermediate build.
+- **Handoff artifact guard added.** `scripts/build/check_handoff_artifact.py`
+  compares the size and SHA-256 recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) against a
+  supplied file, so a stale or mistyped record fails instead of sending an
+  operator to the wrong image. Seven unit tests cover match, wrong size, same
+  size with a different digest, a missing file and a malformed document.
