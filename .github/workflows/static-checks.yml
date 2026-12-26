@@ -18,13 +18,19 @@ jobs:
           cargo test --locked
           cargo clippy --locked --all-targets --all-features -- -D warnings
           cargo build --frozen --release
+          # Positional binary: the file skips under plain discover and fails
+          # closed here if the binary is missing, so this run proves the target.
           python3 -I -B ../../tests/signing/test_artifact_guard.py target/release/nexus-artifact-guard
       - name: Check shared performance library
         working-directory: platform/performance
         run: |
-          rustfmt --edition 2021 --check lib.rs inspect.rs
+          # No Cargo.toml here on purpose: this crate is a no_std library with
+          # no dependencies, built by rustc directly and registered for Android
+          # through Android.bp. Lint the same files with clippy as a library.
+          rustfmt --edition 2021 --check lib.rs inspect.rs thermal.rs display.rs
           rustc --edition 2021 --crate-type lib --crate-name nexus_performance -D warnings lib.rs -o "$RUNNER_TEMP/libnexus_performance.rlib"
           rustc --edition 2021 -D warnings inspect.rs --extern nexus_performance="$RUNNER_TEMP/libnexus_performance.rlib" -o "$RUNNER_TEMP/inspect"
+          clippy-driver --edition 2021 --crate-type lib --crate-name nexus_performance -D warnings -o "$RUNNER_TEMP/libnexus_performance.rlib" lib.rs
           rustc --edition 2021 --test -D warnings lib.rs -o "$RUNNER_TEMP/performance-tests"
           "$RUNNER_TEMP/performance-tests"
       - name: Run static checks
@@ -40,5 +46,9 @@ jobs:
           for suite in build host product recovery; do
             python3 -B -m unittest discover -s "tests/$suite" -v
           done
+          # Covers the whole signing suite; the artifact guard needs the
+          # compiled binary and skips cleanly without it. The step above is the
+          # run that proves the guard against the release binary.
+          python3 -B -m unittest discover -s tests/signing -v
       - name: Detached signing test (throw-away keys)
         run: sh tests/signing/test_detached_signing.sh

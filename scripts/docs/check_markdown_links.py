@@ -118,6 +118,21 @@ def main(argv):
                 else:
                     dest = os.path.normpath(os.path.join(os.path.dirname(doc), dest))
             if os.path.isdir(dest):
+                if fragment:
+                    # A directory target with a fragment resolves through its
+                    # README.md, and the fragment must then match that file.
+                    # Without a README there is nothing to match against.
+                    readme = os.path.join(dest, "README.md")
+                    if not os.path.isfile(readme):
+                        # Report both facts: the target is a directory, so a
+                        # fragment cannot bind to it, and it has no README.md to
+                        # serve as its page.
+                        broken.append((rel_doc, target,
+                                       "anchor on non-file; directory has no README.md"))
+                        continue
+                    if fragment not in anchors(readme, cache):
+                        broken.append((rel_doc, target, "missing anchor"))
+                    continue
                 dest = os.path.join(dest, "README.md")
                 if not os.path.isfile(dest):
                     broken.append((rel_doc, target, "directory has no README.md"))

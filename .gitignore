@@ -52,3 +52,10 @@ __pycache__/
 
 # Internal engineering notes (kept in a separate private repository)
 /internal/
+
+# Interrupted or manual backup runs must never be tracked
+/boot/
+/x/
+/out-no-serial/
+*.img.gz
+MANIFEST.txt
