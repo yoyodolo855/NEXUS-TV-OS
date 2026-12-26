@@ -119,18 +119,29 @@ bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
 | dtb | `0x0a100000`, 158,571 B |
 | header size / recovery dtbo | 1660 / absent |
 
-**Artifact (rebuilt and re-verified 2026-12-26):** `layout.img`,
-36,411,392 bytes, SHA-256
-`6baba33685400baee4bc7d2e4faee37a12e218eca46909dd7196fc755ff819fc`, packed
-from the diagnostic Image and the diagnostic ramdisk with the `uart2` console
-profile and the `loader` placement. Lab DTB
-`54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d`,
-`resource.img` `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794`.
-Decoded with `unpack_bootimg`: kernel `0x00a00000` / ramdisk `0x0a200000` /
-second `0x01900000` / tags `0x00a00100` / dtb `0x0a100000`.
-`boot-layout-lab.sh` reports `LAYOUT_ONLY_DONE` and every `SHA256SUMS` entry
-verifies. A superseded pack from the same inputs before the `dtb_offset` fix
-declared `0x10100000` instead of `0x0a100000` and must not be used.
+**Artifact (final, rebuilt and verified 2026-12-26):** `layout.img`,
+36,413,440 bytes, SHA-256
+`38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7`, packed
+from the diagnostic Image and the current diagnostic ramdisk with the `uart2`
+console profile and the `loader` placement.
+
+| Input | SHA-256 | Size |
+|---|---|---|
+| diagnostic `Image` | `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` | 35,823,624 B |
+| diagnostic `ramdisk.cpio.gz` | `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c` | 264,653 B |
+| `init` inside it | `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8` | — |
+
+Verification sequence, all passing: `boot-layout-lab.sh` prints
+`LAYOUT_ONLY_DONE` and every `SHA256SUMS` entry checks; `check-boot-memory.py`
+with `--env-addr android_addr_r=0x00a00000 --env-addr ramdisk_addr_r=0x0a200000
+--env-addr fdt_addr_r=0x0a100000` exits 0; `smoke-packed.sh` round-trips all four
+payloads and reaches PID 1 in QEMU. Decoded with `unpack_bootimg`: kernel
+`0x00a00000` / ramdisk `0x0a200000` / second `0x01900000` / tags `0x00a00100` /
+dtb `0x0a100000`.
+
+Superseded artifacts from earlier in the same day (do not use): the
+36,411,392-byte packs before the `dtb_offset` fix, and any pack built from the
+pre-marker init.
 
 **What the declared fields do and do not mean.** `boot_android` takes the kernel
 from `round_down(kernel_addr_r, 2 MiB)`, the ramdisk from `ramdisk_addr_r`, the

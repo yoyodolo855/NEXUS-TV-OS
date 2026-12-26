@@ -167,3 +167,23 @@ reproducibility remains unverified.
   `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. Boot on an
   unmarked tree prints `NEXUS_DIAG_TREE present=absent` with PID 1 and IDLE, so
   the mount works and an absent marker is never read as "second".
+
+- **Kernel Image reproducibility re-tested (resolves a clean-room report).** A
+  clean-room run reported that the diagnostic Image hash depended on the
+  build-output path length. That is not reproducible here: copying the same
+  output tree to `work/p1` (short) and `work/pathlength-different-xyz` (long)
+  and rebuilding with the pinned clang/ccache produced the identical
+  `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` in both
+  cases and in the stored tree. The kernel does pass only
+  `-fmacro-prefix-map=$(srctree)/=` (Makefile:1123) and `CONFIG_DEBUG_INFO=y`,
+  so debug paths are present, but they do not change the Image digest for this
+  configuration. The earlier report's Image difference came from a build that
+  did not complete, not from the path.
+- **Final handoff artifact rebuilt with the current init.** `layout.img`
+  36,413,440 bytes, SHA-256
+  `38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7`, from the
+  diagnostic Image `f6d33417…` and the marker-bearing ramdisk `933e6276…`.
+  `boot-layout-lab.sh` reports `LAYOUT_ONLY_DONE`, `check-boot-memory.py` exits 0
+  with the real loader addresses, and `smoke-packed.sh` round-trips all four
+  payloads and reaches PID 1 in QEMU. Earlier same-day packs are marked
+  superseded in the handoff document.
