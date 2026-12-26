@@ -296,3 +296,23 @@ reproducibility remains unverified.
   `a0af536dd8d8d55b1ea62ccd404c848f319d04a8d85a663224830ffa491193e4`, ramdisk
   unchanged at `933e6276…`, `LAYOUT_ONLY_DONE`, and `check-boot-memory.py`
   reports `ENV PLACEMENT CLEAN` for the loader addresses.
+
+## 2026-12-26 the loader merges the header command line
+
+- **Question answered by measurement, not inference.** Does this board's loader
+  honour the v2 header command line, or replace it? The stock `boot.img` header
+  carries 14 tokens; the live `/proc/cmdline` contains **all 14** plus nine the
+  loader adds (`storagemedia`, `androidboot.mode`, `androidboot.dtb_idx`,
+  `androidboot.serialno`, `earlycon=…`, `androidboot.boot_devices`, …). **Zero
+  header tokens were dropped**, so the packed diagnostic command line is
+  honoured and merged.
+- **Duplicates are harmless.** The loader supplies `earlycon=uart8250,mmio32,0xfe660000`
+  itself, which is byte-identical to the token in the artifact. On a duplicate,
+  `setup_earlycon()` returns `-EALREADY` because `early_con.flags & CON_ENABLED`
+  is already set (`drivers/tty/serial/earlycon.c`), so the first registration
+  wins and the second is ignored. The same token in both places therefore
+  selects the same console either way.
+- **What this changes for the attempt.** The command line recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) is the one
+  the kernel will receive, subject only to the loader's additions. Reading
+  `/proc/cmdline` afterwards remains the confirmation, not the discovery.
