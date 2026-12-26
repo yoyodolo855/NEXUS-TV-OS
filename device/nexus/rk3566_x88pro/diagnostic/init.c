@@ -35,7 +35,9 @@ static int wr_all(int fd, const char *p, size_t n)
 {
     while (n > 0) {
         ssize_t w = write(fd, p, n);
-        if (w < 0)
+        /* A zero-byte return makes no progress; treat it as failure so PID 1
+           cannot spin forever on a device that accepts the call and writes nothing. */
+        if (w <= 0)
             return -1;
         p += (size_t)w;
         n -= (size_t)w;
@@ -78,8 +80,9 @@ static size_t put_ll(char *b, size_t cap, size_t o, long long v)
 {
     char t[24];
     size_t n = 0;
-    unsigned long long u = v < 0 ? (unsigned long long)(-v)
-                                 : (unsigned long long)v;
+    /* Negate in unsigned arithmetic: -LLONG_MIN would otherwise overflow a signed
+       long long (undefined behaviour). */
+    unsigned long long u = v < 0 ? 0ULL - (unsigned long long)v : (unsigned long long)v;
     if (v < 0 && o + 1 < cap)
         b[o++] = '-';
     do {
