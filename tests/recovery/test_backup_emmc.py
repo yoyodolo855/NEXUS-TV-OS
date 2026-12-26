@@ -13,6 +13,7 @@ no real ``adb`` and no network.
 """
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -61,7 +62,7 @@ class BackupTest(unittest.TestCase):
         self.boxsum.write_text('')
         self.log = self.root / 'commands'
         self.log.touch()
-        adb = ADB.format(shell='/bin/sh', log=self.log, boxsum=self.boxsum,
+        adb = ADB.format(shell=shutil.which('bash') or '/bin/bash', log=self.log, boxsum=self.boxsum,
                          image=self.image)
         (self.bin / 'adb').write_text(adb)
         (self.bin / 'adb').chmod(0o755)
