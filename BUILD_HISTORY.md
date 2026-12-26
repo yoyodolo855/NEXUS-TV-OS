@@ -1,35 +1,48 @@
 # Build history
 
-## 2026-12-24 host checks
+Summary page. The chronological record of every build, measurement and host
+experiment lives in the [build ledger](docs/kernel/BUILD_LEDGER.md); this page
+keeps the current state and the artifact tables.
 
-- `configure-x88.sh` PASS on Hardkernel `3d9a2eac`: exact-unit Bifrost + hardening `.config` SHA-256 `65270243db6fce05599b5edbf35822b370a18d0848591ae4c97d423f99a81f8c`. Unhardened G52 configuration correctly rejected on 19 settings. Configuration only; no linked hardened kernel yet.
-- `test_wifi_modules.sh` PASS: four existing unsigned baseline rtw88 modules signed as temporary copies. All original payloads compared byte-for-byte; four valid signatures accepted and four altered payloads rejected offline. Kernel trust and module loading untested.
-- [Early boot investigation](docs/hardware/BOOT_CHAIN_ANALYSIS.md#stored-loader-evidence-2026-12-24): both stock FIT copies identical, all 12 component SHA-256 checks passed. No device access.
+| What | Where |
+|---|---|
+| Chronological build and measurement entries (47 bullets, 14 table rows at split time) | [docs/kernel/BUILD_LEDGER.md](docs/kernel/BUILD_LEDGER.md) |
+| Dated recovery measurements (device reads, ramoops, USB, DTB) | [docs/recovery/EVIDENCE_LOG.md](docs/recovery/EVIDENCE_LOG.md) |
+| RAM-boot gate status and loader facts | [docs/recovery/RAM_BOOT_READINESS.md](docs/recovery/RAM_BOOT_READINESS.md) |
+| Product build profiles | [Build scripts](scripts/build/README.md), [kernel configs](kernel/README.md) |
 
-- `check-g52.sh` PASS: isolated Bifrost GPU archive contains `mali_kbase_core_linux.o` (g29p1-12eac0) and `platform/rk/mali_kbase_config_rk.o`. Resolved config SHA-256 `0e44acd877e5aa07cb9d5d07e650cb206f93675df4abec83411fc9864c7e8b0c`. Full kernel linkage, EGL/GLES pairing and device rendering remain untested for this profile.
+## Current state
 
-- `5a863fc`: streamed all 39 stock archives on the VM, verified 18 image hashes and sizes including 22 contiguous super pieces. Matching DTBs at offsets 32147456 and 37787648. No restore performed.
-- Diagnostic initramfs: two VM builds matched SHA-256 `fc7957529e3d94b05264c968ddbcf7f2e8b5147a3de07cc3a052a2bcb904df33`. QEMU user mode rejected non-PID-1 execution as expected. This does not establish a kernel boot.
-- VM signing rehearsal: systemd DynamicUser, tmpfs and private network; synthetic 4096-byte input, SHA256_RSA4096 AVB footer verified, one-byte change rejected. No production key or OTA.
+- **Latest product profile:** `kernel-nexus-2` — Hardkernel `3d9a2eac`, rtw88
+  `f1dd7c3a`, NPU off, Android 14 plus the repository fragment, PASS (compile
+  only). Boot and Wi-Fi loading NOT TESTED. Artifact table below.
+- **Latest diagnostic profile:** `6.1.172-nexus-diagnostic` at pinned Hardkernel
+  `3d9a2eac47af7496d54715c33045d89e9a27213b`. Resolved config 210,685 bytes
+  SHA-256 `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`;
+  Image 35,823,624 bytes SHA-256
+  `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`. The
+  `--diagnostic` checker passed before and after compilation and QEMU reached
+  PID 1/IDLE. Hardware boot NOT TESTED.
+- **Latest board DTB:** 158,427 bytes SHA-256
+  `96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568`, compiled
+  from board DTS SHA-256
+  `a80e9e85667514f97326b90138be7cba498c9c5ed8761b68a9fc4f52910dddf3`. Compiled
+  only; see [LIVE_DT_RECONCILIATION.md](docs/recovery/LIVE_DT_RECONCILIATION.md).
+- **Latest shipped hardened kernel:** `6.1.172-nexus-x88-test`, config SHA-256
+  `cc71e27d5bd1629da97c87b0fe0c16c2ad1dffb8385341821940396a18636690`, Image
+  SHA-256 `fb06710b059267e06ac121214e755dd5b4aa7eda78f33cd54108223942078d32`.
+- **Diagnostic layout:** still **BLOCKED** on placement under the stock-address
+  hypothesis. The loader ignores the v2 header addresses and `fastboot boot`
+  arms a reboot, so no packed layout is cleared to run. See
+  [RAM_BOOT_READINESS.md](docs/recovery/RAM_BOOT_READINESS.md).
 
-## Build ledger
+## kernel-nexus-2 artifacts
 
-| Date | Build ID | Commit | Manifest | Result | Notes |
-|---|---|---|---|---|---|
-| 2026-12-21 | kernel-toolchain-1 | Rockchip `develop-6.1` `77168c8d` | `rockchip_defconfig` | PASS (compile only) | Linux 6.1.172, clang/LLVM, 33:42 wall, 1.8 GB peak RSS. Toolchain check, not a product build. Boot NOT TESTED |
-| 2026-12-21 | kernel-android14-1 | Hardkernel `rk35_14.0.0_master` `3d9a2eac` | `rockchip_defconfig` + `android-14.config` | PASS (compile only) | Linux 6.1.172, clang 18.1.3, 39:46 wall, 2.36 GB peak RSS, `Image` 36,827,144 bytes, 4 modules. Boot NOT TESTED |
-| 2026-12-22 | kernel-nexus-1 | Hardkernel `rk35_14.0.0_master` `3d9a2eac` | `rockchip_defconfig` + `android-14.config` + `nexus_x88pro.config` | PASS (compile only) | `6.1.172-nexus`, `Image` 35,956,744 bytes, peak RSS 2.29 GB. Plus rtw88 SDIO modules (`lwfinger/rtw88` `f1dd7c3a`): 4 modules, 0 warnings. Boot NOT TESTED |
-| 2026-12-22 | npu-module-experiment | Hardkernel `3d9a2eac` | Server-only NPU module | FAIL | `modpost`: undefined `iommu_get_dma_cookie` in `rknpu.ko` (server build log 2). |
-| 2026-12-22 | npu-builtin-experiment | Hardkernel `3d9a2eac` | Server-only NPU built in, NPU enabled in DT | PASS (compile only) | Server run 3: `Image` 35,958,792 bytes, SHA-256 `51540600f1c543fc6e844737c1b4af3c072a85e980d772d5f1c579f9e7d73a3a`. Same release string as `kernel-nexus-1`. Keep separate from the NPU-off repository configuration. Boot NOT TESTED. |
-| 2026-12-24 | dtb-guards-1 | Hardkernel `3d9a2eac`, NEXUS DTS `e61f118` | [Board checks](scripts/build/README.md), dtc 1.7.0 | PASS (compile only) | 158,305 bytes, SHA-256 `bfc3942e81a016516a1f720d59fb8ec9233ae8ba86ae1c767933188904322144`. 16 warnings in included SoC files. A disposable DTS with `vccio1` on 3.3 V was rejected. Boot NOT TESTED. |
-| 2026-12-24 | bt-h5-objects-1 | Hardkernel `3d9a2eac` | [Isolated serdev + Realtek H5 experiment](docs/kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth) | PASS (four objects only) | UART controller ID and DT matching unresolved. Kernel link and device NOT TESTED for this config. |
-| 2026-12-24 | kernel-nexus-2 | Hardkernel `3d9a2eac`, rtw88 `f1dd7c3a` | NPU off, Android 14 + repository fragment | PASS (compile only) | `6.1.172-nexus`, four in-tree modules and four Wi-Fi modules. [Artifact checks](#kernel-nexus-2). Boot and Wi-Fi loading NOT TESTED. |
-
-## kernel-nexus-2
-
-Fresh output directory, Clang 18.1.3, exit 0. The build started before the final wrapper safeguards landed. The fragment and Kbuild matched `cd10801` byte for byte. The compile log had three `cyttsp5` touchscreen Kconfig warnings. `Image` has the same size as `kernel-nexus-1` but a different digest. Bit-for-bit reproducibility remains unverified.
-
-All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `sdio:c*v024CdC821*`. All 235 versioned imports from `modprobe --dump-modversions` matched the kernel and rtw88 `Module.symvers` files. Re-reading the image and modules reproduced the build log digests.
+Fresh output directory, Clang 18.1.3, exit 0. The build started before the final
+wrapper safeguards landed. The fragment and Kbuild matched `cd10801` byte for
+byte. The compile log had three `cyttsp5` touchscreen Kconfig warnings. `Image`
+has the same size as `kernel-nexus-1` but a different digest. Bit-for-bit
+reproducibility remains unverified.
 
 | Artifact | SHA-256 |
 |---|---|
@@ -39,3 +52,201 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
 | `rtw_sdio.ko` | `21d6ac2c76ead1407a68eb39d8395afb1f616f12d476c0a6571ac3ebb8e2e6db` |
 | `rtw_8821c.ko` | `629b50147008e699e9865120342de4041c78c89877c878f737bcdee052b2cfe6` |
 | `rtw_8821cs.ko` | `efba3901418fc0a39ae60b58c161e293a4521c34b5910dd47709224cef6587ca` |
+
+## Notes that are not entries
+
+- The ledger preserves entries as written, including their original evidence
+  classes. Where a later measurement superseded an entry's conclusion (the
+  loader address question in particular), the replacement is recorded in
+  [RAM_BOOT_READINESS.md](docs/recovery/RAM_BOOT_READINESS.md) rather than by
+  rewriting history.
+- The ledger carries its own entry inventory so later additions can be counted.
+
+## 2026-12-26 control-flow integrity assessment
+
+- **ThinLTO + CFI_CLANG evaluated: feasible, not enabled.** With clang 18.1.3 the
+  tree accepts `CONFIG_LTO_CLANG_THIN=y` and `CONFIG_CFI_CLANG=y` and drops
+  neither, and a 613-object subset compiles with `-fsanitize=kcfi` (0 errors,
+  269 MB peak RSS, 408 MB disk). **Correction to an earlier note: CFI_CLANG does
+  not depend on LTO in this tree**, so the stated cause was wrong.
+- **Why it is not enabled.** A non-CFI module loads onto a CFI kernel without any
+  vermagic or taint gate, because arm64 does not set `ARCH_USES_CFI_TRAPS`; the
+  first indirect call into it raises `die("Oops - CFI")`. Every module therefore
+  has to be rebuilt against the CFI kernel, including the out-of-tree rtw88 set
+  and Mali. Cost is roughly 1.3-1.5x a normal build because ThinLTO defers
+  codegen to a memory-heavy link, and a full Image on this 4-vCPU host projects
+  to about 9.7 h of compile. The change is refused until the module rebuild path
+  is proven end to end.
+
+## 2026-12-25 launcher and signing rehearsal
+
+- **Launcher focus model PASS (208,313 checks).** `FocusModel` provides a
+  deterministic D-pad grid with explicit `CLAMP`/`WRAP` policies, RTL mirroring
+  of Left/Right, remembered-column focus memory and an accessibility label
+  contract (`TileLabelPolicy`, never empty, 120 code points, control characters
+  stripped). The plain-Java runner executes 15 suites against an independent
+  reference oracle and exits non-zero on failure; `HomeActivity` compiles under
+  `--release 17 -Xlint:all -Werror` with no AndroidX. Reproduced independently
+  through the workstation JDK (OpenJDK 21). Device behaviour, TalkBack and
+  frame timing remain untested.
+- **Launcher APK built with the new model.** `build-launcher-grid.sh` now
+  compiles all six core classes; output `grid-unsigned.apk` 11,483 bytes
+  SHA-256 `27e9b226d820ea882c28d4dfa3b6390511b842c203ebf6bf083a660b492fa573`,
+  badging confirms `org.nexustv.launcher` with a Leanback launcher activity and
+  no requested permissions.
+- **APK signing rehearsal PASS (throw-away RSA-4096).** Signed with `apksigner`
+  v3 (`--min-sdk-version 30`), `verify` reported the disposable certificate, and
+  a one-byte edit inside the DEX was rejected. This closes the APK-signing gap
+  previously listed in ADR-006 as untested; no release key exists and nothing
+  was installed on a device.
+- **Platform build capacity measured.** The shared builder has 7.75 GiB RAM,
+  312 GiB free disk and 4 vCPU against AOSP's 64 GB / 400 GB floor. Also
+  established that `lunch aosp_arm64 && m` is not cheaper than `m droid`
+  (Soong resolves the full graph), so there is no small-tree Android build.
+  Recorded in [PLATFORM_BRINGUP.md](docs/android/PLATFORM_BRINGUP.md#31-a-smaller-build-target-does-not-reduce-the-tree).
+
+- **Loader address question answered from the live partition (no console).** The
+  `uboot` partition was read over root ADB; the first payload hashes to
+  `18481342…333c6f`, identical to the audited copy. Disassembling the compiled
+  `boot_android` handler (`0xa08580`, reached from the command table row at
+  `0xb1ce20`) shows it reads **`kernel_addr_r`**, not `android_addr_r`, and
+  rounds the value **down to a 2 MiB boundary** (`and x20, x0,
+  #0xfffffffffff80000`), falling back to `0x00c00800` when unset. So
+  `kernel_addr_r=0x00a80000` places the kernel at `0x00a00000`.
+- **Placement screen result changes.** The diagnostic kernel at `0x00a00000`
+  spans `0x00a00000-0x02c2a008`, inside bank 1, clear of the staging buffers,
+  CMA, logo/LUT and the bank holes; the ramdisk and DTB land in their own
+  staging slots by design. `check-boot-memory.py` with the real values returns
+  **ENV PLACEMENT CLEAN** (exit 0). The previous BLOCKED result came from
+  screening the header address `0x10008000`, which this code path never reads.
+- **What remains unproven:** whether the loader accepts an image of this size at
+  that base, and whether the board returns to Android after a failed run. Both
+  need a hardware attempt, not more static analysis.
+
+## 2026-12-26 self-recovering diagnostic boot
+
+- **Problem found while writing the failed-handoff procedure.** If the diagnostic
+  boot hangs, the operator's only options are a cold power cycle, which loses the
+  ramoops record because cold persistence is unverified, or leaving the board
+  stuck. Neither returns evidence.
+- **Mechanism verified in the pinned tree.** `panic()` calls
+  `kmsg_dump(KMSG_DUMP_PANIC)` *before* the `panic_timeout` delay and
+  `emergency_restart()` (`kernel/panic.c`), and `fs/pstore/platform.c` handles
+  `KMSG_DUMP_PANIC`. A deliberate panic therefore writes the record first and
+  then performs a warm reset back to the normal boot path.
+- **Init change.** After the marker block the diagnostic init now logs
+  `NEXUS_DIAG_PANIC_AFTER_IDLE`, idles 60 s and raises a panic, so a failed run
+  returns to Android on its own with the evidence intact. A
+  `-DNEXUS_DIAG_HOLD=1` build keeps the board up for a serial session.
+  `CONFIG_PANIC_TIMEOUT=5` is now pinned in `diagnostic.config` so the warm reset
+  cannot be lost to a config change.
+- **QEMU evidence.** Fresh VM build: ramdisk SHA-256
+  `fe4687c11bb8daa829e1c4b3c1b43da29fc2a276acf1a2c6abc750c7741b3116`. Serial log
+  shows the marker block, then `NEXUS_DIAG_TRIGGERING_PANIC` at 63.4 s,
+  `Kernel panic - not syncing: Attempted to kill init!`, and
+  `Rebooting in 5 seconds..`. This path is emulation-only; the board has not run
+  it.
+
+- **DTB provenance marker (host + QEMU).** The packed image embeds the DTB twice,
+  and the copies were byte-identical, so a boot could not say which tree the
+  loader passed. Each copy is now tagged in
+  `/reserved-memory/nexus-ramboot-marker/nexus,present` as `head` or `second`,
+  and the diagnostic init logs `NEXUS_DIAG_TREE present=<tag>`. The node is
+  inert: `of_fdt_device_is_available()` skips it because it is
+  `status="disabled"`, so `__reserved_mem_reserve_reg()` is never reached, and
+  it carries no `reg` or `size`. Verified in the pinned `drivers/of/fdt.c`.
+  Marking is opt-in (`NEXUS_LAB_TREE_MARKER=1`); a default pack is byte-unchanged.
+- **Proc mount disclosure.** The marker is readable only through
+  `/proc/device-tree`, so the init now makes exactly one read-only procfs mount
+  (`MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC`) and can be built out with
+  `-DNEXUS_DIAG_NO_MOUNT`. The init previously mounted nothing; this is a
+  documented policy change, not an oversight.
+- **QEMU evidence.** Fresh VM build, two independent rebuilds byte-identical:
+  `init` `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8`,
+  `ramdisk.cpio.gz`
+  `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. Boot on an
+  unmarked tree prints `NEXUS_DIAG_TREE present=absent` with PID 1 and IDLE, so
+  the mount works and an absent marker is never read as "second".
+
+- **Kernel Image reproducibility re-tested (resolves a clean-room report).** A
+  clean-room run reported that the diagnostic Image hash depended on the
+  build-output path length. That is not reproducible here: copying the same
+  output tree to `work/p1` (short) and `work/pathlength-different-xyz` (long)
+  and rebuilding with the pinned clang/ccache produced the identical
+  `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` in both
+  cases and in the stored tree. The kernel does pass only
+  `-fmacro-prefix-map=$(srctree)/=` (Makefile:1123) and `CONFIG_DEBUG_INFO=y`,
+  so debug paths are present, but they do not change the Image digest for this
+  configuration. The earlier report's Image difference came from a build that
+  did not complete, not from the path.
+- **Final handoff artifact rebuilt with the current init.** `layout.img`
+  36,413,440 bytes, SHA-256
+  `38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7`, from the
+  diagnostic Image `f6d33417…` and the marker-bearing ramdisk `933e6276…`.
+  `boot-layout-lab.sh` reports `LAYOUT_ONLY_DONE`, `check-boot-memory.py` exits 0
+  with the real loader addresses, and `smoke-packed.sh` round-trips all four
+  payloads and reaches PID 1 in QEMU. Earlier same-day packs are marked
+  superseded in the handoff document.
+
+- **Handoff artifact reproduced from the committed tree.** A fresh `git`-equivalent
+  export of `scripts/` and `device/` at `62d8a0a`, built on the pinned kernel
+  checkout, reproduced the recorded artifact bit for bit: `layout.img`
+  `38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7` and
+  `ramdisk.cpio.gz`
+  `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. Both the
+  ramdisk and packing scripts exited 0 and the packer printed
+  `LAYOUT_ONLY_DONE`. The artifact recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) is
+  therefore reproducible from the repository, not just from one working
+  directory.
+
+- **Final artifact QEMU smoke PASS.** The 36,413,440-byte handoff layout booted
+  under QEMU from the freshly built ramdisk. Serial markers present:
+  `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`, `NEXUS_DIAG: PID=1 ...` (twice,
+  console and printk), `NEXUS_DIAG: IDLE` (twice), `NEXUS_DIAG_PROOF_BEGIN`/
+  `_END`, `NEXUS_DIAG_RELEASE`, `NEXUS_DIAG_TREE`, `NEXUS_DIAG_PANIC_AFTER_IDLE`,
+  then the designed panic. This exercises the complete artifact, not an
+  intermediate build.
+- **Handoff artifact guard added.** `scripts/build/check_handoff_artifact.py`
+  compares the size and SHA-256 recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) against a
+  supplied file, so a stale or mistyped record fails instead of sending an
+  operator to the wrong image. Seven unit tests cover match, wrong size, same
+  size with a different digest, a missing file and a malformed document.
+
+## 2026-12-26 identity baseline for the handoff attempt
+
+- **Gap closed: no pre-run identity baseline.** `scripts/device/identity_baseline.py
+  capture` records the five boot properties, `/proc/version`, the SHA-256 of the
+  six partitions that a handoff could touch, and the 512-byte BCB sector;
+  `compare` reports any difference afterwards. `misc` is listed separately
+  because a mode entry may legitimately rewrite it, while a non-zero BCB after a
+  run is always a problem. The BCB is read with `head`/`tail` over the block
+  device rather than `dd`, so no write-capable tool appears in device-side code;
+  the read-only audit now also skips `__pycache__` bytecode.
+- **Baseline captured on the reference unit** (root ADB, 2026-12-26). BCB sector
+  all zero. `boot`, `uboot`, `recovery`, `vbmeta` and `dtbo` match the recorded
+  backup exactly. `misc` differs from the backup because the 2026-12-22 restore
+  test wrote it; the BCB sector itself is clean, which is the value that matters
+  for a handoff. The capture file is kept with the private evidence, not in the
+  repository.
+- Also corrected the Phase 4 row in `ROADMAP.md`, which still described the RAM
+  boot as blocked after the loader destination was established.
+
+## 2026-12-26 loader package located in the backup
+
+- **The unit's own loader is in the verified backup.** The `head` region holds an
+  MBR at sector 0, GPT at sector 1, and a Rockchip `RKNS` idblock at sector 64
+  (`0x8000`). The idblock declares one entry of **131,456 bytes (`0x20180`)**
+  spanning `0x8000-0x28180`, with no padding inside that span and nothing after
+  it, so the image is complete and not truncated. Verified twice on the build VM
+  from `head.img.gz` (SHA-256 of the gzip stream `83886cc2…`, of the extracted
+  loader `b23b1e62263cd0cd39eb36fbfe2927a766af7277b61be689083263b09fca3234`).
+- Contents: the `DDR Version V1.06 20210326` banner and `LPDDR4`/`LPDDR4X`
+  strings. The strings do **not** name RK3568 (no `rockchip_rk3568_otp_read`), so
+  the silicon target is not established from them alone; the board does run this
+  loader, which is stronger evidence than the strings.
+- What this changes: the last-resort MaskROM recovery described in
+  [FAILED_HANDOFF_RECOVERY.md](docs/recovery/FAILED_HANDOFF_RECOVERY.md) no longer
+  has "no loader package" as a gap. What remains is that the blob has never been
+  used, and writing it is a persistent operation outside that procedure's scope.

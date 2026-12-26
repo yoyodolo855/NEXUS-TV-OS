@@ -16,6 +16,12 @@ if command -v shellcheck >/dev/null 2>&1; then
   find scripts tests -name '*.sh' -print0 | xargs -0 shellcheck -S error || rc=1
 else echo "shellcheck not installed: skipped"; fi
 
+step "repository map"
+python3 -B scripts/docs/check_repository_map.py || rc=1
+
+step "markdown links"
+python3 -B scripts/docs/check_markdown_links.py || rc=1
+
 step "read-only audit"
 bash tests/security/test_readonly_scripts.sh || rc=1
 

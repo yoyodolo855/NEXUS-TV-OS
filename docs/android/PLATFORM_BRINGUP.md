@@ -37,7 +37,7 @@ The first two upstreams are `radxa_andorid14_rkr6_u1` (XML spelling); the others
 
 ### Android 14 package selection and dependencies
 
-**VM baseline check, 2026-12-24:** the `6.1.172-nexus` review build has `CONFIG_MALI_MIDGARD=y`, `CONFIG_MALI400=y`, Bifrost off, 72 objects each under `midgard` and `mali400`, and `r18p0-01rel0 (UK version 10.6)` in vmlinux. The NEXUS DTB requests `arm,mali-bifrost`. Do not infer G52 compatibility from that build. The separate `kernel/configs/g52.config` experiment selects the Rockchip platform and Job Manager backend with driver debugging off.
+**VM baseline check, 2026-12-24:** the `6.1.172-nexus` review build has `CONFIG_MALI_MIDGARD=y`, `CONFIG_MALI400=y`, Bifrost off, 72 objects each under `midgard` and `mali400`, and `r18p0-01rel0 (UK version 10.6)` in vmlinux. The NEXUS DTB requests `arm,mali-bifrost`. Do not infer G52 compatibility from that baseline. The separate `g52.config` resolved with Bifrost Job Manager. On 2026-12-24, its full kernel linked at Hardkernel `3d9a2eac` and `vmlinux` contained `g29p1-12eac0`; Image SHA-256 `08f2d85bd1227369e881cc0fe1c63e9c9092c8439b45ec584f8a50f742c16e84`, config SHA-256 `0e44acd877e5aa07cb9d5d07e650cb206f93675df4abec83411fc9864c7e8b0c`. Matching RTL8821CS rtw88 modules passed 235 versioned imports, dependency checks and pinned firmware verification. This is compile/ABI evidence only: no matching licensed Android EGL/GLES, allocator, mapper or HWC stack, DT-bound runtime, rendering or performance is established.
 
 Fetched `rk/device/rockchip/rksdk` → `device/rockchip/common` at `d69a9034ac6339f483f1827cee01841e64e77ff3`. Its `BoardConfig.mk` enables `TARGET_USES_HWC3_AIDL` for launch API ≥34. The RK356x `BoardConfig.mk` selects `mali-G52`, `TARGET_RK_GRALLOC_AIDL := true` and gralloc 4. These are SDK inputs; verify the effective NEXUS product configuration separately.
 
@@ -59,11 +59,106 @@ GitHub API checks of [Hardkernel repositories](https://api.github.com/users/hard
 - **Product:** [device directory](../../device/nexus/rk3566_x88pro/) has a DTS and notes. Supply `AndroidProducts.mk`, a registered product makefile, `BoardConfig.mk`, device packages, init, first-stage fstab, SELinux policy, VINTF fragments and vendor sources. On 21.0 inherit [common_tv.mk](https://github.com/LineageOS/android_vendor_lineage/blob/85fbbf9a6601ca7af759aa0aa06d32f7a9800b36/config/common_tv.mk), which inherits [lineage_atv.mk](https://github.com/LineageOS/android_device_lineage_atv/blob/a85571a4aa9135577912444a4274310466a111ad/lineage_atv.mk). Verify Leanback, remote input, HDMI audio and a TV home activity without GMS. Recheck inheritance on upgrades.
 - **Image limits:** [non-A/B GPT](../hardware/PARTITION_ANALYSIS.md): boot 64 MiB, recovery 96 MiB, super 3112 MiB, no dedicated vendor_boot or init_boot. Verify expanded logical image sizes, group limits, metadata, alignment and AVB overhead with `lpdump` and build size checks. [Offline boot evidence](../hardware/BOOT_CHAIN_ANALYSIS.md) shows v2, 2048-byte pages and matching DTBs in `second` resources and the header DTB area. Inspect candidate packaging with `unpack_bootimg`; loader selection remains unknown. Stop on overflow or a required layout change. No repartition or boot authorization follows from a build.
 
+### 3.1 A smaller build target does not reduce the tree
+
+`lunch aosp_arm64` followed by `m` is not cheaper than `m droid`: Soong loads
+the whole build graph to resolve any module, so building a single component
+still needs the full checkout (roughly 250 GB). Below the 16 GB real floor in
+AOSP's own build logic, highmem parallelism collapses to one job and the build
+is liable to fail with misleading compiler errors rather than a clear
+out-of-memory message. Consequently there is no "build just enough Android to
+test" path on a small host; the only meaningful offline Android work is
+host-side tooling and component builds that do not need the full tree.
+
+Measured 2026-12-25 on the shared builder: 7.75 GiB physical RAM, 312 GiB free
+disk, 4 vCPU, 32 GiB swap. Against the 64 GB / 400 GB planning floor that is
+short by about 56 GiB of RAM and 88 GiB of disk, and a full clone alone would
+consume most of what remains. A platform build therefore needs a different
+machine class; it is not a tuning problem.
+
 ## 4. Kernel and VINTF acceptance (T20)
+
+**Stock baseline, 2026-12-24 UTC:** `ro.product.first_api_level` and
+`ro.vendor.build.version.sdk` both report 30. The stock vendor manifest reports
+target level 5. `lshal` showed HIDL graphics allocator and mapper 4.0,
+composer 2.1, Bluetooth HCI 1.0, OMX 1.0 and Codec2 `software` 1.0/1.1.
+The sampled list supplied no hardware Codec2 `default` instance. Vendor files
+included `hwcomposer.rk30board.so` and `android.hardware.graphics.mapper@4.0-impl-bifrost.so`.
+These stock interfaces cannot establish the proposed AIDL composer3 and
+allocator services. No binaries imported. Keep API 30/FCM 5 evidence separate
+from the proposed Android 14 vendor baseline and Android 17 launch rules.
+
+Static comparison with the pinned Android 17 matrix 8 above (XML SHA-256
+`9c9058e7ed1b88454fbbbd7016921bdbb27879ea95f9ad3b17ab61e83c646a1a`):
+the SDK's AIDL allocator V1 falls within V1–2, composer3 V2 matches V2,
+and HIDL mapper 4.0 is listed. Check each `default` instance. Codec2 HIDL
+1.1 falls within the `IComponentStore` 1.0–1.2 range; check the `software`
+and `default[0-9]*` entries separately. Bluetooth HCI has HIDL and AIDL rows;
+Bluetooth audio lists AIDL V3 `IBluetoothAudioProviderFactory/default`.
+These are framework declarations only. No service presence, licence grant,
+device manifest match or Android 17 launch-level eligibility follows from them.
+
+### Reproduce the HAL comparison offline
+
+From the repository root with Python 3.9+ (standard library only):
+
+```sh
+python3 -B scripts/product/compare_hal.py
+python3 -B scripts/product/compare_hal.py --require-sdk 8
+python3 -B scripts/product/compare_hal.py --require-sdk 202604
+python3 -B -m unittest discover -s tests/product -p 'test_compare_hal.py'
+```
+
+The first command prints deterministic JSON from embedded facts. The second
+exits 0 for all four proposed tuples. The third **intentionally exits 1**:
+only the allocator is listed at that version and instance. Input errors exit 2.
+The SDK `default` instances are design probes, including the proposed hardware
+store. The private E6 `services_hal` capture confirmed `default` for the stock
+allocator, composer, mapper, Bluetooth HCI and both OMX interfaces.
+
+| Probe | Framework 8 | Framework 202604 |
+|---|---|---|
+| Stock HIDL allocator 4.0 and composer 2.1 | Neither row | Neither row |
+| Stock HIDL mapper 4.0 and Bluetooth HCI 1.0 `default` | Both listed | Neither HIDL row |
+| Stock OMX 1.0 `IOmx/default` and `IOmxStore/default` | Both listed | Neither HIDL row |
+| Stock HIDL Codec2 1.0/1.1 `software` | Both listed | No HIDL store row |
+| Proposed AIDL allocator V1 and composer3 V2 | Both listed | Allocator V1–3; composer3 V4–5 excludes V2 |
+| Proposed HIDL mapper 4.0 and Codec2 1.1 `default` | Both listed | Native mapper 5.0 and AIDL store V1–2 are distinct interfaces |
+
+On 2026-12-24, extraction matched all four level 8 pins linked in §§1 and 5
+(same digest above) and both level 202604 pins:
+[Lineage 24.0](https://github.com/LineageOS/android_hardware_interfaces/blob/a0221f11248a924532444fc7de85d41998b9fe1e/compatibility_matrices/compatibility_matrix.202604.xml)
+and [AOSP QPR2](https://android.googlesource.com/platform/hardware/interfaces/+/ad6c3f901a7d9bcd7129c59c6b2bd59348c8e356/compatibility_matrices/compatibility_matrix.202604.xml),
+both SHA-256 `7520169c1cba424847daa97f3301a8b7bb25aba9556437f37d5eb36a9196ccc2`.
+To check local copies, run from the repository root with `M` pointing to
+`hardware/interfaces/compatibility_matrices` in either pinned Android 17 checkout:
+
+```sh
+python3 -B scripts/product/compare_hal.py --verify "$M/compatibility_matrix.8.xml" --verify "$M/compatibility_matrix.202604.xml"
+```
+
+Each `--verify` checks the raw XML digest and re-extracts selected rows. Only
+supplied files appear in `verified_levels`; identical bytes cannot prove checkout
+identity. The comparison uses literal version ranges and full instance matching.
+It does not resolve merged matrices, inheritance, backward compatibility,
+mandatory services, kernel rules or runtime registration. A missing row is a
+review finding. The build and runtime gates below remain open.
+
+`launch17_probe` separately checks allocator V2, composer3 V4, native mapper
+5.0 and AIDL Codec2 V1 with example `default` instances. These four rows are
+listed at 202604. The [pinned interface tree](https://github.com/LineageOS/android_hardware_interfaces/tree/a0221f11248a924532444fc7de85d41998b9fe1e)
+provides AIDL definitions and `graphics/mapper/stable-c` provider utilities.
+This identifies interfaces to evaluate if new providers are needed. No RK3566
+implementation or 6.1 launch compatibility is implied. `--require-sdk` always
+evaluates the original Android 14 proposal, independently of this probe.
 
 Use the [Hardkernel 6.1.172 pin](https://github.com/hardkernel/linux/tree/3d9a2eac47af7496d54715c33045d89e9a27213b), `rockchip_defconfig` + `android-14.config` + [NEXUS fragment](../../kernel/configs/nexus_x88pro.config), and the matching DT and modules. This differs from Radxa's kernel above. Preserve the resolved `.config`, kernel release, compiler and module vermagic. Verify Binder, SELinux, DMA-BUF heaps, VOP2/HDMI, chosen GPU driver, MPP/RKVDEC2, IOMMU and SDIO modules against the actual build. [Compile evidence](../kernel/KERNEL_EVALUATION.md) establishes neither ACK/KMI compliance nor runtime operation.
 
 For a genuine Android 14 vendor baseline evaluate **target FCM 8** and its kernel requirements. [Lineage 17 build rules](https://github.com/LineageOS/android_hardware_interfaces/blob/a0221f11248a924532444fc7de85d41998b9fe1e/compatibility_matrices/Android.bp) and [AOSP QPR2 rules](https://android.googlesource.com/platform/hardware/interfaces/+/ad6c3f901a7d9bcd7129c59c6b2bd59348c8e356/compatibility_matrices/Android.bp) associate matrix 8 with `kernel_config_u_6.1` or 5.15; matrix 202604 lists `kernel_config_c_6.18`. The 6.1 proposal depends on the upgrade path. Document real first API, vendor target and kernel FCM separately; never lower levels to silence failures. Check the generated matrices and actual kernel version/config at each stage.
+
+The [offline ARM64 config check](KERNEL_BASE.md) found a SysRq requirement
+in the Android 14 base. A separate configuration experiment matches all 282
+applicable values and links successfully. Keep this build separate pending runtime review.
 
 1. After product registration, source `build/envsetup.sh`, select the branch's registered `userdebug` lunch combination, run `m nothing`, then build the selected HAL packages and images. Record errors before changing dependencies.
 2. On 14 run `m check-vintf-all target-files-package` ([build rules](https://android.googlesource.com/platform/build/+/refs/tags/android-14.0.0_r67/core/Makefile)); confirm equivalent targets on later branches. Inspect logs for both framework and device checks, kernel inputs and skipped checks. Run the branch's `check_target_files_vintf.py` against the resulting target-files ZIP. Require checks over system, system_ext, product, vendor and odm, including actual service instances and kernel data. Missing inputs or disabled enforcement leave this gate open.

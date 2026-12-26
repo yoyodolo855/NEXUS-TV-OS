@@ -41,6 +41,38 @@ class InventoryTest(unittest.TestCase):
         self.assertNotIn('private-serial-', result.stdout + result.stderr)
         return result.stdout + result.stderr
 
+    def test_zone_accounting(self) -> None:
+        self.add('meminfo', 'MemTotal: 7887496 kB\n')
+        self.add('memory_zones', '4096\nNode 0, zone DMA32\n present 978432\n managed 951424\n'
+                 'Node 0, zone Normal\n present 524288\n managed 496162\n'
+                 'Node 0, zone Movable\n present 0\n managed 0\n')
+        report = self.report()
+        self.assertIn('present=6010880 KiB managed=5790344 KiB', report)
+        self.assertIn('MemTotal minus managed: +2097152 KiB', report)
+
+    def test_incomplete_zones(self) -> None:
+        self.add('memory_zones', '4096\nNode 0, zone DMA32\n present 100\n managed 98\n'
+                 'Node 0, zone Normal\n present 50\n')
+        self.assertIn('Zone accounting: UNKNOWN', self.report())
+
+    def test_running_kernel_map(self) -> None:
+        self.add('iomem_root', '  00a80000-01ffffff : Kernel code\n12345678-abcdef00 : private-serial-\n')
+        self.add('dmesg_root', 'private-serial- Kernel image misaligned at boot, please fix your bootloader!')
+        report = self.report()
+        self.assertIn('Kernel code start: MATCH', report)
+        self.assertIn('Stock kernel offset: MATCH', report)
+        self.assertIn('alignment warning: seen', report)
+        self.assertIn('staging and relocation: UNKNOWN', report)
+        self.assertNotIn('00a80000', report)
+
+    def test_masked_map(self) -> None:
+        self.add('iomem_root', '00000000-00000000 : Kernel code\n')
+        self.assertIn('Kernel code start: UNKNOWN', self.report())
+
+    def test_ambiguous_map(self) -> None:
+        self.add('iomem_root', '00a80000-01ffffff : Kernel code\n02000000-02ffffff : Kernel code\n')
+        self.assertIn('Kernel code start: CONFLICTING', self.report())
+
     def test_stock_signals_and_memory_holes(self) -> None:
         self.add('00_summary', 'model: X88Pro20\ndt_compatible: rockchip,rk3566-box-demo-v10 rockchip,rk3566\n')
         self.add('cpuinfo', 'SoC id\t: 35662000\n')
@@ -102,6 +134,35 @@ class InventoryTest(unittest.TestCase):
         self.assertIn('offered mode: MATCH', report)
         self.assertIn('active mode: MATCH', report)
         self.assertIn('mode hint: UNKNOWN', report)
+
+    def test_realtek_stock_syntax_and_unrelated_usb_logs(self) -> None:
+        self.add('bluetooth', '#BtDeviceNode=/dev/rtkbt_dev\nBtDeviceNode=?/dev/ttyS1:H5\n')
+        self.add('dmesg', 'xhci-hcd: hci version 0x110\nrtl8821cs_fw\n')
+        report = self.report()
+        self.assertIn('configured UART: MATCH', report)
+        self.assertIn('H5: seen', report)
+        self.assertIn('Realtek version tuple: UNKNOWN', report)
+
+    def test_ambiguous_uart_and_comments(self) -> None:
+        self.add('bluetooth', 'BtDeviceNode=/dev/ttyS1 # H5\nDeviceNode=/dev/ttyS2\n'
+                 'BtProtocol=H4 # H5\n')
+        report = self.report()
+        self.assertIn('configured UART: UNKNOWN', report)
+        self.assertIn('H5: UNKNOWN', report)
+
+    def test_realtek_controller_evidence(self) -> None:
+        record = ('[    4.2] Bluetooth: hci0: RTL: examining hci_ver=08 hci_rev=000c '
+                  'lmp_ver=08 lmp_subver=8821\n')
+        self.add('dmesg', record + 'private-serial-123\n')
+        self.assertIn('Realtek version tuple: MATCH', self.report())
+        self.add('dmesg_root', record.replace('000c', '000a'))
+        self.assertIn('Realtek version tuple: CONFLICTING', self.report())
+
+    def test_partial_and_unrelated_controller_records(self) -> None:
+        record = 'Bluetooth: hci1: RTL: examining hci_ver=08 hci_rev=000a lmp_ver=08 lmp_subver=8821\n'
+        self.add('dmesg', record, rc=1)
+        self.add('dmesg_root', record.replace('8821', '8821bad'))
+        self.assertIn('Realtek version tuple: UNKNOWN', self.report())
 
     def test_invalid_directory(self) -> None:
         self.sections.rmdir()

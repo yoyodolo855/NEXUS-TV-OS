@@ -1,0 +1,220 @@
+# Hardware handoff — supporting page
+
+**Status: analysis and ordered next actions. NOT executed, NOT authorized by
+this page.**
+
+This page holds one thing: the order in which the open questions should be
+closed before a handoff is attempted. It does not restate the loader conclusion
+or the gate definitions.
+
+- [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md) is the authority on status,
+  gates, measured facts and what a handoff requires. It also states what the
+  loader does with each component and why a repacked header is inert here.
+- [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md) holds the disassembly
+  evidence for those statements.
+- [EVIDENCE_LOG.md](EVIDENCE_LOG.md) holds the dated measurement records.
+- [LOADER_DECISION_TREE.md](LOADER_DECISION_TREE.md) turns the output of action 1
+  below into a mechanical accept / reject of the printed `android_addr_r`, and
+  lists what must be true before a boot.
+- [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md) is the operator
+  procedure and the prohibited-operation list.
+
+> **Revision note.** An earlier revision of this page assumed `fastboot boot
+> layout.img` would place kernel, ramdisk and DTB at the addresses declared in
+> the Android v2 header. That is wrong for this board and was disproved by
+> disassembly; the earlier ordered command list is withdrawn. The order below
+> replaces it.
+
+---
+
+## 1. What is unknown, and why it is first
+
+The stored loader takes the kernel destination from the environment variable
+`android_addr_r`. That variable has no default and no `env_set` cross reference
+in the stored image (CONFIRMED absence, UNKNOWN runtime value). Until it is
+known, the kernel's destination for an `ANDROID!`-format image on this board is
+genuinely unknown, and the loader's error path is `"No memory for image(%d)"`.
+
+`check-boot-memory.py` also screens a `literal` hypothesis (header addresses)
+and a `reference` hypothesis (public-snapshot U-Boot defaults). Both are real
+risks, but neither drives this board, and their lines are comparison output that
+does not affect the exit status. Only the environment hypothesis
+(`--env-addr`/`--env-file`) does, and it stays UNDETERMINED (exit 1) until
+`android_addr_r` is known.
+
+## 2. Ordered actions
+
+| # | Action | Why | Risk |
+|---|---|---|---|
+| 1 | Confirm what `android_addr_r` resolves to (U-Boot console `printenv`, or a `getvar` that exposes it) | It decides the kernel address | READ-only |
+| 2 | Fix the diagnostic init to log to `/dev/kmsg` + `/dev/pmsg0` | Makes any run verifiable afterwards | none (host) | Done 2026-12-25; see [EVIDENCE_LOG.md](EVIDENCE_LOG.md#2026-12-25--kmsgpmsg-observable-diagnostic-init-and-ramdisk) |
+
+Actions 1 and 2 are ordered as originally written; action 2 has since been
+completed and is listed in place to keep the plan legible. Remaining actions:
+
+| # | Action | Why | Risk |
+|---|---|---|---|
+| 3 | Classify the collected value with [LOADER_DECISION_TREE.md §2](LOADER_DECISION_TREE.md#2-immediate-classification-of-android_addr_r) | Unset, stock, plausible or rejected is a mechanical call, not a judgement | READ-only |
+| 4 | Re-run `check-boot-memory.py` with `--env-addr android_addr_r=…` (and the ramdisk/FDT values) for the exact artifact | The only hypothesis that applies | none (host) |
+| 5 | Re-confirm the fastboot handler identity against this board's build | The handler's presence is INFERRED from a near-dated public snapshot | READ-only or passive UART |
+| 6 | Only then consider a handoff, with a mechanism that actually runs this image | No mechanism is proven today, so no artifact is cleared to run. Placement
+decisions therefore resolve to "obtain a proven loader mechanism" rather than to
+a better pack; repacking the v2 header with other addresses changes nothing. The
+host-only packing workflow is unchanged and remains the way individual artifacts
+are made and checked; what is missing is a loader that reads them from RAM. | owner approved, per run |
+
+Action 1 needs either a U-Boot console or a `getvar`. A `getvar` cannot print
+environment variables, so this most likely needs the serial/U-Boot console that
+is not available on this unit.
+
+## 3. Handoff artifact
+
+One host-built artifact is the candidate for any later trial. It is a repack of
+the diagnostic Image and ramdisk with the `loader` placement of
+`scripts/build/boot-layout-lab.sh`, so its declared v2 header fields name the
+addresses `boot_android` uses rather than the stock fixture's
+`0x10008000`-family values.
+
+**Build inputs** (build VM `/home/nexusbuild/nexus`):
+
+| Input | SHA-256 |
+|---|---|
+| `work/diagpolicy.ssHA5HZ2/diag/arch/arm64/boot/Image`, 35,823,624 B | `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` |
+| `work/loader.SOlfW051/ram-kmsg/ramdisk.cpio.gz`, 264,482 B | `fe4687c11bb8daa829e1c4b3c1b43da29fc2a276acf1a2c6abc750c7741b3116` |
+
+The ramdisk is the current `scripts/build/build-diagnostic-ramdisk.sh` output
+(init with the `/dev/kmsg` mirror and the early/`PROOF_END` markers). The older
+fixture at `work/diagpolicy.ssHA5HZ2/ram/ramdisk.cpio.gz`
+(`fc795752…df33`, init `97c1cae5…8dc7`) was also packed under this profile; it
+boots in QEMU but prints only the two legacy `NEXUS_DIAG:` lines, so
+`smoke-qemu.sh` rejects it. `smoke-packed.sh` pins the old ramdisk hash and
+therefore accepts only that pair.
+
+**Pack command** (from a checkout with `fdtput`, `dtc`, `cc` and `python3`):
+
+```bash
+bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
+  "$HOME/nexus/work/diagpolicy.ssHA5HZ2/diag/arch/arm64/boot/Image" \
+  "$RAMDISK" "$HOME/nexus/work/loader-new" uart2 loader
+```
+
+**mkbootimg arguments** used by the `loader` profile, with the pinned
+`scripts/mkbootimg`:
+
+```text
+--kernel <Image> --ramdisk <ramdisk.cpio.gz> --second resource.img --dtb rk-kernel.dtb
+--board NEXUS-LAB --cmdline rdinit=/init --header_version 2 --pagesize 2048
+--base 0x00a00000 --kernel_offset 0 --ramdisk_offset 0x09800000
+--tags_offset 0x00000100 --dtb_offset 0x09700000
+```
+
+**Decoded header** (`unpack_bootimg`, v2, page size 2048):
+
+| Field | Value |
+|---|---|
+| kernel | `0x00a00000`, 35,823,624 B |
+| ramdisk | `0x0a200000`, 264,482 B |
+| second | `0x01900000`, 159,744 B |
+| tags | `0x00a00100` |
+| dtb | `0x0a100000`, 158,571 B |
+| header size / recovery dtbo | 1660 / absent |
+
+**Artifact (final, rebuilt and verified 2026-12-26):** `layout.img`,
+36,413,440 bytes, SHA-256
+`38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7`, packed
+from the diagnostic Image and the current diagnostic ramdisk with the `uart2`
+console profile and the `loader` placement.
+
+| Input | SHA-256 | Size |
+|---|---|---|
+| diagnostic `Image` | `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` | 35,823,624 B |
+| diagnostic `ramdisk.cpio.gz` | `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c` | 264,653 B |
+| `init` inside it | `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8` | — |
+
+Verification sequence, all passing: `boot-layout-lab.sh` prints
+`LAYOUT_ONLY_DONE` and every `SHA256SUMS` entry checks; `check-boot-memory.py`
+with `--env-addr android_addr_r=0x00a00000 --env-addr ramdisk_addr_r=0x0a200000
+--env-addr fdt_addr_r=0x0a100000` exits 0; `smoke-packed.sh` round-trips all four
+payloads and reaches PID 1 in QEMU. Decoded with `unpack_bootimg`: kernel
+`0x00a00000` / ramdisk `0x0a200000` / second `0x01900000` / tags `0x00a00100` /
+dtb `0x0a100000`.
+
+Superseded artifacts from earlier in the same day (do not use): the
+36,411,392-byte packs before the `dtb_offset` fix, and any pack built from the
+pre-marker init.
+
+**What the declared fields do and do not mean.** `boot_android` takes the kernel
+from `round_down(kernel_addr_r, 2 MiB)`, the ramdisk from `ramdisk_addr_r`, the
+DTB from `fdt_addr_r`, and allocates `second` with `malloc`
+([UBOOT_LOAD_PATH_AUDIT.md § boot_android](UBOOT_LOAD_PATH_AUDIT.md#boot_android-disassembly-2026-12-26-read-from-the-live-partition)).
+The kernel, ramdisk and DTB fields repeat those destinations, so the header and
+the environment agree; the agreement is a property of the values, not evidence
+that the header is read. The `second` field cannot hold the requested
+`0x09f00000`: the pinned `mkbootimg` adds `second_offset` to the ramdisk address
+(`base + ramdisk_offset + second_offset`) and truncates the sum to 32 bits, and
+`0x09f00000` lies below the ramdisk, which needs a negative offset. It keeps the
+default and no path applies it. The `0x0a800000` variant of the same address is
+also out of reach; see the comment block in the script.
+
+**mkbootimg behaviours that constrain the fields** (pinned
+`scripts/mkbootimg`, measured on the build VM): arguments are parsed with
+`int(x, 0)`, so a value without `0x` is decimal; `second_addr` is
+`base + ramdisk_offset + second_offset + tags_offset`, so it accumulates the
+ramdisk address; `kernel_addr`, `ramdisk_addr`, `second_addr` and `tags_addr`
+are packed with `pack('I')`, which truncates the summed value, so an offset that
+pushes a sum past `0xffffffff` silently wraps; `dtb_addr` is `pack('Q')`.
+With base `0x00a00000`, a `dtb_offset` of `0x0f700000` wraps to `0x10100000`, so
+the DTB offset that works is `0x09700000`.
+
+**Host-only results:**
+
+* `check-boot-memory.py` with
+  `--env-addr android_addr_r=0x00a00000 --env-addr ramdisk_addr_r=0x0a200000 --env-addr fdt_addr_r=0x0a100000`
+  exits 0 with `ENV PLACEMENT CLEAN`. The `literal` line reports
+  `kernel/second overlap: 159744 bytes` because the header repeats those
+  destinations; literal lines are comparison output and do not affect the exit
+  status.
+* `verify-boot-layout.py` echoes
+  `declared: kernel 0x00a00000, ramdisk 0x0a200000, second 0x01900000, tags 0x00a00100, dtb 0x0a100000`.
+* `verify-loader-placement.py` reports `LOADER_HEADER_MATCH`.
+* `unpack_bootimg` recovers kernel, ramdisk, second and DTB byte-identical to the
+  inputs. QEMU virt prints `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`,
+  `NEXUS_DIAG: PID=1`, `NEXUS_DIAG: IDLE`, `NEXUS_DIAG_PROOF_BEGIN/END` and then
+  the init's own idle-then-panic (`Kernel panic - not syncing: Attempted to kill
+  init!`), which is the designed end of that init. QEMU uses its own virt tree
+  and PL011, so this proves the packed bytes only. `smoke-packed.sh` was not
+  used end to end: it pins the older ramdisk hash, so it can only accept that
+  pair; the same four `cmp` checks were run with the same pinned
+  `unpack_bootimg` and `verify-boot-layout.py`.
+
+None of this closes a gate: no mechanism that loads this image from RAM on the
+board is proven, the header fields are inert, and the board behaviour is
+untested. The artifact must not be flashed or written to the `boot` partition.
+
+## 4. Consumed by the authoritative page
+
+The four-row question table (header addresses honoured; component destinations;
+`0x10008000` sentinel; `fastboot boot` via `bootm`) and the statement that
+repacking the v2 header changes nothing on this board are recorded once, in
+[RAM_BOOT_READINESS.md § The loader ignores v2 header addresses](RAM_BOOT_READINESS.md#the-loader-ignores-v2-header-addresses)
+and [§ `fastboot boot` only arms a reboot](RAM_BOOT_READINESS.md#fastboot-boot-only-arms-a-reboot).
+
+## 5. Current conclusion
+
+**There is no established, evidence-backed way to run this project's kernel on
+this unit from this environment.** The `fastboot boot` premise (that it runs the
+image) is disproved, and kexec is impossible on stock 4.19. That leaves:
+
+- a U-Boot console (`printenv` to read, `setenv` is a persistent change needing
+  approval, `saveenv` is forbidden) to learn or alter `android_addr_r`, or
+- writing the image to the `boot` partition (**forbidden**), or
+- a serial console to watch a stock boot and infer placement.
+
+The blocker is better characterised than before, but it is still a blocker.
+
+## 6. Do-not list
+
+Unchanged from [CABLE_RAM_BOOT_PROCEDURE.md §5](CABLE_RAM_BOOT_PROCEDURE.md#5-do-not-do-list).
+In particular: no `fastboot flash`, no `fastboot erase`, no `fastboot oem`, no
+`fastboot flashing`, no `saveenv`, and do not treat `fastboot boot` as proof this
+project's kernel ran.

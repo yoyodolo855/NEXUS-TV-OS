@@ -53,6 +53,52 @@ Results use only: **PASS / FAIL / NOT TESTED / NOT SUPPORTED / BLOCKED**, with d
 - Signing keys live outside the repository; see [KEY_MANAGEMENT.md](../security/KEY_MANAGEMENT.md) and [ADR-006](../architecture/ADR-006-release-signing.md).
 - Never commit firmware images, partition dumps or raw inventory archives.
 
+## 4a. Language, performance and tool selection
+
+Consider Rust across the entire OS, including graphics, media, input, memory
+management, diagnostics, system services, app logic and build infrastructure.
+Prefer it where integration is straightforward and the resulting component
+meets latency and memory budgets. Measure changes; avoid wholesale kernel or
+bootloader rewrites. This preference extends beyond maintenance and security.
+
+- For every new component, refactor, build tool, service, app module,
+  diagnostic or host utility, record a short language and implementation review
+  before coding. Consider Rust, C++, Kotlin, Java, Python and shell according to
+  the component's ABI, latency, memory, portability, available toolchain and
+  security requirements.
+- Rust is the default first candidate for new security-sensitive, concurrent,
+  parsing, networking, update, maintenance-service and host-tool code. Prefer a
+  small Rust boundary when it improves memory safety or responsiveness without
+  forcing an unnecessary kernel, bootloader or Android framework rewrite.
+- Use C or C++ when an existing kernel, Rockchip, Android NDK, graphics, media
+  or firmware ABI requires it. Keep the boundary narrow, validate inputs and
+  add tests. Do not rewrite stable code solely because it is written in C or
+  C++.
+- Use Kotlin or Java for Android framework and UI integration when that is the
+  supported platform contract. Move performance-critical or security-sensitive
+  native parts to Rust only when the JNI/NDK boundary, packaging, debugging and
+  measured benefit justify the added complexity.
+- Use Python and shell for orchestration, inventory, reproducibility checks and
+  offline analysis where their startup and runtime costs are acceptable. Do not
+  use them for long-running privileged services when a safer compiled boundary
+  is practical.
+- Every language choice must include a failure model, resource budget, test
+  plan, licensing review and a fallback or migration boundary. A faster
+  language alone is not evidence of better performance; measure it on the
+  target or a clearly identified emulator.
+- At the start of each work package, review the reference material and checklists
+  that apply to it. Documentation and tooling guide the work; they do not
+  replace source review, tests or hardware evidence.
+
+### Parallel and background work
+
+Independent tasks may run in parallel on the build host. Assign separate files
+to each worker and review the combined changes before pushing. Reserve the
+deepest review for boot, integrity, security and ABI decisions. Keep device
+operations, release authority and private evidence out of unattended jobs.
+Never duplicate a running build, and never run more than two compile jobs on
+the shared host.
+
 ## 5. Proprietary binaries
 
 - Never commit proprietary blobs (Rockchip rkbin, Mali userspace, Realtek firmware, Google GMS) unless redistribution is explicitly permitted and recorded in `vendor/licenses/`.
@@ -82,3 +128,41 @@ Results use only: **PASS / FAIL / NOT TESTED / NOT SUPPORTED / BLOCKED**, with d
 - User-facing commands state: what the command does, which machine to run it on, the exact command, the expected output and what to do on failure. Windows and Linux instructions are separate.
 - Plain English; define each technical term the first time it appears.
 - Commit messages: `<area>: <imperative summary>`.
+
+## Repository access control
+
+`main` is protected on the public repository and must stay protected:
+
+| Rule | Setting |
+|---|---|
+| Pull request required | yes |
+| Approving reviews | 1, stale reviews dismissed |
+| Required status check | `checks` (the single CI job), strict |
+| Force push | denied |
+| Branch deletion | denied |
+| Conversation resolution | required before merge |
+
+Rationale: the repository publishes an operating-system project. A direct push
+to `main` bypasses CI and any review, which is how an unverified boot path, a
+removed safety check or a leaked value would reach the default branch. Protection
+is a repository setting, not a file, so record any change to it in
+[DECISIONS.md](../../DECISIONS.md).
+
+## Committing while parallel work is in flight
+
+Parallel tasks share one working tree. A commit made while another task is still
+writing captures a partial file, and the result is a broken build at `HEAD` even
+though every individual change was reviewed.
+
+Rules:
+
+1. Never run `git add -A` while a parallel task is running. Stage explicit paths,
+   and only paths whose author has reported completion.
+2. A task reports completion before its files are committed. Its report must name
+   every file it changed.
+3. After any commit that touches build scripts, run the affected script once, not
+   only the test suite. Tests can pass while a script is broken if no test
+   executes the broken path.
+4. If a broken commit reaches the branch, restore the last working revision of the
+   specific file rather than reverting the commit, and record what was restored
+   and why.

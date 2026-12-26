@@ -66,12 +66,12 @@ Question: can NEXUS support DDR3, DDR4 and LPDDR (LPDDR3/LPDDR4/LPDDR4X).
 
 ## Rewrite policy (2026-12-21, D17)
 
-Policy: if any part is not good enough, rewrite it, in a safer language such as Rust where that is better, especially drivers and low-level boot code.
+Policy: evaluate the implementation language and available engineering tools for every part of the project. If a new or existing part needs stronger safety, responsiveness or performance, use the safest suitable language, such as Rust, without forcing unnecessary changes to the kernel, bootloader or platform ABI.
 
 How we apply it:
 
-1. **Rewrite when there is evidence**: a known bug, a security issue, a measured performance problem, or code nobody maintains. "Old" or "written in C" alone is not enough.
-2. **Rust is the first choice for new code** where the toolchain supports it: our own Android services and daemons (AOSP builds Rust natively), the updater helper, the maintenance app's native parts, and host tools.
+1. **Review every part**: before implementation or refactoring, compare Rust, C++, Kotlin, Java, Python and shell against ABI compatibility, latency, memory, toolchain, security, licensing and maintenance requirements.
+2. **Rust is the first choice for suitable new code** where the toolchain supports it: our own Android services and daemons (AOSP builds Rust natively), the updater helper, the maintenance app's native parts, security-sensitive parsers and host tools. It is a candidate for refactoring existing code when there is evidence of a security, reliability or measured performance benefit.
 3. **Limits today (to recheck per layer):**
    - DDR init is a closed Rockchip binary. It cannot be rewritten; there is no public spec of the RK3566 memory controller training.
    - Kernel 6.1 has only basic Rust support and no Rust driver APIs for SDIO, DRM or sound. Rust kernel drivers become realistic on a newer kernel (6.12+), which Rockchip also ships (`develop-6.12`). Revisit when moving kernel.

@@ -1,0 +1,24 @@
+Bluetooth: btrtl: identify RTL8821CS on UART (experimental)
+
+Adapt Linux 0c2bc7e77f8a46125d6da37a048612fe7dd4be24 btrtl.c:200-207
+to Hardkernel 3d9a2eac47af7496d54715c33045d89e9a27213b. The older
+loader consumes fw_name verbatim and its table has no hw_info member.
+
+diff --git a/drivers/bluetooth/btrtl.c b/drivers/bluetooth/btrtl.c
+--- a/drivers/bluetooth/btrtl.c
++++ b/drivers/bluetooth/btrtl.c
+@@ -169,6 +169,14 @@ static const struct id_table ic_id_table[] = {
+ 	  .fw_name  = "rtl_bt/rtl8821c_fw.bin",
+ 	  .cfg_name = "rtl_bt/rtl8821c_config" },
+ 
++	/* 8821CS */
++	{ IC_INFO(RTL_ROM_LMP_8821A, 0xc, 0x8, HCI_UART),
++	  .config_needed = true,
++	  .has_rom_version = true,
++	  .has_msft_ext = true,
++	  .fw_name  = "rtl_bt/rtl8821cs_fw.bin",
++	  .cfg_name = "rtl_bt/rtl8821cs_config" },
++
+ 	/* 8761A */
+ 	{ IC_INFO(RTL_ROM_LMP_8761A, 0xa, 0x6, HCI_USB),
+ 	  .config_needed = false,

@@ -34,7 +34,9 @@ def check(config, fragments):
     required = '''ARM64 ARM64_PAN VMAP_STACK STACKPROTECTOR_STRONG STRICT_KERNEL_RWX
         STRICT_MODULE_RWX RANDOMIZE_BASE HARDENED_USERCOPY SECCOMP_FILTER SECURITY_SELINUX
         FS_ENCRYPTION DM_VERITY DM_CRYPT ANDROID_BINDER_IPC ANDROID_BINDERFS COMPAT
-        MODULES MMC_BLOCK DRM_ROCKCHIP ROCKCHIP_MPP_SERVICE BT BT_HCIUART'''
+        MODULES MMC_BLOCK DRM_ROCKCHIP ROCKCHIP_MPP_SERVICE BT BT_HCIUART
+        BPF_UNPRIV_DEFAULT_OFF SECURITY_YAMA SECURITY_LOCKDOWN_LSM
+        SECURITY_LOCKDOWN_LSM_EARLY RANDOMIZE_MODULE_REGION_FULL'''
     forbidden = 'DEVMEM KEXEC KEXEC_FILE MODULE_FORCE_LOAD MODULE_FORCE_UNLOAD SECURITY_SELINUX_DISABLE SECURITY_SELINUX_BOOTPARAM'
     for names, value in ((required, 'y'), (forbidden, 'n')):
         for name in names.split():
@@ -45,11 +47,72 @@ def check(config, fragments):
             for key, value in expected.items() if actual.get(key) != value]
 
 
+def diagnostic(config, fragments):
+    """Resolved 6.1 diagnostic profile: console, pstore, kexec, netconsole."""
+    actual = collect([config])
+    policy = collect(fragments)
+    required = '''ARCH_ROCKCHIP ARM64 ROCKCHIP_FIQ_DEBUGGER
+        FIQ_DEBUGGER FIQ_DEBUGGER_NO_SLEEP FIQ_DEBUGGER_CONSOLE
+        FIQ_DEBUGGER_CONSOLE_DEFAULT_ENABLE FIQ_DEBUGGER_TRUST_ZONE
+        PSTORE PSTORE_RAM PSTORE_CONSOLE PSTORE_PMSG PSTORE_DEFLATE_COMPRESS
+        KEXEC NETCONSOLE NETPOLL NET_POLL_CONTROLLER NET INET IP_PNP
+        STMMAC_ETH STMMAC_PLATFORM DWMAC_ROCKCHIP PHYLIB
+        SECURITY_DMESG_RESTRICT'''.split()
+    forbidden = '''DEVMEM KEXEC_FILE CRASH_DUMP NETCONSOLE_DYNAMIC PSTORE_BLK
+        MODULE_FORCE_LOAD MODULE_FORCE_UNLOAD SECURITY_SELINUX_DISABLE
+        SECURITY_SELINUX_BOOTPARAM MMC_BLOCK ROCKCHIP_MMC_VENDOR_STORAGE
+        ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER MAGIC_SYSRQ MALI_DEBUG
+        ROCKCHIP_DRM_DEBUG ROCKCHIP_RKNPU VIDEO_ROCKCHIP_CIF
+        VIDEO_ROCKCHIP_ISP VIDEO_ROCKCHIP_ISPP'''.split()
+    errors = []
+    for key, value in sorted(policy.items()):
+        got = actual.get(key, 'missing')
+        if got != value:
+            errors.append(f'{key}: fragment asks {value}, got {got}')
+    for key, value in [(f'CONFIG_{n}', 'y') for n in required] + [
+            (f'CONFIG_{n}', 'n') for n in forbidden]:
+        if key in policy:
+            if policy[key] != value:
+                raise ValueError(f'fragment conflicts with {key}')
+            continue
+        got = actual.get(key, 'missing' if value == 'y' else 'n')
+        if got != value:
+            errors.append(f'{key}: expected {value}, got {got}')
+    return errors
+
+
+def isolated(config):
+    actual = collect([config])
+    policy = Path(__file__).resolve().parents[2] / 'kernel/configs/isolated-off.txt'
+    off = policy.read_text().splitlines()
+    if not off or len(set(off)) != len(off) or any(not re.fullmatch('[A-Z0-9_]+', k) for k in off):
+        raise ValueError('invalid isolated profile')
+    required = '''ARM64 ARCH_ROCKCHIP BLK_DEV_INITRD RD_GZIP BINFMT_ELF SERIAL_AMBA_PL011_CONSOLE
+        SERIAL_8250_CONSOLE SERIAL_8250_DW SERIAL_EARLYCON FORTIFY_SOURCE SLAB_FREELIST_HARDENED
+        INIT_ON_ALLOC_DEFAULT_ON SECURITY_DMESG_RESTRICT RANDOMIZE_KSTACK_OFFSET_DEFAULT'''
+    expected = {'CONFIG_' + name: 'y' for name in required.split()}
+    expected.update(CONFIG_CMDLINE='""', CONFIG_LOCALVERSION='"-nexus"', CONFIG_INITRAMFS_SOURCE='""')
+    expected.update(CONFIG_SERIAL_8250_NR_UARTS='32', CONFIG_SERIAL_8250_RUNTIME_UARTS='15')
+    errors = [f'{key}: expected {value}' for key, value in expected.items() if actual.get(key) != value]
+    # Kconfig omits hidden children when the parent subsystem is disabled.
+    forbidden = set(off).union('BLOCK MMC NET USB_SUPPORT MODULES MTD PSTORE MMC_BLOCK '
+                               'ROCKCHIP_MMC_VENDOR_STORAGE ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER'.split())
+    errors.extend(f'CONFIG_{key}: must be off' for key in sorted(forbidden)
+                  if actual.get('CONFIG_' + key, 'n') != 'n')
+    return errors
+
+
 if __name__ == '__main__':
-    if len(sys.argv) != 5:
-        sys.exit('expected resolved config and three fragments')
     try:
-        errors = check(Path(sys.argv[1]), list(map(Path, sys.argv[2:])))
+        if len(sys.argv) >= 5 and sys.argv[1] == '--diagnostic':
+            errors = diagnostic(Path(sys.argv[2]), list(map(Path, sys.argv[3:])))
+        elif len(sys.argv) == 3 and sys.argv[1] == '--isolated':
+            errors = isolated(Path(sys.argv[2]))
+        elif len(sys.argv) == 5:
+            errors = check(Path(sys.argv[1]), list(map(Path, sys.argv[2:])))
+        else:
+            sys.exit('expected resolved config and three fragments, '
+                     '--diagnostic CONFIG FRAGMENT..., or --isolated CONFIG')
     except (OSError, ValueError) as error:
         sys.exit(str(error))
     if errors:

@@ -25,16 +25,16 @@ Every later step (RAM boot test, new kernel, new bootloader) can leave the box u
 |---|---|---|---|
 | Sectors 0–16383 (GPT + idblock: DDR init + SPL) | 8 MiB | Critical | Only part of the whole-disk device; read with `dd count=16384` |
 | uboot, trust, security | 4 MiB each | Critical | `security` holds secure storage: private |
-| misc, dtbo, vbmeta, boot, recovery, baseparameter, logo, metadata | 135 MiB total | High | `boot` and `recovery` hold the stock kernel and DT (resource) |
+| misc, dtbo, vbmeta, boot, recovery, baseparameter, logo, metadata | 202 MiB total | High | `boot` and `recovery` hold the stock kernel and DT (resource) |
 | mmcblk2boot0, mmcblk2boot1 | 4 MiB each | High | eMMC hardware boot areas |
 | backup, cache | 384 MiB each | Medium/low | Rockchip backup image; cache is optional |
 | super | 3,112 MiB | High | Stock system; needed for a full stock restore |
 | Last 33 sectors (backup GPT) | 16.5 KiB | High | `dd skip=244277215` |
-| userdata | about 115 GiB | Optional | Not backed up; user apps and data. A stock restore keeps it untouched |
+| userdata | about 112.5 GiB | Optional | Excluded; no guarantee of data preservation or decryption after restore |
 
-Total without userdata: about 4.1 GiB raw, smaller after gzip (the empty areas compress well).
+Total without userdata: 4,309,664,256 bytes (about 4.014 GiB raw) across the 18 images in `BACKUP_RECORD.md`, counting `super` once. RPMB is excluded.
 
-**Privacy:** the images contain the MAC, the serial number, keys in `security`, and Wi-Fi data in `metadata`. They must never go into git or onto a public service. Keep them in `backups/` (git-ignored) on the workstation and in one chmod-600 folder on the build server.
+**Privacy:** the images contain the MAC, the serial number, keys in `security`, and Wi-Fi data in `metadata`. They must never go into git or onto a public service. Keep directories mode 0700 and files mode 0600 outside the public tree. See `BACKUP_RECORD.md` for current custody and single-copy risk.
 
 ## Method A (preferred): ADB root on the running stock system
 

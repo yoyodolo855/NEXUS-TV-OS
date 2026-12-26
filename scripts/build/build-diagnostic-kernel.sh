@@ -14,15 +14,14 @@ fragments=("$root/kernel/configs/nexus_x88pro.config" "$root/kernel/configs/diag
 make -C "$kernel" O="$out" rockchip_defconfig android-14.config
 (cd "$out" && sh "$kernel/scripts/kconfig/merge_config.sh" -m .config "${fragments[@]}")
 make -C "$kernel" O="$out" olddefconfig
-for f in "${fragments[@]}"; do
-  while IFS= read -r line || [[ -n $line ]]; do
-    case $line in
-      CONFIG_*=*|'# CONFIG_'*' is not set')
-        grep -Fxq -- "$line" "$out/.config" || { echo "Unmet: $line" >&2; exit 1; } ;;
-    esac
-  done < "$f"
-done
+check() {
+  python3 -I -B "$root/scripts/build/check-x88-config.py" --diagnostic \
+    "$out/.config" "${fragments[@]}"
+}
+check
 nice -n 15 make -C "$kernel" O="$out" LOCALVERSION=-diagnostic -j2 CC='ccache clang' Image
+[[ -s $out/arch/arm64/boot/Image ]] || { echo 'Missing diagnostic Image' >&2; exit 1; }
 grep -Fx '6.1.172-nexus-diagnostic' "$out/include/config/kernel.release"
+check
 sha256sum "$out/.config" "$out/arch/arm64/boot/Image"
 echo DIAGNOSTIC_KERNEL_DONE
