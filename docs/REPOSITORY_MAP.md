@@ -154,6 +154,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | File | Purpose |
 |---|---|
 | `validate_stock.py` | Read-only verification of the recorded stock backup |
+| `extract_loader.py` | Extract and verify the RKNS idblock loader from the recorded backup |
 | `backup-emmc-adb.sh` | Read-only eMMC capture over ADB |
 
 ### `scripts/host/`, `scripts/device/`
@@ -191,7 +192,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `tests/build/` | 17 files, 132 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two-copy tree marker (`test_tree_marker.py`), the two documentation guards (`test_repository_map.py`, `test_markdown_links.py`) |
 | `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
-| `tests/recovery/` | 3 files, 22 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals) |
+| `tests/recovery/` | 4 files, 33 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals), loader extraction (`test_extract_loader.py`: RKNS structure, digest pinning, refusal paths) |
 | `tests/device/` | 1 file, 8 tests | Identity baseline capture and comparison against a fake adb (properties, kernel, partitions, BCB) |
 | `tests/security/` | 1 file | Read-only audit of scripts |
 | `tests/signing/` | 3 files, 4+ tests | Artifact guard (takes the compiled binary as the only argument and skips under `discover`; CI runs it directly), detached signing, Wi-Fi module signing |

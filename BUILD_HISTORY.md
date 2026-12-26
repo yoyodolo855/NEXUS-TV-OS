@@ -250,3 +250,17 @@ reproducibility remains unverified.
   [FAILED_HANDOFF_RECOVERY.md](docs/recovery/FAILED_HANDOFF_RECOVERY.md) no longer
   has "no loader package" as a gap. What remains is that the blob has never been
   used, and writing it is a persistent operation outside that procedure's scope.
+
+- **Loader extraction is now a reproducible, verified step.**
+  `scripts/recovery/extract_loader.py` reads the verified backup, checks the
+  decompressed `head` region against the digest its manifest records
+  (`83886cc2…`), validates the `RKNS` idblock at sector 64 (one entry, span
+  inside `4096..4194304`, span inside the region, no trailing zeros, no second
+  header), then writes the loader only when the extracted digest equals the
+  recorded value. Run against the real backup on the build VM it produced
+  131,456 bytes at `0x8000`, SHA-256
+  `b23b1e62263cd0cd39eb36fbfe2927a766af7277b61be689083263b09fca3234`, exit 0.
+  Eleven unit tests cover the structure rules and both refusal paths.
+- The first version of the tool hashed the `.gz` container rather than the
+  decompressed region and therefore refused the real backup; the run caught it
+  and the check now matches the manifest's definition.
