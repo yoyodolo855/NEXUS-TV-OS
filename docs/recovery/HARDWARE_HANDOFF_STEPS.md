@@ -119,12 +119,18 @@ bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
 | dtb | `0x0a100000`, 158,571 B |
 | header size / recovery dtbo | 1660 / absent |
 
-**Artifact:** `layout.img`, 36,413,440 bytes, SHA-256
-`04b2c311203befe556913848318f6b7d8fabd968ec5332e4d9fbff1eb9ed62ae`.
-`resource.img` is `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794`
-and the packed lab DTB `54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d`.
-The same ramdisk with the earlier fixture produces 36,411,392 bytes, SHA-256
-`6baba33685400baee4bc7d2e4faee37a12e218eca46909dd7196fc755ff819fc`.
+**Artifact (rebuilt and re-verified 2026-12-26):** `layout.img`,
+36,411,392 bytes, SHA-256
+`6baba33685400baee4bc7d2e4faee37a12e218eca46909dd7196fc755ff819fc`, packed
+from the diagnostic Image and the diagnostic ramdisk with the `uart2` console
+profile and the `loader` placement. Lab DTB
+`54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d`,
+`resource.img` `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794`.
+Decoded with `unpack_bootimg`: kernel `0x00a00000` / ramdisk `0x0a200000` /
+second `0x01900000` / tags `0x00a00100` / dtb `0x0a100000`.
+`boot-layout-lab.sh` reports `LAYOUT_ONLY_DONE` and every `SHA256SUMS` entry
+verifies. A superseded pack from the same inputs before the `dtb_offset` fix
+declared `0x10100000` instead of `0x0a100000` and must not be used.
 
 **What the declared fields do and do not mean.** `boot_android` takes the kernel
 from `round_down(kernel_addr_r, 2 MiB)`, the ramdisk from `ramdisk_addr_r`, the
@@ -139,6 +145,16 @@ that the header is read. The `second` field cannot hold the requested
 default and no path applies it. The `0x0a800000` variant of the same address is
 also out of reach; see the comment block in the script.
 
+**mkbootimg behaviours that constrain the fields** (pinned
+`scripts/mkbootimg`, measured on the build VM): arguments are parsed with
+`int(x, 0)`, so a value without `0x` is decimal; `second_addr` is
+`base + ramdisk_offset + second_offset + tags_offset`, so it accumulates the
+ramdisk address; `kernel_addr`, `ramdisk_addr`, `second_addr` and `tags_addr`
+are packed with `pack('I')`, which truncates the summed value, so an offset that
+pushes a sum past `0xffffffff` silently wraps; `dtb_addr` is `pack('Q')`.
+With base `0x00a00000`, a `dtb_offset` of `0x0f700000` wraps to `0x10100000`, so
+the DTB offset that works is `0x09700000`.
+
 **Host-only results:**
 
 * `check-boot-memory.py` with
@@ -151,9 +167,14 @@ also out of reach; see the comment block in the script.
   `declared: kernel 0x00a00000, ramdisk 0x0a200000, second 0x01900000, tags 0x00a00100, dtb 0x0a100000`.
 * `verify-loader-placement.py` reports `LOADER_HEADER_MATCH`.
 * `unpack_bootimg` recovers kernel, ramdisk, second and DTB byte-identical to the
-  inputs, and QEMU virt prints `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`,
-  `NEXUS_DIAG: PID=1`, `NEXUS_DIAG: IDLE` and `NEXUS_DIAG_PROOF_END`. QEMU uses
-  its own virt tree and PL011, so this proves the packed bytes only.
+  inputs. QEMU virt prints `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`,
+  `NEXUS_DIAG: PID=1`, `NEXUS_DIAG: IDLE`, `NEXUS_DIAG_PROOF_BEGIN/END` and then
+  the init's own idle-then-panic (`Kernel panic - not syncing: Attempted to kill
+  init!`), which is the designed end of that init. QEMU uses its own virt tree
+  and PL011, so this proves the packed bytes only. `smoke-packed.sh` was not
+  used end to end: it pins the older ramdisk hash, so it can only accept that
+  pair; the same four `cmp` checks were run with the same pinned
+  `unpack_bootimg` and `verify-boot-layout.py`.
 
 None of this closes a gate: no mechanism that loads this image from RAM on the
 board is proven, the header fields are inert, and the board behaviour is

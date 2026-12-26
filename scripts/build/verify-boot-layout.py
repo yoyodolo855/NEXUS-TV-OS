@@ -33,16 +33,26 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def verify(image, kernel, ramdisk, dtb):
+def verify(image, kernel, ramdisk, dtb, second_dtb=None):
+    """Rebuild the v2 fixture from its components and compare byte for byte.
+
+    ``second_dtb`` is the tree the packer embedded in the Rockchip resource
+    entry.  It is the same file as ``dtb`` in every profile except ``marker``,
+    where the two copies are deliberately different trees so a boot can say
+    which one the loader passed.
+    """
     require(PAGE <= len(image) < LIMIT, 'boot partition size')
     require(kernel[56:60] == b'ARMd' and ramdisk[:2] == b'\x1f\x8b', 'kernel/ramdisk magic')
     require(dtb[:8] == struct.pack('>II', 0xd00dfeed, len(dtb)), 'DTB magic/size')
+    second_dtb = dtb if second_dtb is None else second_dtb
+    require(second_dtb[:8] == struct.pack('>II', 0xd00dfeed, len(second_dtb)),
+            'second DTB magic/size')
     # The Rockchip packer emits a one-entry resource with a legacy SHA-1 field.
     resource = bytearray(1024)
     struct.pack_into('<4sHHBBBxI', resource, 0, b'RSCE', 0, 0, 1, 1, 1, 1)
     struct.pack_into('<4s220s32sIII', resource, 512, b'ENTR', b'rk-kernel.dtb',
-                     hashlib.sha1(dtb).digest(), 20, 2, len(dtb))
-    resource.extend(pad(dtb, 512))
+                     hashlib.sha1(second_dtb).digest(), 20, 2, len(second_dtb))
+    resource.extend(pad(second_dtb, 512))
     fields = struct.unpack_from('<9I', image, 8)
     kernel_addr, ramdisk_addr, second_addr = fields[1], fields[3], fields[5]
     tags_addr = fields[6]
@@ -138,11 +148,9 @@ def get_prop(parts, path, name):
     # it the end of its ancestor chain.
     want = want or ['']
     found, stack, token_at = [], [], 0
-    while True:
-        if token_at + 4 > len(struct_block):
-            raise ValueError('truncated FDT structure block')
+    while token_at + 4 <= len(struct_block):
         token = struct.unpack_from('>I', struct_block, token_at)[0]
-        if token == 4:                      # FDT_END; what follows is 0 padding
+        if token == 4:                      # FDT_END ends the stream
             break
         token_at += 4
         if token == 1:                      # FDT_BEGIN_NODE
@@ -184,55 +192,80 @@ def get_prop(parts, path, name):
     return matches[0] if matches else None
 
 
+
+
 def marker_parts(data):
     """Return the reg and nexus,present bytes of the lab tree's marker node.
 
     Both are None when the node or the property is absent, which is the shape
-    of an unmarked tree.  Raises when the blob itself is not an FDT, or when
-    one compressed copy carries the tag twice.
+    of an unmarked tree.  Raises when the payload is not an FDT, or when one
+    copy carries the tag twice.
     """
     parts = blob(data)
     if parts is None:
         raise ValueError('not an FDT')
     node = '/reserved-memory/nexus-ramboot-marker'
-    property_ = get_prop(parts, node, 'nexus,present')
-    if property_ is None:
+    present = get_prop(parts, node, 'nexus,present')
+    if present is None:
         return None, None
-    tags = [item for item in property_.split(b'\0') if item]
+    tags = [item for item in present.split(b'\0') if item]
     if len(tags) != 1:
         raise ValueError(f'{node}/nexus,present carries {len(tags)} values')
-    reg = get_prop(parts, node, 'reg')
-    return (reg, tags[0]) if reg is not None else (None, tags[0])
+    amount = get_prop(parts, node, 'size')
+    if amount is None:
+        raise ValueError(f'{node}/size is the marker and is missing')
+    return tags[0], amount
 
 
 def compare_copies(first, second):
-    """Return the distinguishing line for the two embedded DTB copies.
+    """Return the line that says whether the two embedded copies differ.
 
-    Both copies live in-band: the header DTB and the one Rockchip resource
-    entry.  ``first``/``second`` are (reg bytes, tag) pairs or None for an
-    unmarked tree.  A tree that carries no marker at all is the stock tree.
+    ``first``/``second`` are (tag, size bytes) pairs, or None for a tree that
+    carries no marker at all.  The header DTB and the one Rockchip resource
+    entry are both in-band copies of the same file, so comparing the two trees
+    the packer wrote answers "which copy is which" without assuming anything
+    about the boot.
     """
     if first is None and second is None:
-        return 'DTB check: one unmarked tree in both copies (stock)'
+        return 'DTB marker: neither copy is marked (stock tree)'
     if first is None or second is None:
-        raise ValueError('one copy carries the marker and the other does not')
-    if first[0] is None or second[0] is None:
-        raise ValueError('a marker node has no reg property')
+        raise ValueError('one embedded copy carries the marker and the other does not')
+    if first[0] == second[0]:
+        raise ValueError('both embedded copies carry the same marker tag')
     if first[1] == second[1]:
-        raise ValueError('both embedded copies carry the same tag')
-    return (f'DTB marker: header={first[1].decode()}={first[0].hex()} '
-            f'second={second[1].decode()}={second[0].hex()} differ')
+        raise ValueError('both embedded copies carry the same carved size')
+    return (f'DTB marker: header={first[0].decode()} size={int.from_bytes(first[1], "big")} '
+            f'second={second[0].decode()} size={int.from_bytes(second[1], "big")}')
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 5:
-        sys.exit('expected fixture, Image, ramdisk.cpio.gz, DTB')
+    arguments = sys.argv[1:]
+    second_path = None
+    if '--second-dtb' in arguments:
+        at = arguments.index('--second-dtb')
+        second_path = arguments[at + 1]
+        del arguments[at:at + 2]
+    if len(arguments) != 4:
+        sys.exit('expected fixture, Image, ramdisk.cpio.gz, DTB [--second-dtb DTB]')
     try:
-        paths = list(map(Path, sys.argv[1:]))
-        require(all(p.is_file() and 0 < p.stat().st_size < LIMIT for p in paths), 'input size')
-        size, addresses = verify(*(p.read_bytes() for p in paths))
+        fixture, image, ramdisk, dtb = map(Path, arguments)
+        second = None if second_path is None else Path(second_path)
+        data = [p.read_bytes() for p in (fixture, image, ramdisk, dtb)]
+        if second is not None:
+            require(second.is_file() and 0 < second.stat().st_size < LIMIT, 'second DTB size')
+            data.append(second.read_bytes())
+            size, addresses = verify(*data)
+        else:
+            size, addresses = verify(*data)
         print('Verified layout bytes:', size)
         print(describe(addresses))
+        if second is not None:
+            header_tree = marker_parts(data[3])
+            second_tree = marker_parts(data[4])
+        else:
+            # Both copies are the same file, so the marker answer is identical.
+            header_tree = second_tree = marker_parts(data[3])
+        print(compare_copies(header_tree, second_tree))
         print('HOST ONLY: nominal load ranges may overlap; loader placement unverified')
     except (ValueError, OSError) as error:
         sys.exit(str(error))

@@ -147,3 +147,22 @@ to `main` bypasses CI and any review, which is how an unverified boot path, a
 removed safety check or a leaked value would reach the default branch. Protection
 is a repository setting, not a file, so record any change to it in
 [DECISIONS.md](../../DECISIONS.md).
+
+## Committing while parallel work is in flight
+
+Parallel tasks share one working tree. A commit made while another task is still
+writing captures a partial file, and the result is a broken build at `HEAD` even
+though every individual change was reviewed.
+
+Rules:
+
+1. Never run `git add -A` while a parallel task is running. Stage explicit paths,
+   and only paths whose author has reported completion.
+2. A task reports completion before its files are committed. Its report must name
+   every file it changed.
+3. After any commit that touches build scripts, run the affected script once, not
+   only the test suite. Tests can pass while a script is broken if no test
+   executes the broken path.
+4. If a broken commit reaches the branch, restore the last working revision of the
+   specific file rather than reverting the commit, and record what was restored
+   and why.
