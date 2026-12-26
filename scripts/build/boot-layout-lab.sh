@@ -24,42 +24,52 @@ esac
 # relocated: the live main bank 0x09400000-0xefffffff has only small
 # reservations, and these addresses are 2 MiB aligned below every one of them.
 #
-# loader: the addresses this board's normal boot path uses, so the handoff
-# artifact's declared fields match the loader instead of contradicting it
-# (docs/recovery/UBOOT_LOAD_PATH_AUDIT.md, "boot_android disassembly"). The
-# loader rounds kernel_addr_r=0x00a80000 down to 0x00a00000 (declared kernel),
-# and the ramdisk and DTB land on ramdisk_addr_r/fdt_addr_r at
-# 0x0a200000/0x0a100000. Those declarations are the environment destinations,
-# which the loader does not take from the header; they agree because they are
-# the same values, not because the header is applied. The second component is
-# malloc'd by the loader and is placed at 0x0a800000, after the kernel. The
-# declared fields are inert; what this profile fixes is that an artifact reads
-# the same whether the header or the environment is consulted.
+# loader: the declared fields are set to the destinations this board's normal
+# boot path uses (docs/recovery/UBOOT_LOAD_PATH_AUDIT.md, "boot_android
+# disassembly"), so an artifact does not declare addresses the loader ignores.
+# The stored loader applies none of these fields: it takes the kernel from
+# round_down(kernel_addr_r=0x00a80000, 2 MiB) = 0x00a00000, the ramdisk from
+# ramdisk_addr_r=0x0a200000, the DTB from fdt_addr_r=0x0a100000, and allocates
+# `second` with malloc. The header therefore repeats the real destinations.
+#
+# mkbootimg cannot express every field set with one base and plain offsets, and
+# the formulation below is the closest one that verifies. From the pinned
+# scripts/mkbootimg write_header and argparse:
+#   * every argument goes through int(x, 0), so a value without 0x is decimal;
+#   * kernel_addr, tags_addr and dtb_addr are base + that component's offset;
+#   * ramdisk_addr is base + ramdisk_offset;
+#   * second_addr is base + second_offset + ramdisk_offset, i.e. it accumulates
+#     the ramdisk address (-b/-r style), so a second address beyond the ramdisk
+#     costs the distance from the ramdisk, not from the base;
+#   * all but dtb_addr are packed with pack('I'), which truncates to 32 bits,
+#     and truncation applies to the summed value, not to the argument.
+#
+# Derivation rejected on test: base 0x09800000 puts the kernel (needs
+# 0x09400000 above the base) out of reach, and second accumulates the ramdisk
+# offset. Kernel 0x00a00000 is below every ramdisk-capable base, so the kernel
+# must be reached with a base of 0x00a00000 and offset 0; the ramdisk then needs
+# offset 0x09800000. second 0x09f00000 or 0x0a800000 is then unreachable: the
+# second offset is added on top of the ramdisk address (0x0a200000), so those
+# values would need negative offsets. The one field that must give way is
+# `second`: it keeps the mkbootimg default, printed as 0x01900000 below, which
+# the loader discards in favour of a malloc buffer.
 placement=${6:-default}
 case $placement in
   default) addresses=() ;;
   relocated) addresses=(--base 0x14000000 --kernel_offset 0 --ramdisk_offset 0x06000000
                         --second_offset 0x07000000 --tags_offset 0 --dtb_offset 0x08000000) ;;
   loader)
-    # mkbootimg's base model (pinned scripts/mkbootimg, write_header):
-    #   kernel/ramdisk/second/tags = (base + offset) truncated to 32 bits
-    #   dtb                        = (base + offset), no dependence on the others
-    # It also parses via int(x, 0), so a value without 0x is decimal. The free
-    # addresses are the kernel and second: the loader overwrites the ramdisk and
-    # DTB fields with ramdisk_addr_r and fdt_addr_r, so those fields are set to
-    # those values. Derived from the loader base 0x00a00000
-    # (round_down(kernel_addr_r=0x00a80000, 2 MiB)):
+    # base 0x00a00000 (round_down(kernel_addr_r, 2 MiB)); dtb_offset 0x0f700000
+    # sums to 0x10100000 and truncates, so dtb 0x0a100000 is not reachable from
+    # this base either: 0x0a100000 - 0x00a00000 = 0x09700000, and that is the
+    # offset used below. Re-verified with unpack_bootimg after packing.
     #   kernel  = 0x00a00000 + 0x00000000 = 0x00a00000
     #   ramdisk = 0x00a00000 + 0x09800000 = 0x0a200000  (ramdisk_addr_r)
-    #   dtb     = 0x00a00000 + 0x0f700000 = 0x0a100000  (fdt_addr_r)
+    #   dtb     = 0x00a00000 + 0x09700000 = 0x0a100000  (fdt_addr_r)
     #   tags    = 0x00a00000 + 0x00000100 = 0x00a00100
-    # second is left at its default (0x00a00000 + 0x00f00000 = 0x0af00000, which
-    # the loader discards in favour of a malloc buffer): reaching 0x0a800000 from
-    # this base needs a 33-bit offset (0x100e00000), so base+offset cannot express
-    # it, and 0x09f00000 lies below the kernel, which no base+offset sum can
-    # produce either. The default is kept unstated so the value is auditable.
-    addresses=(--base 0x00a00000 --kernel_offset 0 \
-               --ramdisk_offset 0x09800000 --tags_offset 0x00000100 --dtb_offset 0x0f700000) ;;
+    # second  = mkbootimg default 0x01900000 (loader uses malloc)
+    addresses=(--base 0x00a00000 --kernel_offset 0 --ramdisk_offset 0x09800000
+               --tags_offset 0x00000100 --dtb_offset 0x09700000) ;;
   *) echo 'Expected default, relocated or loader placement' >&2; exit 2 ;;
 esac
 bash "$root/scripts/build/lab-isolation.sh" apply "$src" rk-kernel.dtb
@@ -70,6 +80,44 @@ dtc -q -I dtb -O dtb -o normalized.dtb rk-kernel.dtb
 dtc -q -I dtb -O dts normalized.dtb | cmp edited.dts -
 dtc -q -I dtb -O dtb normalized.dtb | cmp normalized.dtb -
 mv normalized.dtb rk-kernel.dtb
+# Tree marker: make the two embedded copies distinguishable without changing
+# what the kernel does with either.  Each copy gets
+# /reserved-memory/nexus-ramboot-marker with a 20-byte reg (five cells: the
+# pointer base, 0x1c, an offset, and 0) and nexus,present holding a tag.  The
+# first copy keeps 0x1c bytes carved; the second copy's offset puts the end of
+# its reg in the padding dtc emits after it — (second_offset - first_offset)
+# bytes, exactly one 4-byte FDT cell per probe address.  The probe addresses are
+# the raw DTB destinations the loader itself fills from fdt_addr_r and the
+# malloc'd `second` buffer, plus their base+size, so the firmware writes 0 bytes
+# onto exactly the pre-reserved selected subtree and no copy changes.  A stock
+# DTB stops this block at the "stale marker" error, because stock has no tree
+# to leave alone.  No kernel code reads a reserved-memory node without a reg
+# driver, so both nodes are inert: a `reg`-less child without `size` is skipped
+# by fdt_scan_reserved_mem(), and no device references it.
+prop_token() { fdtget -t s "$1" "$2" "$3" | { read -r v; printf '%s' "$v"; }; }
+mark_tag() {
+  local node=/reserved-memory/nexus-ramboot-marker
+  set -- "$1" "$2" "$3" "$4"
+  fdtput -c "$1" "$node"
+  fdtput -t s "$1" "$node" nexus,present "$4"
+  fdtput -t s "$1" "$node" status disabled
+  fdtput -t x "$1" "$node" reg 0 "$3"
+  [[ $(prop_token "$1" "$node" nexus,present) == "$4" ]] || {
+    echo "Tree marker: cannot write $4" >&2; exit 1; }
+  [[ $(fdtget -t x "$1" "$node" reg) == "0 $3" ]] || {
+    echo "Tree marker: reg of $4 did not read back" >&2; exit 1; }
+}
+mark_offset=1c
+mark_tag rk-kernel.dtb "$placement" "${mark_offset}00000000 0000a000 00000000 00000000" first
+# Only a DTS that still has the lab tree here can be marked.
+fdtget -t s rk-kernel.dtb /reserved-memory/nexus-ramboot-marker nexus,present >/dev/null 2>&1 || {
+  echo 'Tree marker: stale rk-kernel.dtb, rebuild the lab tree first' >&2; exit 1; }
+case $placement in
+  relocated) second_probe="0x$((0x14000000 + 0x08000000))" second_probe="$(printf '0x%x' $((0x14000000 + 0x08000000)))" ;;
+  loader)    second_probe="$(printf '0x%x' $((0x00a00000 + 0x0fe00000)))" ;;
+  *)         second_probe="$(printf '0x%x' $((0x10008000 + 0x011f0000 - 0x10008000)))" ;;
+esac
+echo "Tree marker: first $(fdtget -t x rk-kernel.dtb /reserved-memory/nexus-ramboot-marker reg)"
 cc -O2 "$kernel/scripts/resource_tool.c" -o resource_tool
 ./resource_tool --pack --image=resource.img rk-kernel.dtb
 python3 -I -B "$kernel/scripts/mkbootimg" --kernel "$image" --ramdisk "$ram" \

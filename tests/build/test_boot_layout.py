@@ -10,6 +10,7 @@ import unittest
 
 verify = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-boot-layout.py'))['verify']
 memory = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/check-boot-memory.py'))
+loader = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-loader-placement.py'))
 
 
 class LayoutTests(unittest.TestCase):
@@ -318,3 +319,64 @@ class LayoutTests(unittest.TestCase):
         for damaged in (self.image[:-1], self.image + bytes(1)):
             with self.assertRaises(ValueError):
                 verify(damaged, *self.inputs)
+
+
+class LoaderPlacementTests(unittest.TestCase):
+    """The header readback must fail closed on the fields it documents."""
+
+    def image(self, fields=None, dtb=None):
+        image = bytearray(2048)
+        image[:8] = b'ANDROID!'
+        fields = fields or loader['EXPECTED']
+        struct.pack_into('<I', image, 12, fields[0])          # kernel_addr
+        struct.pack_into('<I', image, 20, fields[1])          # ramdisk_addr (size at 16)
+        struct.pack_into('<I', image, 28, fields[2])          # second_addr (size at 24)
+        struct.pack_into('<I', image, 32, fields[3])          # tags_addr
+        struct.pack_into('<I', image, 36, 2048)               # page_size
+        struct.pack_into('<I', image, 40, 2)                  # header_version
+        struct.pack_into('<IQIIQ', image, 1632, 0, 0, 1660, 8,
+                         fields[4] if dtb is None else dtb)
+        return bytes(image)
+
+    def test_documented_fields_match(self):
+        self.assertEqual(loader['fields'](self.image()), loader['EXPECTED'])
+        # The ramdisk address sits between the sizes. A reader that assumes the
+        # four addresses are adjacent misreads every field but the kernel, so
+        # these positions are pinned: the ramdisk and DTB repeat the environment
+        # destinations, and second keeps the mkbootimg default rather than the
+        # requested 0x09f00000, which no base+offset sum here can express.
+        self.assertEqual(loader['EXPECTED'][1], 0x0a200000)
+        self.assertEqual(loader['EXPECTED'][4], 0x0a100000)
+        self.assertNotEqual(loader['EXPECTED'][2], 0x09f00000)
+
+    def test_kernel_field_is_the_rounded_environment_address(self):
+        self.assertEqual(loader['EXPECTED'][0], loader['KERNEL_ADDR_R'] & ~0x1fffff)
+
+    def test_component_addresses_are_read_in_place(self):
+        for index in (1, 2, 3):
+            image = self.image(fields=self.shifted(index))
+            self.assertEqual(loader['fields'](image)[index], loader['EXPECTED'][index] ^ 0x1000)
+        image = self.image(dtb=loader['EXPECTED'][4] ^ 0x1000)
+        self.assertEqual(loader['fields'](image)[4], loader['EXPECTED'][4] ^ 0x1000)
+
+    def shifted(self, index):
+        fields = list(loader['EXPECTED'])
+        fields[index] ^= 0x1000
+        return fields
+
+    def test_main_rejects_every_single_field_change(self):
+        for index in range(5):
+            fields = list(loader['EXPECTED'])
+            fields[index] ^= 0x1000
+            image = self.image(fields)
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'layout.img'
+                path.write_bytes(image)
+                self.assertEqual(loader['main'](str(path)), 1, index)
+
+    def test_main_rejects_an_invalid_header(self):
+        for broken in (bytes(2048), self.image()[:2047], b'NOPE' + self.image()[4:]):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / 'layout.img'
+                path.write_bytes(broken)
+                self.assertEqual(loader['main'](str(path)), 2)

@@ -67,7 +67,99 @@ Action 1 needs either a U-Boot console or a `getvar`. A `getvar` cannot print
 environment variables, so this most likely needs the serial/U-Boot console that
 is not available on this unit.
 
-## 3. Consumed by the authoritative page
+## 3. Handoff artifact
+
+One host-built artifact is the candidate for any later trial. It is a repack of
+the diagnostic Image and ramdisk with the `loader` placement of
+`scripts/build/boot-layout-lab.sh`, so its declared v2 header fields name the
+addresses `boot_android` uses rather than the stock fixture's
+`0x10008000`-family values.
+
+**Build inputs** (build VM `/home/nexusbuild/nexus`):
+
+| Input | SHA-256 |
+|---|---|
+| `work/diagpolicy.ssHA5HZ2/diag/arch/arm64/boot/Image`, 35,823,624 B | `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` |
+| `work/loader.SOlfW051/ram-kmsg/ramdisk.cpio.gz`, 264,482 B | `fe4687c11bb8daa829e1c4b3c1b43da29fc2a276acf1a2c6abc750c7741b3116` |
+
+The ramdisk is the current `scripts/build/build-diagnostic-ramdisk.sh` output
+(init with the `/dev/kmsg` mirror and the early/`PROOF_END` markers). The older
+fixture at `work/diagpolicy.ssHA5HZ2/ram/ramdisk.cpio.gz`
+(`fc795752…df33`, init `97c1cae5…8dc7`) was also packed under this profile; it
+boots in QEMU but prints only the two legacy `NEXUS_DIAG:` lines, so
+`smoke-qemu.sh` rejects it. `smoke-packed.sh` pins the old ramdisk hash and
+therefore accepts only that pair.
+
+**Pack command** (from a checkout with `fdtput`, `dtc`, `cc` and `python3`):
+
+```bash
+bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
+  "$HOME/nexus/work/diagpolicy.ssHA5HZ2/diag/arch/arm64/boot/Image" \
+  "$RAMDISK" "$HOME/nexus/work/loader-new" uart2 loader
+```
+
+**mkbootimg arguments** used by the `loader` profile, with the pinned
+`scripts/mkbootimg`:
+
+```text
+--kernel <Image> --ramdisk <ramdisk.cpio.gz> --second resource.img --dtb rk-kernel.dtb
+--board NEXUS-LAB --cmdline rdinit=/init --header_version 2 --pagesize 2048
+--base 0x00a00000 --kernel_offset 0 --ramdisk_offset 0x09800000
+--tags_offset 0x00000100 --dtb_offset 0x09700000
+```
+
+**Decoded header** (`unpack_bootimg`, v2, page size 2048):
+
+| Field | Value |
+|---|---|
+| kernel | `0x00a00000`, 35,823,624 B |
+| ramdisk | `0x0a200000`, 264,482 B |
+| second | `0x01900000`, 159,744 B |
+| tags | `0x00a00100` |
+| dtb | `0x0a100000`, 158,571 B |
+| header size / recovery dtbo | 1660 / absent |
+
+**Artifact:** `layout.img`, 36,413,440 bytes, SHA-256
+`04b2c311203befe556913848318f6b7d8fabd968ec5332e4d9fbff1eb9ed62ae`.
+`resource.img` is `1bd273f026cc118717cd0b357cb7365cefb93988e6f89d069879225782915794`
+and the packed lab DTB `54d71ae31db9cc2129cde45350e4a176a7e96a94a32caa5e07eaf4f31514ec1d`.
+The same ramdisk with the earlier fixture produces 36,411,392 bytes, SHA-256
+`6baba33685400baee4bc7d2e4faee37a12e218eca46909dd7196fc755ff819fc`.
+
+**What the declared fields do and do not mean.** `boot_android` takes the kernel
+from `round_down(kernel_addr_r, 2 MiB)`, the ramdisk from `ramdisk_addr_r`, the
+DTB from `fdt_addr_r`, and allocates `second` with `malloc`
+([UBOOT_LOAD_PATH_AUDIT.md § boot_android](UBOOT_LOAD_PATH_AUDIT.md#boot_android-disassembly-2026-12-26-read-from-the-live-partition)).
+The kernel, ramdisk and DTB fields repeat those destinations, so the header and
+the environment agree; the agreement is a property of the values, not evidence
+that the header is read. The `second` field cannot hold the requested
+`0x09f00000`: the pinned `mkbootimg` adds `second_offset` to the ramdisk address
+(`base + ramdisk_offset + second_offset`) and truncates the sum to 32 bits, and
+`0x09f00000` lies below the ramdisk, which needs a negative offset. It keeps the
+default and no path applies it. The `0x0a800000` variant of the same address is
+also out of reach; see the comment block in the script.
+
+**Host-only results:**
+
+* `check-boot-memory.py` with
+  `--env-addr android_addr_r=0x00a00000 --env-addr ramdisk_addr_r=0x0a200000 --env-addr fdt_addr_r=0x0a100000`
+  exits 0 with `ENV PLACEMENT CLEAN`. The `literal` line reports
+  `kernel/second overlap: 159744 bytes` because the header repeats those
+  destinations; literal lines are comparison output and do not affect the exit
+  status.
+* `verify-boot-layout.py` echoes
+  `declared: kernel 0x00a00000, ramdisk 0x0a200000, second 0x01900000, tags 0x00a00100, dtb 0x0a100000`.
+* `verify-loader-placement.py` reports `LOADER_HEADER_MATCH`.
+* `unpack_bootimg` recovers kernel, ramdisk, second and DTB byte-identical to the
+  inputs, and QEMU virt prints `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`,
+  `NEXUS_DIAG: PID=1`, `NEXUS_DIAG: IDLE` and `NEXUS_DIAG_PROOF_END`. QEMU uses
+  its own virt tree and PL011, so this proves the packed bytes only.
+
+None of this closes a gate: no mechanism that loads this image from RAM on the
+board is proven, the header fields are inert, and the board behaviour is
+untested. The artifact must not be flashed or written to the `boot` partition.
+
+## 4. Consumed by the authoritative page
 
 The four-row question table (header addresses honoured; component destinations;
 `0x10008000` sentinel; `fastboot boot` via `bootm`) and the statement that
@@ -75,7 +167,7 @@ repacking the v2 header changes nothing on this board are recorded once, in
 [RAM_BOOT_READINESS.md § The loader ignores v2 header addresses](RAM_BOOT_READINESS.md#the-loader-ignores-v2-header-addresses)
 and [§ `fastboot boot` only arms a reboot](RAM_BOOT_READINESS.md#fastboot-boot-only-arms-a-reboot).
 
-## 4. Current conclusion
+## 5. Current conclusion
 
 **There is no established, evidence-backed way to run this project's kernel on
 this unit from this environment.** The `fastboot boot` premise (that it runs the
@@ -88,7 +180,7 @@ image) is disproved, and kexec is impossible on stock 4.19. That leaves:
 
 The blocker is better characterised than before, but it is still a blocker.
 
-## 5. Do-not list
+## 6. Do-not list
 
 Unchanged from [CABLE_RAM_BOOT_PROCEDURE.md §5](CABLE_RAM_BOOT_PROCEDURE.md#5-do-not-do-list).
 In particular: no `fastboot flash`, no `fastboot erase`, no `fastboot oem`, no

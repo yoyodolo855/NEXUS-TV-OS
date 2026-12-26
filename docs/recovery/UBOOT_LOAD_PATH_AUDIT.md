@@ -249,7 +249,12 @@ choosing a load destination here.
 - Conclusion (a), together with that the header addresses are inert on this board,
   invalidates any placement argument built on them, including the "clean
   relocated header" screen result. What replaces such an argument is recorded in
-  [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md#what-a-handoff-requires).
+  [RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md#what-a-handoff-requires). The
+  host-built artifact whose declared fields repeat the destinations above is
+  named, with hashes, in
+  [HARDWARE_HANDOFF_STEPS.md § Handoff artifact](HARDWARE_HANDOFF_STEPS.md#3-handoff-artifact);
+  the agreement between its fields and `boot_android` is a property of the
+  values, not evidence that the loader reads them.
 
 ## Appendix — key exact snippets relied on
 

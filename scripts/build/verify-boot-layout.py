@@ -133,16 +133,22 @@ def get_prop(parts, path, name):
         return strings[offset:strings.index(b'\0', offset)]
 
     want = [component for component in path.split('/') if component]
+    # A path never names the root, so '/model' and '/chosen/env' share one rule:
+    # the last component must be the node's own name and the components before
+    # it the end of its ancestor chain.
+    want = want or ['']
     found, stack, token_at = [], [], 0
     while True:
         if token_at + 4 > len(struct_block):
             raise ValueError('truncated FDT structure block')
         token = struct.unpack_from('>I', struct_block, token_at)[0]
+        if token == 4:                      # FDT_END; what follows is 0 padding
+            break
         token_at += 4
         if token == 1:                      # FDT_BEGIN_NODE
             end = struct_block.index(b'\0', token_at)
             stack.append(struct_block[token_at:end].decode('latin-1'))
-            token_at = (end + 4) & ~3       # the name is padded to 4 bytes
+            token_at = (end + 1 + 3) & ~3   # name and NUL, padded to 4 bytes
         elif token == 2:                    # FDT_END_NODE
             if not stack:
                 raise ValueError('FDT_END_NODE before any node')
@@ -157,23 +163,65 @@ def get_prop(parts, path, name):
             if not stack:
                 raise ValueError('FDT property outside any node')
             found.append((stack.copy(), string_at(name_off), value))
-        elif token == 4:                    # FDT_END
-            break
-        elif token != 9:                    # FDT_NOP; padding after FDT_END is 0 too
+        elif token != 9:                    # FDT_NOP
             raise ValueError(f'unexpected FDT structure token {token}')
-    # The root node's own name is not part of its path, so '/chosen' names the
-    # root's child 'chosen' and '/reserved-memory/x' needs both ancestors.
-    def reaches(at):
-        ancestors, names = at[:-1], want[:-1]
-        return (len(names) <= len(ancestors)
-                and [node for node in ancestors if node][-len(names):] == names)
+    # Children keep their file order, so a path is matched against the tail of
+    # the ancestor chain; the root's own name (usually empty) is not a path one.
+    ancestors_wanted = want[:-1]
+
+    def ancestors_match(at):
+        ancestors = [level for level in at[:-1] if level]
+        if len(ancestors_wanted) > len(ancestors):
+            return False
+        return all(level == wanted for level, wanted
+                   in zip(ancestors[-len(ancestors_wanted):], ancestors_wanted))
 
     matches = [value for at, prop, value in found
                if at[-1] == want[-1] and prop == name.encode('latin-1')
-               and (not want[:-1] or reaches(at))]
+               and ancestors_match(at)]
     if len(matches) > 1:
         raise ValueError(f'{path}/{name} appears {len(matches)} times in one tree')
     return matches[0] if matches else None
+
+
+def marker_parts(data):
+    """Return the reg and nexus,present bytes of the lab tree's marker node.
+
+    Both are None when the node or the property is absent, which is the shape
+    of an unmarked tree.  Raises when the blob itself is not an FDT, or when
+    one compressed copy carries the tag twice.
+    """
+    parts = blob(data)
+    if parts is None:
+        raise ValueError('not an FDT')
+    node = '/reserved-memory/nexus-ramboot-marker'
+    property_ = get_prop(parts, node, 'nexus,present')
+    if property_ is None:
+        return None, None
+    tags = [item for item in property_.split(b'\0') if item]
+    if len(tags) != 1:
+        raise ValueError(f'{node}/nexus,present carries {len(tags)} values')
+    reg = get_prop(parts, node, 'reg')
+    return (reg, tags[0]) if reg is not None else (None, tags[0])
+
+
+def compare_copies(first, second):
+    """Return the distinguishing line for the two embedded DTB copies.
+
+    Both copies live in-band: the header DTB and the one Rockchip resource
+    entry.  ``first``/``second`` are (reg bytes, tag) pairs or None for an
+    unmarked tree.  A tree that carries no marker at all is the stock tree.
+    """
+    if first is None and second is None:
+        return 'DTB check: one unmarked tree in both copies (stock)'
+    if first is None or second is None:
+        raise ValueError('one copy carries the marker and the other does not')
+    if first[0] is None or second[0] is None:
+        raise ValueError('a marker node has no reg property')
+    if first[1] == second[1]:
+        raise ValueError('both embedded copies carry the same tag')
+    return (f'DTB marker: header={first[1].decode()}={first[0].hex()} '
+            f'second={second[1].decode()}={second[0].hex()} differ')
 
 
 if __name__ == '__main__':

@@ -1,9 +1,10 @@
 """Read back the header fields a `loader`-placement pack declared.
 
-The pinned mkbootimg writes base+offset for every component, so the `loader`
-placement's fields are derived arithmetic, not literals. This re-parses them
-from the packed header and requires the documented values, so a change to the
-offsets or to mkbootimg's summing cannot pass silently.
+The pinned mkbootimg builds every address as base plus offsets and truncates the
+sum for all but the DTB, so the `loader` placement's fields are derived
+arithmetic, not literals. This re-parses them from the packed header and
+requires the documented values, so a change to the offsets or to mkbootimg's
+summing cannot pass silently.
 
 Not a placement screen: docs/recovery/UBOOT_LOAD_PATH_AUDIT.md shows the stored
 loader reads only sizes from this header. Use check-boot-memory.py for the
@@ -16,10 +17,11 @@ import sys
 
 PAGE = 2048
 # kernel, ramdisk, second, tags, dtb. The ramdisk and dtb values are
-# ramdisk_addr_r and fdt_addr_r, the destinations the loader itself writes;
-# second is the mkbootimg default for base 0x00a00000, since the loader mallocs
-# that component instead of using the field.
-EXPECTED = (0x00a00000, 0x0a200000, 0x0af00000, 0x00a00100, 0x0a100000)
+# ramdisk_addr_r and fdt_addr_r, the destinations the loader itself writes. The
+# second value is what mkbootimg produces without a --second_offset (it
+# accumulates the ramdisk and tags offsets and stays well below 2^32); the
+# loader mallocs that component instead of using the field.
+EXPECTED = (0x00a00000, 0x0a200000, 0x01900000, 0x00a00100, 0x0a100000)
 KERNEL_ADDR_R = 0x00a80000
 LABELS = ('kernel', 'ramdisk', 'second', 'tags', 'dtb')
 

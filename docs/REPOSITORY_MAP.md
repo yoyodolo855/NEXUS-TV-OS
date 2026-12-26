@@ -125,8 +125,9 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `diagnostic-console.sh` | Rewrite a lab DTB copy for UART2 fallback |
 | `diagnostic-boot-config.sh` | Dry merge of the 4.19 fragment |
 | `check-diagnostic-boot-config.py` | Validate a merged 4.19 config |
-| `boot-layout-lab.sh` | Pack an Android v2 fixture; `original`/`uart2` console; `default`/`relocated` placement |
+| `boot-layout-lab.sh` | Pack an Android v2 fixture; `original`/`uart2` console; `default`/`relocated`/`loader` placement. `loader` declares the `boot_android` destinations (kernel `0x00a00000`, ramdisk `0x0a200000`, DTB `0x0a100000`) and re-reads the packed fields |
 | `verify-boot-layout.py` | Rebuild the header from components and echo declared addresses |
+| `verify-loader-placement.py` | Read the `loader`-profile header fields back and require the documented values |
 | `check-boot-memory.py` | Offline placement screen against stock banks and reservations; env hypothesis (`--env-addr`/`--env-file`) is primary, literal/reference are comparison; the env screen also keeps the kernel off the loader's DTB/ramdisk staging buffers |
 | `lab-isolation.sh` | Apply/audit the 20-node disabled set |
 | `smoke-qemu.sh` | QEMU virt boot, marker and crash scan |
@@ -184,7 +185,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 
 | Directory | Suites | Covers |
 |---|---|---|
-| `tests/build/` | 16 files, 119 tests | Layout, memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two documentation guards (`test_repository_map.py`, `test_markdown_links.py`) |
+| `tests/build/` | 16 files, 124 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two documentation guards (`test_repository_map.py`, `test_markdown_links.py`) |
 | `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
 | `tests/recovery/` | 3 files, 22 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals) |
