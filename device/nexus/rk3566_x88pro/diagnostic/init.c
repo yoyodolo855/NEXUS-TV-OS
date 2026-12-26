@@ -8,8 +8,10 @@
 // into pstore.
 //
 // Hard constraints honoured by construction:
-//   - no libc stdio/printf; only open/read/write/close/fstat/getpid/uname
-//   - no mount(2); no block device access
+//   - no libc stdio/printf; only open/read/write/close/fstat/getpid/uname/mount
+//   - one read-only procfs mount (MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC) so the
+//     effective device tree is readable at /proc/device-tree; no block device,
+//     no other mount, nothing written to any filesystem
 //   - writes only to fd 1, /dev/kmsg and /dev/pmsg0
 //   - no malloc, no threads, no locale
 //
@@ -19,6 +21,7 @@
 // a live ramoops backend; when it is absent the pmsg step is skipped.
 #include <fcntl.h>
 #include <string.h>
+#include <sys/mount.h>
 #include <sys/stat.h>
 #include <sys/utsname.h>
 #include <unistd.h>
@@ -29,6 +32,9 @@
 #define FDT_NAM  "/proc/device-tree/name"
 #define FDT_COMP "/proc/device-tree/compatible"
 #define SYS_FDT  "/sys/firmware/fdt"
+// The lab packer tags each of the two embedded DTB copies with one string here,
+// so a boot can say which tree the loader passed. See BOOT_LOG_CAPTURE.md.
+#define FDT_MARK "/proc/device-tree/reserved-memory/nexus-ramboot-marker/nexus,present"
 
 // Seconds the diagnostic init idles before panicking back to the normal boot path.
 #define NEXUS_DIAG_IDLE_SECONDS 60
@@ -187,6 +193,46 @@ static void log_strs(const char *lab, const char *path)
     kmsg_line(l);
 }
 
+// Log "<lab> present=<tag>" for the lab marker's plain string, or
+// "<lab> present=absent" when the file does not exist (a tree without the
+// marker), or "<lab> present=unreadable" when it exists but cannot be read.
+// Non-printable bytes become '?' so a corrupt property cannot inject control
+// characters into the console or the pstore record.
+static void log_tag(const char *lab, const char *path)
+{
+    char buf[32];
+    char l[128];
+    size_t o = 0, cap = sizeof l;
+    ssize_t r, i;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+
+    if (fd < 0) {
+        o = put_str(l, cap, o, lab);
+        o = put_str(l, cap, o, " present=absent");
+        l[o] = '\0';
+        kmsg_line(l);
+        return;
+    }
+    r = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    o = put_str(l, cap, o, lab);
+    if (r <= 0) {
+        o = put_str(l, cap, o, " present=unreadable");
+        l[o] = '\0';
+        kmsg_line(l);
+        return;
+    }
+    o = put_str(l, cap, o, " present=");
+    for (i = 0; i < r; i++) {
+        unsigned char c = (unsigned char)buf[i];
+        if (c == 0)
+            break;              /* the FDT string terminator */
+        l[o++] = (c < 0x20 || c >= 0x7f) ? '?' : (char)c;
+    }
+    l[o] = '\0';
+    kmsg_line(l);
+}
+
 int main(void)
 {
     struct utsname name;
@@ -215,8 +261,17 @@ int main(void)
     }
     say("NEXUS_DIAG: IDLE");
 
-    // 3) Best-effort effective-DTB proof. This init mounts nothing, so /proc
-    //    and /sys are only readable if the environment already exposes them.
+    // 3) Best-effort effective-DTB proof. The device tree is only readable
+    //    through /proc/device-tree, so mount procfs read-only over the empty
+    //    /proc the ramdisk creates. That is the only mount this init makes:
+    //    MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC, no storage, nothing written.
+    //    On an environment that already mounted /proc the call fails with EBUSY
+    //    and the existing tree is used. A build with -DNEXUS_DIAG_NO_MOUNT
+    //    skips it, leaving the marker unreadable if /proc was not already up.
+#ifndef NEXUS_DIAG_NO_MOUNT
+    mount("proc", "/proc", "proc",
+          MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL);
+#endif
     kmsg_line("NEXUS_DIAG_PROOF_BEGIN");
     if (uname(&name) == 0) {
         o = put_str(l, cap, 0, "NEXUS_DIAG_RELEASE uname-r=");
@@ -231,6 +286,12 @@ int main(void)
     log_first8("NEXUS_DIAG_DT", FDT_NAM);
     log_strs("NEXUS_DIAG_DT", FDT_COMP);
     log_strs("NEXUS_DIAG_DT", FDT_BA);
+    // Which of the two embedded copies did the loader pass? The lab packer puts
+    // a distinct tag in this property in each copy; an absent file means the
+    // boot used a tree without it (stock or a different DTB), and a read error
+    // means /proc is not available. Both print with an explicit state so a
+    // missing line is never mistaken for "the second copy".
+    log_tag("NEXUS_DIAG_TREE", FDT_MARK);
     kmsg_line("NEXUS_DIAG_PROOF_END");
 
     // 4) One pmsg record that survives a warm reboot into pstore.

@@ -130,6 +130,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `verify-loader-placement.py` | Read the `loader`-profile header fields back and require the documented values |
 | `check-boot-memory.py` | Offline placement screen against stock banks and reservations; env hypothesis (`--env-addr`/`--env-file`) is primary, literal/reference are comparison; the env screen also keeps the kernel off the loader's DTB/ramdisk staging buffers |
 | `lab-isolation.sh` | Apply/audit the 20-node disabled set |
+| `lab-tree-marker.sh` | Tag a lab DTB copy with an inert `/reserved-memory/nexus-ramboot-marker` string so a boot can report which of the two embedded copies the loader passed; `apply`/`check` |
 | `smoke-qemu.sh` | QEMU virt boot, marker and crash scan |
 | `smoke-packed.sh` | Round-trip a packed fixture and smoke it |
 | `build-wifi-rtw88.sh` | rtw88 modules from a pinned archive |
@@ -185,7 +186,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 
 | Directory | Suites | Covers |
 |---|---|---|
-| `tests/build/` | 16 files, 124 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two documentation guards (`test_repository_map.py`, `test_markdown_links.py`) |
+| `tests/build/` | 17 files, 132 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two-copy tree marker (`test_tree_marker.py`), the two documentation guards (`test_repository_map.py`, `test_markdown_links.py`) |
 | `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
 | `tests/recovery/` | 3 files, 22 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals) |

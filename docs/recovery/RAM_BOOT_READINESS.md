@@ -392,10 +392,19 @@ observation of stock startup is required before any board trial. The
 The diagnostic initramfs has no shell, no ADB and no kexec tool. A small
 `kexec-load` helper
 (`device/nexus/rk3566_x88pro/diagnostic/kexec-load.c`) can optionally be added
-by building the ramdisk with `NEXUS_RAMDISK_KEXEC=1`; the default build is
-unchanged, so the recorded `init` and `ramdisk.cpio.gz` hashes are preserved
-(verified on the VM: `0c7b08f2…` for `init`, `718edf93…` for
-`ramdisk.cpio.gz`).
+by building the ramdisk with `NEXUS_RAMDISK_KEXEC=1`; the default build adds no
+files. Current default-build digests are given in the note below.
+
+> **Initramfs hashes after the tree marker (2026-12-26).** The `NEXUS_DIAG_TREE`
+> marker adds `log_tag()` and one read-only procfs mount to `diagnostic/init.c`,
+> so the earlier `init` (`0c7b08f2…`) and `ramdisk.cpio.gz` (`718edf93…`) digests
+> no longer apply. Current measured values, reproduced by two independent builds
+> and matching the QEMU run: `init`
+> `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8`,
+> `ramdisk.cpio.gz`
+> `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. The
+> `smoke-packed.sh` pin was updated to match. The earlier digests remain in the
+> build ledger as history.
 
 What it does: parses `--kernel`, `--initrd`, `--dtb`, `--cmdline` (plus
 `-e/--exec` and `--dry-run`), validates that each path is a regular file

@@ -146,3 +146,24 @@ reproducibility remains unverified.
   `Kernel panic - not syncing: Attempted to kill init!`, and
   `Rebooting in 5 seconds..`. This path is emulation-only; the board has not run
   it.
+
+- **DTB provenance marker (host + QEMU).** The packed image embeds the DTB twice,
+  and the copies were byte-identical, so a boot could not say which tree the
+  loader passed. Each copy is now tagged in
+  `/reserved-memory/nexus-ramboot-marker/nexus,present` as `head` or `second`,
+  and the diagnostic init logs `NEXUS_DIAG_TREE present=<tag>`. The node is
+  inert: `of_fdt_device_is_available()` skips it because it is
+  `status="disabled"`, so `__reserved_mem_reserve_reg()` is never reached, and
+  it carries no `reg` or `size`. Verified in the pinned `drivers/of/fdt.c`.
+  Marking is opt-in (`NEXUS_LAB_TREE_MARKER=1`); a default pack is byte-unchanged.
+- **Proc mount disclosure.** The marker is readable only through
+  `/proc/device-tree`, so the init now makes exactly one read-only procfs mount
+  (`MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC`) and can be built out with
+  `-DNEXUS_DIAG_NO_MOUNT`. The init previously mounted nothing; this is a
+  documented policy change, not an oversight.
+- **QEMU evidence.** Fresh VM build, two independent rebuilds byte-identical:
+  `init` `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8`,
+  `ramdisk.cpio.gz`
+  `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. Boot on an
+  unmarked tree prints `NEXUS_DIAG_TREE present=absent` with PID 1 and IDLE, so
+  the mount works and an absent marker is never read as "second".

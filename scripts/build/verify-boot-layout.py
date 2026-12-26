@@ -195,47 +195,41 @@ def get_prop(parts, path, name):
 
 
 def marker_parts(data):
-    """Return the reg and nexus,present bytes of the lab tree's marker node.
+    """Return the tag the lab packer wrote, or None for an unmarked tree.
 
-    Both are None when the node or the property is absent, which is the shape
-    of an unmarked tree.  Raises when the payload is not an FDT, or when one
-    copy carries the tag twice.
+    The packer (scripts/build/lab-tree-marker.sh) writes the tag into
+    /reserved-memory/nexus-ramboot-marker/nexus,present.  A tree without that
+    node is unmarked.  Raises when the payload is not an FDT or one tree carries
+    the tag more than once, because then one copy would hold two answers.
     """
     parts = blob(data)
     if parts is None:
         raise ValueError('not an FDT')
-    node = '/reserved-memory/nexus-ramboot-marker'
-    present = get_prop(parts, node, 'nexus,present')
+    present = get_prop(parts, '/reserved-memory/nexus-ramboot-marker', 'nexus,present')
     if present is None:
-        return None, None
+        return None
     tags = [item for item in present.split(b'\0') if item]
     if len(tags) != 1:
-        raise ValueError(f'{node}/nexus,present carries {len(tags)} values')
-    amount = get_prop(parts, node, 'size')
-    if amount is None:
-        raise ValueError(f'{node}/size is the marker and is missing')
-    return tags[0], amount
+        raise ValueError('nexus-ramboot-marker/nexus,present carries '
+                         f'{len(tags)} values')
+    return tags[0]
 
 
 def compare_copies(first, second):
     """Return the line that says whether the two embedded copies differ.
 
-    ``first``/``second`` are (tag, size bytes) pairs, or None for a tree that
-    carries no marker at all.  The header DTB and the one Rockchip resource
-    entry are both in-band copies of the same file, so comparing the two trees
-    the packer wrote answers "which copy is which" without assuming anything
-    about the boot.
+    ``first`` and ``second`` are the tags from marker_parts(), or None for an
+    unmarked tree.  The header DTB and the one Rockchip resource entry are both
+    in-band copies, so comparing the two trees the packer wrote answers "which
+    copy is which" without assuming anything about the boot.
     """
     if first is None and second is None:
         return 'DTB marker: neither copy is marked (stock tree)'
     if first is None or second is None:
         raise ValueError('one embedded copy carries the marker and the other does not')
-    if first[0] == second[0]:
-        raise ValueError('both embedded copies carry the same marker tag')
-    if first[1] == second[1]:
-        raise ValueError('both embedded copies carry the same carved size')
-    return (f'DTB marker: header={first[0].decode()} size={int.from_bytes(first[1], "big")} '
-            f'second={second[0].decode()} size={int.from_bytes(second[1], "big")}')
+    if first == second:
+        raise ValueError(f'both embedded copies carry the same marker tag {first!r}')
+    return f'DTB marker: header={first.decode()} second={second.decode()}'
 
 
 if __name__ == '__main__':

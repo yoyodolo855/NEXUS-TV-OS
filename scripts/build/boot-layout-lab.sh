@@ -70,12 +70,37 @@ dtc -q -I dtb -O dtb -o normalized.dtb rk-kernel.dtb
 dtc -q -I dtb -O dts normalized.dtb | cmp edited.dts -
 dtc -q -I dtb -O dtb normalized.dtb | cmp normalized.dtb -
 mv normalized.dtb rk-kernel.dtb
+# Optional two-copy tree marker (NEXUS_LAB_TREE_MARKER=1). The default build is
+# byte-for-byte unchanged, so recorded fixture hashes and both previously
+# verified profiles keep their meaning. When set, the header DTB and the DTB
+# inside the Rockchip resource entry are tagged "head" and "second" so a boot
+# can say which of the two the loader passed (see init.c NEXUS_DIAG_TREE and
+# docs/recovery/BOOT_LOG_CAPTURE.md). The two copies differ only in that tag.
+second_dtb=
+if [[ ${NEXUS_LAB_TREE_MARKER:-0} == 1 ]]; then
+  bash "$root/scripts/build/lab-tree-marker.sh" apply rk-kernel.dtb head.dtb head
+  bash "$root/scripts/build/lab-tree-marker.sh" apply rk-kernel.dtb second.dtb second
+  bash "$root/scripts/build/lab-tree-marker.sh" check head.dtb head
+  bash "$root/scripts/build/lab-tree-marker.sh" check second.dtb second
+  rm -f rk-kernel.dtb
+  mv head.dtb rk-kernel.dtb
+  second_dtb=second.dtb
+fi
 cc -O2 "$kernel/scripts/resource_tool.c" -o resource_tool
-./resource_tool --pack --image=resource.img rk-kernel.dtb
+if [[ -n $second_dtb ]]; then
+  ./resource_tool --pack --image=resource.img "$second_dtb"
+else
+  ./resource_tool --pack --image=resource.img rk-kernel.dtb
+fi
 python3 -I -B "$kernel/scripts/mkbootimg" --kernel "$image" --ramdisk "$ram" \
   --second resource.img --dtb rk-kernel.dtb --board NEXUS-LAB --cmdline rdinit=/init \
   --header_version 2 --pagesize 2048 "${addresses[@]}" --output layout.img
-python3 -I -B "$root/scripts/build/verify-boot-layout.py" layout.img "$image" "$ram" rk-kernel.dtb
+if [[ -n $second_dtb ]]; then
+  python3 -I -B "$root/scripts/build/verify-boot-layout.py" \
+    layout.img "$image" "$ram" rk-kernel.dtb --second-dtb "$second_dtb"
+else
+  python3 -I -B "$root/scripts/build/verify-boot-layout.py" layout.img "$image" "$ram" rk-kernel.dtb
+fi
 if [[ $placement == loader ]]; then
   # The declared fields must be the documented values. They are read back from
   # the packed header with the pinned unpacker (printed above) and again with
@@ -89,8 +114,14 @@ if [[ $placement == loader ]]; then
        'keeps the mkbootimg default because the loader never applies a second' \
        'address (it mallocs that component).'
 fi
-# Both embedded copies just matched this normalized tree byte for byte.
+# Both embedded copies matched the build that produced them: the same normalized
+# tree in the default profile, or the two tagged copies under the marker.
 bash "$root/scripts/build/lab-isolation.sh" check rk-kernel.dtb
-sha256sum layout.img resource.img rk-kernel.dtb "$image" "$ram" > SHA256SUMS
+if [[ -n $second_dtb ]]; then
+  bash "$root/scripts/build/lab-isolation.sh" check "$second_dtb"
+  sha256sum layout.img resource.img rk-kernel.dtb "$second_dtb" "$image" "$ram" > SHA256SUMS
+else
+  sha256sum layout.img resource.img rk-kernel.dtb "$image" "$ram" > SHA256SUMS
+fi
 sha256sum -c SHA256SUMS
 echo LAYOUT_ONLY_DONE

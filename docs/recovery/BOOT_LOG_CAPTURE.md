@@ -79,16 +79,82 @@ Records to grep for in `console-ramoops-0`:
 | `NEXUS_DIAG_FDT .../fdt size=` | size of the kernel's effective FDT |
 | `NEXUS_DIAG_DT .../compatible str=` | the **effective tree's** compatible strings |
 | `NEXUS_DIAG_DT .../name first8=` | root node name |
+| `NEXUS_DIAG_TREE present=<tag>` | which embedded DTB copy the loader passed (see below) |
 | `NEXUS_DIAG_RELEASE uname-r=... uname-v=` | exact kernel build |
 
 The pmsg channel carries one extra line, `NEXUS_DIAG_PMSG_MARKER_6_1`, which
 survives a warm reboot as `/sys/fs/pstore/pmsg-ramoops-0`.
 
+### Which embedded DTB did the loader pass? (`NEXUS_DIAG_TREE`)
+
+The packed image carries the same DTB twice: the header DTB and the one inside
+the Rockchip `second`/resource image. Their `compatible` and `bootargs` are
+identical, so the log could not say which tree the loader actually handed to
+the kernel. The lab now tags each copy with one inert string and reports it.
+
+Build the two-copy lab with the opt-in marker (default builds are unchanged):
+
+```bash
+NEXUS_LAB_TREE_MARKER=1 bash scripts/build/boot-layout-lab.sh \
+  "$KERNEL" "${IMAGE}" "${RAM}" "$LAB"
+```
+
+This runs `scripts/build/lab-tree-marker.sh apply` twice: the header copy gets
+`nexus,present = "head"`, the DTB inside the resource entry gets `"second"`. The
+two trees differ only in that string (`tests/build/test_tree_marker.py` proves
+it), and `verify-boot-layout.py` prints `DTB marker: header=head second=second`.
+
+The marker is a node `/reserved-memory/nexus-ramboot-marker` with a plain string
+property and `status = "disabled"`, no `reg` and no `size`. The kernel therefore
+ignores it: `drivers/of/fdt.c` skips a `reg`-less reserved-memory child in
+`fdt_scan_reserved_mem()` and a `size`-less one in `fdt_init_reserved_mem()`, and
+no device references it. Being a normal FDT string under a node the kernel keeps,
+it survives to `/proc/device-tree/reserved-memory/nexus-ramboot-marker/nexus,present`.
+Tags are kept to lowercase letters, digits and hyphens so they are greppable and
+safe on a console line.
+
+`/init` reads that file during the proof block and writes one line to fd 1 and
+`/dev/kmsg`:
+
+| Line | Meaning |
+|---|---|
+| `NEXUS_DIAG_TREE present=head` | the loader passed the header DTB |
+| `NEXUS_DIAG_TREE present=second` | the loader passed the DTB from the resource entry |
+| `NEXUS_DIAG_TREE present=absent` | the tree has no marker: stock DTB, or a tree that is not ours |
+| `NEXUS_DIAG_TREE present=unreadable` | the marker exists but `/proc` is not available |
+
+`absent` is not the same as "the second copy": it means the effective tree was
+not one of the two tagged lab copies. In the pstore console log the line appears
+as `<6>NEXUS_DIAG_TREE present=<tag>` (fd 1 and the kmsg mirror may both appear).
+
+**Reading the marker needs a mounted `/proc`.** The tag lives in the kernel's
+live device tree, which is only readable at `/proc/device-tree`. This init
+therefore makes exactly one mount over the empty `/proc` the ramdisk creates:
+
+```c
+mount("proc", "/proc", "proc",
+      MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL);
+```
+
+It is read-only, touches no block device, writes nothing to any filesystem, and
+is best-effort: if the environment already mounted `/proc` the call fails and
+the existing tree is used. With that mount `/init` reads the tag and writes the
+line, which pstore keeps across a warm reboot.
+
+Under the QEMU smoke there is no device tree marker (QEMU supplies its own
+`virt` tree), so the line reads `present=absent` there; the smoke only checks
+that `/init` reaches PID 1 and idle.
+
+**Isolation note.** The single read-only procfs mount is the only filesystem
+change the diagnostic init makes. It grants no write, no device node access and
+no network. A stricter profile that must keep `/proc` unmounted can rebuild with
+`-DNEXUS_DIAG_NO_MOUNT` to skip it, in which case the marker reads
+`present=absent`/`unreadable` and the "which tree" question stays open.
+
 **Limits.** `/dev/pmsg0` has a dynamic major, so the ramdisk deliberately does
 not create a static node; it exists only when devtmpfs and a live ramoops
-backend are present. `/proc` and `/sys` are not mounted by this init, so the
-DT/proof lines appear only if the environment already exposes them. None of
-this proves the loader honoured any address.
+backend are present. `/sys` is not mounted, so the `/sys/firmware/fdt` size line
+is best-effort. None of this proves the loader honoured any address.
 
 ### Wired logging limits (6.1)
 
