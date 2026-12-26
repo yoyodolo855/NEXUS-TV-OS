@@ -1,7 +1,11 @@
+import contextlib
 import hashlib
+import io
+import json
 from pathlib import Path
 import runpy
 import struct
+import tempfile
 import unittest
 
 verify = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-boot-layout.py'))['verify']
@@ -46,7 +50,7 @@ class LayoutTests(unittest.TestCase):
         data = (self.inputs[0], self.inputs[1], image[6144:7680], b'', self.inputs[2])
         image[576:596] = hashlib.sha1(
             b''.join(x + len(x).to_bytes(4, 'little') for x in data)).digest()
-        # dtb_addr lives in the native-aligned extended block at 1652.
+        # dtb_addr@1652 in the packed v2 extended block (bootimg.h is __attribute__((packed))).
         struct.pack_into('<Q', image, 1652, relocated[3])
         size, addresses = verify(image, *self.inputs)
         self.assertEqual(size, 10240)
@@ -121,6 +125,189 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(compare({'x': (0xfffffff, 2)}), ['x/stock CMA overlap: 1 bytes'])
         struct.pack_into('<QQQ', self.image, 2056, 0, 36831232, 10)
         self.assertIn('literal: kernel/stock CMA overlap: 8355840 bytes', memory['screen'](self.image))
+
+    def run_cli(self, argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = memory['cli'](argv)
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def write_image(self, directory):
+        """The fixture with a valid ARM64 header (36831232-byte effective image)."""
+        image = self.image.copy()
+        struct.pack_into('<QQQ', image, 2056, 0, 36831232, 10)
+        path = Path(directory) / 'layout.img'
+        path.write_bytes(image)
+        return str(path)
+
+    def screenshot(self, env=None):
+        image = bytearray(self.image)
+        struct.pack_into('<QQQ', image, 2056, 0, 36831232, 10)
+        return memory['screen'](image, env)
+
+    def test_env_hypothesis_is_clean_for_a_functioning_environment(self):
+        # 2 MiB aligned kernel base, ramdisk and DTB in the live main bank.
+        report = self.screenshot(['android_addr_r=0x03000000',
+                                  'ramdisk_addr_r=0x0a200000',
+                                  'fdt_addr_r=0x0a100000'])
+        self.assertEqual(memory['env_issues'](report), [])
+        self.assertIn('env: android_addr_r=0x03000000, ramdisk_addr_r=0x0a200000, '
+                      'fdt_addr_r=0x0a100000', report)
+        env = ['android_addr_r=0x03000000', 'ramdisk_addr_r=0x0a200000',
+               'fdt_addr_r=0x0a100000']
+        with tempfile.TemporaryDirectory() as directory:
+            code, out, err = self.run_cli([self.write_image(directory),
+                                           *sum((['--env-addr', item] for item in env), [])])
+        self.assertEqual((code, err), (0, ''))
+        self.assertIn('ENV PLACEMENT CLEAN', out)
+        self.assertIn('information only, not placement', out)
+        # The literal header addresses are still reported, demoted to information.
+        self.assertIn('literal: kernel/stock CMA overlap: 8355840 bytes', out)
+
+    def test_env_hypothesis_reports_overlaps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_image(directory)
+            code, out, _ = self.run_cli([path, '--env-addr', 'android_addr_r=0x10000000'])
+            self.assertEqual(code, 1)
+            self.assertIn('env: kernel/stock CMA overlap: 8388608 bytes', out)
+            self.assertIn('BLOCKED', out)
+            # A kernel placed over the loader's own DTB staging buffer is clobbered before
+            # it runs; the env screen must reject it even though no STOCK_RESERVED tuple
+            # and no bank edge is crossed.
+            code, out, _ = self.run_cli([path, '--env-addr', 'android_addr_r=0x0a000000'])
+            self.assertEqual(code, 1)
+            self.assertIn('env: kernel/stock DTB staging overlap: 18432 bytes', out)
+            code, out, _ = self.run_cli([path, '--env-addr', 'android_addr_r=0x0a200000'])
+            self.assertEqual(code, 1)
+            self.assertIn('env: kernel/stock ramdisk staging overlap: 823296 bytes', out)
+            # Misaligned base and a ramdisk in the bank hole.
+            code, out, _ = self.run_cli([path, '--env-addr', 'android_addr_r=0x20080000',
+                                         '--env-addr', 'ramdisk_addr_r=0x8400000'])
+            self.assertEqual(code, 1)
+            self.assertIn('env: kernel base fails 2 MiB alignment', out)
+            self.assertIn('env: ramdisk outside a single stock DT bank', out)
+            code, out, _ = self.run_cli([path, '--env-addr', 'android_addr_r=0x3000000',
+                                         '--env-addr', 'fdt_addr_r=0x0a100001'])
+            self.assertEqual(code, 1)
+            self.assertIn('env: DTB fails 8-byte alignment', out)
+            # An overlapping ramdisk is the same helper, so it must match literal rules.
+            code, out, _ = self.run_cli([path, '--env-addr', 'android_addr_r=0x3000000',
+                                         '--env-addr', 'ramdisk_addr_r=0x2fffffe'])
+            self.assertEqual(code, 1)
+            self.assertIn('env: kernel/ramdisk overlap: 4 bytes', out)
+
+    def test_env_hypothesis_requires_android_addr_r(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_image(directory)
+            # No environment at all: the screen cannot answer for this board.
+            code, out, err = self.run_cli([path])
+            self.assertEqual(code, 1)
+            self.assertIn('UNDETERMINED', out)
+            self.assertIn('android_addr_r', out)
+            self.assertNotIn('env:', out)
+            self.assertNotIn('BLOCKED', out)
+            # Supply without android_addr_r is invalid input, not a screen.
+            code, out, err = self.run_cli([path, '--env-addr', 'ramdisk_addr_r=0x0a200000'])
+            self.assertEqual((code, out), (2, ''))
+            self.assertEqual(err, 'INVALID: missing required environment address: '
+                                  'android_addr_r\n')
+            # screen() enforces the same rule when called directly.
+            with self.assertRaises(ValueError):
+                self.screenshot(['fdt_addr_r=0x0a100000'])
+            with self.assertRaises(ValueError):
+                memory['check_env'](['ramdisk_addr_r=0x0a200000'])
+
+    def test_env_malformed_values(self):
+        cases = {
+            'android_addr_r': 'not KEY=VALUE',
+            'android_addr_r=': 'not a number',
+            'android_addr_r=0x': 'not a number',
+            'android_addr_r=0x1g': 'is not a valid hexadecimal number',
+            'android_addr_r=1x0': 'is not a valid decimal number',
+            'android_addr_r=0x1_4000_000': 'is not a number',
+            'android_addr_r=1_0': 'is not a number',
+            'android_addr_r=-1': 'unsigned address',
+            'android_addr_r=0x100000000': 'outside',
+            'android_addr_r=0': 'outside',
+            'kernel_addr_r=0x03000000': 'unknown environment variable',
+            'android_addr_r 0x03000000': 'not KEY=VALUE',
+            'android_addr_r="0x03000000"': 'not a valid',
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_image(directory)
+            for item, message in cases.items():
+                with self.subTest(item=item):
+                    code, out, err = self.run_cli([path, '--env-addr', item])
+                    self.assertEqual((code, out), (2, ''))
+                    self.assertIn('INVALID', err)
+                    self.assertIn(message, err)
+            code, _, err = self.run_cli([path, '--env-addr', 'android_addr_r=0x03000000',
+                                         '--env-addr', 'android_addr_r=0x04000000'])
+            self.assertEqual(code, 2)
+            self.assertIn('android_addr_r given more than once', err)
+            code, _, err = self.run_cli([path, '--env-addr'])
+            self.assertEqual(code, 2)
+            self.assertIn('needs a value', err)
+
+    def test_env_key_value_and_json_file_forms(self):
+        env = {'android_addr_r': '0x03000000', 'ramdisk_addr_r': '0x0a200000',
+               'fdt_addr_r': '0x0a100000'}
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_image(directory)
+            spaced = [f'{name} =0x{int(value, 16):08x}' for name, value in env.items()]
+            flag = self.run_cli([path, *sum((['--env-addr', x] for x in spaced), [])])
+            comma = self.run_cli([path, '--env-addr', ','.join(f'{k}={v}' for k, v in env.items())])
+            file = Path(directory) / 'env.json'
+            file.write_text(json.dumps(env), encoding='utf-8')
+            loaded = self.run_cli([path, '--env-file', str(file)])
+            self.assertEqual(flag[0], 0)
+            self.assertEqual(comma, flag)
+            self.assertEqual(loaded, flag)
+            # File and flags combine, and a repeated key is rejected, not silently won.
+            self.assertEqual(self.run_cli([path, '--env-file', str(file),
+                                           '--env-addr', 'android_addr_r=0x4000000'])[0], 2)
+            # Decimal is accepted too.
+            decimal = self.run_cli([path, '--env-addr', f'android_addr_r={0x3000000}'])
+            self.assertEqual(decimal, self.run_cli([path, '--env-addr', 'android_addr_r=0x3000000']))
+            for payload in ('[1, 2]', '{', '{"android_addr_r": 50331648}',
+                            '{"android_addr_r": "0x03000000", "bogus": "0x1"}'):
+                with self.subTest(payload=payload):
+                    file.write_text(payload, encoding='utf-8')
+                    code, _, err = self.run_cli([path, '--env-file', str(file)])
+                    self.assertEqual(code, 2)
+                    self.assertIn('INVALID', err)
+            code, _, err = self.run_cli([path, '--env-file', str(Path(directory) / 'gone.json')])
+            self.assertEqual(code, 2)
+            self.assertIn('cannot read', err)
+
+    def test_env_kernel_avoids_loader_staging_but_ramdisk_may_use_it(self):
+        # The loader stages its DTB and ramdisk at 0x0a100000/0x0a200000; a kernel
+        # over either buffer is clobbered, while the ramdisk may keep its address.
+        report = self.screenshot(['android_addr_r=0x0a000000'])
+        self.assertEqual(memory['env_issues'](report),
+                         ['kernel/stock DTB staging overlap: 18432 bytes',
+                          'kernel/stock ramdisk staging overlap: 823296 bytes'])
+        report = self.screenshot(['android_addr_r=0x03000000',
+                                  'ramdisk_addr_r=0x0a200000',
+                                  'fdt_addr_r=0x0a100000'])
+        self.assertEqual(memory['env_issues'](report), [])
+
+    def test_env_regions_reuse_the_shared_helpers(self):
+        # env_regions feeds conflicts()/stock_conflicts(); sizes come from the image.
+        regions = memory['env_regions']({'android_addr_r': 0x3000000,
+                                         'fdt_addr_r': 0x0a100000},
+                                        {'kernel': 36962304, 'ramdisk': 6, 'dtb': 8})
+        self.assertEqual(regions, {'kernel': (0x3000000, 36962304), 'dtb': (0x0a100000, 8)})
+        self.assertEqual(memory['conflicts'](regions, 0), [])
+        self.assertEqual(memory['stock_conflicts'](regions), [])
+        parse = memory['parse_address']
+        self.assertEqual(parse('a', '0x0a200000'), 0x0a200000)
+        self.assertEqual(parse('a', '0X0A200000'), 0x0a200000)
+        self.assertEqual(parse('a', str(0x3000000)), 0x3000000)
+        self.assertEqual(parse('a', '0x3000000'), 0x3000000)
 
     def test_corruption(self):
         for offset in (0, 40, 576, 2048, 4096, 6144, 6656, 6880, 6912, 7168, 8192, 10239):
