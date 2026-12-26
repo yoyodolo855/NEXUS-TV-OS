@@ -128,3 +128,22 @@ the shared host.
 - User-facing commands state: what the command does, which machine to run it on, the exact command, the expected output and what to do on failure. Windows and Linux instructions are separate.
 - Plain English; define each technical term the first time it appears.
 - Commit messages: `<area>: <imperative summary>`.
+
+## Repository access control
+
+`main` is protected on the public repository and must stay protected:
+
+| Rule | Setting |
+|---|---|
+| Pull request required | yes |
+| Approving reviews | 1, stale reviews dismissed |
+| Required status check | `checks` (the single CI job), strict |
+| Force push | denied |
+| Branch deletion | denied |
+| Conversation resolution | required before merge |
+
+Rationale: the repository publishes an operating-system project. A direct push
+to `main` bypasses CI and any review, which is how an unverified boot path, a
+removed safety check or a leaked value would reach the default branch. Protection
+is a repository setting, not a file, so record any change to it in
+[DECISIONS.md](../../DECISIONS.md).
