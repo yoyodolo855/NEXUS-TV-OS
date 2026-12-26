@@ -129,6 +129,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `verify-boot-layout.py` | Rebuild the header from components and echo declared addresses |
 | `verify-loader-placement.py` | Read the `loader`-profile header fields back and require the documented values |
 | `check-boot-memory.py` | Offline placement screen against stock banks and reservations; env hypothesis (`--env-addr`/`--env-file`) is primary, literal/reference are comparison; the env screen also keeps the kernel off the loader's DTB/ramdisk staging buffers |
+| `check_handoff_artifact.py` | The artifact named in the handoff document matches its recorded size and SHA-256 |
 | `lab-isolation.sh` | Apply/audit the 20-node disabled set |
 | `lab-tree-marker.sh` | Tag a lab DTB copy with an inert `/reserved-memory/nexus-ramboot-marker` string so a boot can report which of the two embedded copies the loader passed; `apply`/`check` |
 | `smoke-qemu.sh` | QEMU virt boot, marker and crash scan |
