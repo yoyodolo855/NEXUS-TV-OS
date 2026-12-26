@@ -164,6 +164,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `collect-inventory.ps1` | Same, PowerShell |
 | `summarize-inventory.py` | Private offline evidence review of one inventory |
 | `inventory-sections.txt` | Sections collected |
+| `identity_baseline.py` | Capture and compare the pre/post-run identity baseline (properties, kernel, partition digests, BCB) |
 
 ### `scripts/signing/`
 

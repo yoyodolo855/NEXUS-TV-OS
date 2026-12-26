@@ -213,3 +213,22 @@ reproducibility remains unverified.
   supplied file, so a stale or mistyped record fails instead of sending an
   operator to the wrong image. Seven unit tests cover match, wrong size, same
   size with a different digest, a missing file and a malformed document.
+
+## 2026-12-26 identity baseline for the handoff attempt
+
+- **Gap closed: no pre-run identity baseline.** `scripts/device/identity_baseline.py
+  capture` records the five boot properties, `/proc/version`, the SHA-256 of the
+  six partitions that a handoff could touch, and the 512-byte BCB sector;
+  `compare` reports any difference afterwards. `misc` is listed separately
+  because a mode entry may legitimately rewrite it, while a non-zero BCB after a
+  run is always a problem. The BCB is read with `head`/`tail` over the block
+  device rather than `dd`, so no write-capable tool appears in device-side code;
+  the read-only audit now also skips `__pycache__` bytecode.
+- **Baseline captured on the reference unit** (root ADB, 2026-12-26). BCB sector
+  all zero. `boot`, `uboot`, `recovery`, `vbmeta` and `dtbo` match the recorded
+  backup exactly. `misc` differs from the backup because the 2026-12-22 restore
+  test wrote it; the BCB sector itself is clean, which is the value that matters
+  for a handoff. The capture file is kept with the private evidence, not in the
+  repository.
+- Also corrected the Phase 4 row in `ROADMAP.md`, which still described the RAM
+  boot as blocked after the loader destination was established.
