@@ -90,7 +90,8 @@ def packed_image(first, second, directory):
     struct.pack_into('<9I', image, 8, len(kernel), 0x10008000, len(ram), 0x11000000,
                      len(resource), 0x10f00000, 0x10000100, PAGE, 2)
     image[48:57] = b'NEXUS-LAB'
-    image[64:76] = b'rdinit=/init'
+    cmdline = b'rdinit=/init panic=5 reboot=panic_warm'
+    image[64:64 + len(cmdline)] = cmdline
     struct.pack_into('<IQIIQ', image, 1632, 0, 0, 1660, len(first_bytes), 0x11f00000)
     position, legacy = PAGE, hashlib.sha1()
     for payload in payloads:

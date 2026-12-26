@@ -92,8 +92,15 @@ if [[ -n $second_dtb ]]; then
 else
   ./resource_tool --pack --image=resource.img rk-kernel.dtb
 fi
+# The diagnostic command line the artifact must carry. `reboot=panic_warm` is
+# not optional: on arm64 a panic resets cold unless panic_reboot_mode is warm, and
+# a cold reset can discard the ramoops record the panic exists to preserve
+# (docs/recovery/BOOT_LOG_CAPTURE.md). `panic=5` bounds the wait; `rdinit=/init`
+# starts the diagnostic init; the console lines let the loader's own output and
+# the init's markers appear on UART2 / FIQ.
+DIAG_CMDLINE=${NEXUS_DIAG_CMDLINE:-'console=ttyFIQ0,1500000n8 earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm'}
 python3 -I -B "$kernel/scripts/mkbootimg" --kernel "$image" --ramdisk "$ram" \
-  --second resource.img --dtb rk-kernel.dtb --board NEXUS-LAB --cmdline rdinit=/init \
+  --second resource.img --dtb rk-kernel.dtb --board NEXUS-LAB --cmdline "$DIAG_CMDLINE" \
   --header_version 2 --pagesize 2048 "${addresses[@]}" --output layout.img
 if [[ -n $second_dtb ]]; then
   python3 -I -B "$root/scripts/build/verify-boot-layout.py" \

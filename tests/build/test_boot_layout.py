@@ -8,6 +8,7 @@ import struct
 import tempfile
 import unittest
 
+CMDLINE = b'rdinit=/init panic=5 reboot=panic_warm'
 verify = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-boot-layout.py'))['verify']
 memory = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/check-boot-memory.py'))
 loader = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-loader-placement.py'))
@@ -24,7 +25,7 @@ class LayoutTests(unittest.TestCase):
         struct.pack_into('<9I', image, 8, 64, 0x10008000, 6, 0x11000000, 1536,
                          0x10f00000, 0x10000100, 2048, 2)
         image[48:57] = b'NEXUS-LAB'
-        image[64:76] = b'rdinit=/init'
+        image[64:64 + len(CMDLINE)] = CMDLINE
         struct.pack_into('<IIQ', image, 1644, 1660, 8, 0x11f00000)
         image[2048:2112] = kernel
         image[4096:4102] = ram
@@ -40,6 +41,21 @@ class LayoutTests(unittest.TestCase):
         size, addresses = verify(self.image, *self.inputs)
         self.assertEqual(size, 10240)
         self.assertEqual(addresses, (0x10008000, 0x11000000, 0x10f00000, 0x10000100, 0x11f00000))
+
+    def test_the_command_line_must_request_a_warm_panic_reset(self):
+        # Without reboot=panic_warm an arm64 panic resets cold and the pstore
+        # record of the run can be lost, which defeats the diagnostic init.
+        for missing in (b'reboot=panic_warm', b'panic=5', b'rdinit=/init'):
+            with self.subTest(missing=missing):
+                image = bytearray(self.image)
+                shortened = CMDLINE.replace(missing, b'').replace(b'  ', b' ').strip()
+                image[64:608] = bytes(544)
+                image[64:64 + len(shortened)] = shortened
+                data = (self.inputs[0], self.inputs[1], image[6144:7680], b'', self.inputs[2])
+                image[576:596] = hashlib.sha1(
+                    b''.join(x + len(x).to_bytes(4, 'little') for x in data)).digest()
+                with self.assertRaisesRegex(ValueError, 'command line is missing'):
+                    verify(bytes(image), *self.inputs)
 
     def test_relocated_addresses_are_declared_not_assumed(self):
         relocated = (0x14000000, 0x1a000000, 0x1b000000, 0x1c000000)

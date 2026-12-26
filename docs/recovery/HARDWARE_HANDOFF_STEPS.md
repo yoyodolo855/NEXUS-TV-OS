@@ -117,11 +117,12 @@ bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
 | second | `0x01900000`, 159,744 B |
 | tags | `0x00a00100` |
 | dtb | `0x0a100000`, 158,571 B |
+| command line | `console=ttyFIQ0,1500000n8 earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm` |
 | header size / recovery dtbo | 1660 / absent |
 
 **Artifact (final, rebuilt and verified 2026-12-26):** `layout.img`,
 36,413,440 bytes, SHA-256
-`38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7`, packed
+`a0af536dd8d8d55b1ea62ccd404c848f319d04a8d85a663224830ffa491193e4`, packed
 from the diagnostic Image and the current diagnostic ramdisk with the `uart2`
 console profile and the `loader` placement.
 

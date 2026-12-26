@@ -33,6 +33,17 @@ def require(condition, message):
         raise ValueError(message)
 
 
+# Tokens the diagnostic command line must carry. `reboot=panic_warm` keeps the
+# panic reset warm so the pstore record survives; see BOOT_LOG_CAPTURE.md.
+REQUIRED_CMDLINE = ('rdinit=/init', 'panic=', 'reboot=panic_warm')
+
+
+def _cmdline(image):
+    """Return the NUL-terminated command line stored at header offset 64."""
+    end = image.find(b'\0', 64, 608)
+    return image[64:end if end != -1 else 608]
+
+
 def verify(image, kernel, ramdisk, dtb, second_dtb=None):
     """Rebuild the v2 fixture from its components and compare byte for byte.
 
@@ -68,8 +79,13 @@ def verify(image, kernel, ramdisk, dtb, second_dtb=None):
     struct.pack_into('<8s10I', header, 0, b'ANDROID!', len(kernel), kernel_addr,
                      len(ramdisk), ramdisk_addr, len(resource), second_addr,
                      tags_addr, PAGE, 2, 0)
-    struct.pack_into('<16s512s', header, 48, b'NEXUS-LAB', b'rdinit=/init')
+    cmdline = _cmdline(image)
+    struct.pack_into('<16s', header, 48, b'NEXUS-LAB')
+    struct.pack_into(f'<{len(cmdline)}s', header, 64, cmdline)
     struct.pack_into('<IQIIQ', header, 1632, 0, 0, 1660, len(dtb), dtb_addr)
+    text = cmdline.decode('ascii', 'replace')
+    for token in REQUIRED_CMDLINE:
+        require(token in text, f'command line is missing {token}')
     legacy = hashlib.sha1()
     offset = PAGE
     for name, payload in [('kernel', kernel), ('ramdisk', ramdisk), ('RSCE', resource),

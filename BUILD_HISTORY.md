@@ -280,3 +280,19 @@ reproducibility remains unverified.
   machine does not exercise the PSCI reset path this board uses, so the boot
   argument is accepted and the sequence is right, but whether this SoC honours
   `SYSTEM_RESET2(SYSTEM_WARM_RESET)` remains **NOT TESTED**.
+
+- **The artifact's command line was missing the settings the new behaviour needs.**
+  The packed layout carried only `rdinit=/init`. A panic reset is cold without
+  `reboot=panic_warm`, and the diagnostic init relies on a bounded `panic=`, so
+  the artifact now carries
+  `console=ttyFIQ0,1500000n8 earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm`.
+  The value is a named constant in `boot-layout-lab.sh` (overridable with
+  `NEXUS_DIAG_CMDLINE`) rather than an inline string.
+- **The verifier now rejects an artifact without it.** `verify-boot-layout.py`
+  reads the stored command line and requires `rdinit=/init`, `panic=` and
+  `reboot=panic_warm`; a new regression test proves each missing token fails.
+  The existing fixtures had to be updated, which is the guard doing its job.
+- Rebuilt artifact: `layout.img` 36,413,440 bytes, SHA-256
+  `a0af536dd8d8d55b1ea62ccd404c848f319d04a8d85a663224830ffa491193e4`, ramdisk
+  unchanged at `933e6276…`, `LAYOUT_ONLY_DONE`, and `check-boot-memory.py`
+  reports `ENV PLACEMENT CLEAN` for the loader addresses.
