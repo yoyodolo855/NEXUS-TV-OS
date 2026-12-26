@@ -26,10 +26,16 @@ REFUSED = 3
 
 
 def build(binary, cc):
-    subprocess.run(
+    result = subprocess.run(
         [cc, '-Os', '-Wall', '-Wextra', '-Werror', '-std=c11',
          '-DKEXEC_LOAD_HOST', '-o', str(binary), str(SRC)],
-        check=True, capture_output=True, text=True)
+        capture_output=True, text=True)
+    if result.returncode:
+        # Surface the compiler's own message; a bare CalledProcessError hides
+        # which warning tripped -Werror on a given toolchain.
+        raise AssertionError(
+            f'{cc} failed on {SRC.name} (exit {result.returncode}):\n'
+            f'{result.stderr or result.stdout}')
 
 
 def cc_available():

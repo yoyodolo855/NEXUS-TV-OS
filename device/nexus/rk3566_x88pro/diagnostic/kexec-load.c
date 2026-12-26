@@ -55,6 +55,10 @@
 //   Host (tests, parser/planner only): cc -DKEXEC_LOAD_HOST kexec-load.c
 //     The host build only changes diagnostics-related preprocessor branches; the
 //     parser and planner do not use any kernel ABI, so they run unchanged.
+// glibc hides open(2) flags such as O_NOFOLLOW and O_CLOEXEC behind a feature
+// macro under -std=c11. It must precede the first libc header; placing it after
+// any include silently has no effect and gcc 13 then rejects the flags.
+#define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
