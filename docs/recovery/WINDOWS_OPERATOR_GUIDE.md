@@ -94,9 +94,8 @@ adb devices
 Then save the starting evidence:
 ```cmd
 adb shell getprop ro.boot.bootreason > C:\nexus-evidence\bootreason-before.txt
-adb -s %adb% shell cat /proc/cmdline > C:\nexus-evidence\cmdline-before.txt
 ```
-(If `-s %adb%` confuses you, drop that part: just `adb shell cat /proc/cmdline`.)
+The command line itself needs root, which Part 5 covers.
 
 ## 2.3 Enter the bootloader
 
@@ -212,9 +211,23 @@ Back in Android (power-cycle if needed), reconnect:
 ```cmd
 adb connect 192.168.1.173:5555
 adb devices
+```
+
+`adb root` is required: without it, `/proc/cmdline` returns `Permission denied`.
+It restarts the ADB daemon, so the device disappears for 2-3 seconds. Wait, then
+reconnect **before** running anything else:
+
+```cmd
 adb root
+timeout /t 5 /nobreak >nul
+adb connect 192.168.1.173:5555
+adb wait-for-device
 adb shell "getprop ro.boot.bootreason"
 ```
+
+If `adb connect` says `already connected`, that is fine. If `adb wait-for-device`
+never returns, run `adb devices`; an empty list means the box dropped off Wi-Fi —
+check the IP on the TV.
 
 ## 5.1 Save the facts I need
 
@@ -230,16 +243,36 @@ adb shell cat /proc/version > C:\nexus-evidence\version.txt
 adb shell "sha256sum /dev/block/by-name/boot /dev/block/by-name/uboot /dev/block/by-name/misc /dev/block/by-name/recovery /dev/block/by-name/vbmeta /dev/block/by-name/dtbo" > C:\nexus-evidence\hashes.txt
 ```
 
+These are all text, so `cmd` redirection is fine. The files may end lines with
+CRLF on Windows; that does not matter for reading them, and `sha256sum` output is
+compared as text, not as a byte-exact file.
+
 ## 5.2 The BCB check (proves the box is in a clean state)
 
-```cmd
-adb shell "dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null" > C:\nexus-evidence\bcb.bin
-```
-Then, in PowerShell:
+Binary data must not go through `cmd` redirection; it can be altered on the way
+and the result would look corrupted when it is not. Use `exec-out`, which gives
+the raw bytes, and write them from PowerShell:
+
 ```powershell
-Format-Hex C:\nexus-evidence\bcb.bin | Select-Object -First 4
+cd C:\platform-tools
+$bytes = .\adb.exe exec-out "dd if=/dev/block/by-name/misc bs=512 skip=32 count=1 2>/dev/null"
+[System.IO.File]::WriteAllBytes("C:\nexus-evidence\bcb.bin", [byte[]]$bytes)
 ```
-Expected: 32 bytes of `00`. If it shows anything else, stop and tell me.
+
+`[System.IO.File]::WriteAllBytes` is used instead of `>` because PowerShell 5.1
+redirection rewrites native command output (line endings and encoding), which
+would corrupt this byte-exact read on a Windows 11 default install.
+
+Then inspect it:
+
+```powershell
+(Get-Item C:\nexus-evidence\bcb.bin).Length
+Format-Hex C:\nexus-evidence\bcb.bin
+```
+
+Expected: length **512** and every byte `00`. If the length is not 512, the read
+failed — tell me rather than retrying. If any byte is not `00`, that is a pending
+bootloader command: **stop and send the hex**.
 
 ## 5.3 Compare against the baseline I already recorded
 

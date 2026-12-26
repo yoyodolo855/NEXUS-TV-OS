@@ -325,3 +325,15 @@ reproducibility remains unverified.
   inventory collector, and a deliberately narrow recovery test (a warm reboot
   only). It states which commands write and which are read-only, and lists the
   five ways an attempt can look broken without being broken.
+
+- **Three defects found in the operator guide by checking it rather than rereading
+  it.** (1) `adb -s %adb%` used an undefined Windows variable. (2) `adb root`
+  restarts the daemon, so the device is absent for a few seconds and the next
+  command fails; the guide now waits and reconnects. (3) The BCB read piped
+  binary through `cmd` redirection, and PowerShell 5.1 rewrites native command
+  output, so the 512-byte sector would have arrived altered and looked corrupt.
+  It now uses `exec-out` captured into a byte array and written with
+  `[System.IO.File]::WriteAllBytes`, which is byte-exact on a stock Windows 11.
+  Verified the argument names of the collector (`-Serial`, `-Out`), the shell
+  collector (`--serial`, `--out`) and `summarize-inventory.py` against the
+  scripts themselves.
