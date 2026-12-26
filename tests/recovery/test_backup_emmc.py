@@ -78,7 +78,7 @@ class BackupTest(unittest.TestCase):
         environment = dict(os.environ)
         environment.update({'PATH': f'{self.bin}:{os.environ["PATH"]}'})
         environment.update(env or {})
-        return subprocess.run(['/bin/sh', str(SCRIPT), *args], capture_output=True,
+        return subprocess.run(['bash', str(SCRIPT), *args], capture_output=True,
                               text=True, timeout=60, env=environment)
 
     def manifest(self):
@@ -118,10 +118,12 @@ class BackupTest(unittest.TestCase):
 
     def test_usage_when_the_arguments_run_out(self):
         # "-s" with no serial and no output directory: the shell reports the
-        # missing OUTDIR before the script can classify the arguments.
+        # missing OUTDIR before the script can classify the arguments. The
+        # wording differs between bash ("unbound variable") and dash
+        # ("parameter not set"), so assert the outcome, not the message.
         result = self.run_backup('-s')
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('parameter not set', result.stderr)
+        self.assertRegex(result.stderr, r'unbound variable|parameter not set')
 
     def test_mismatch_is_retried_once_then_fails(self):
         # The box reports a different digest for every attempt: two tries, then
@@ -141,7 +143,7 @@ class BackupTest(unittest.TestCase):
         environment = dict(os.environ, PATH=f'{self.bin}:{os.environ["PATH"]}')
         # The fake reports the same digest for both items; make vendor fail too
         # and check the manifest records both failures rather than stopping.
-        result = subprocess.run(['/bin/sh', str(SCRIPT), '-s', 'SERIAL', str(self.out),
+        result = subprocess.run(['bash', str(SCRIPT), '-s', 'SERIAL', str(self.out),
                                  'boot', 'vendor'],
                                 capture_output=True, text=True, timeout=60, env=environment)
         self.assertEqual(result.returncode, 1)
