@@ -83,6 +83,7 @@ are supporting pages that each cover one narrow topic and defer to it.
 | [Hardware handoff](recovery/HARDWARE_HANDOFF_STEPS.md) | Supporting: ordered next actions before a handoff |
 | [Loader decision tree](recovery/LOADER_DECISION_TREE.md) | Supporting: turns the `printenv` output into an accept / reject decision and lists what must hold before a boot |
 | [Cable procedure](recovery/CABLE_RAM_BOOT_PROCEDURE.md) | Route analysis, operator procedure and prohibited operations |
+| [Failed handoff recovery](recovery/FAILED_HANDOFF_RECOVERY.md) | Operator decision branches for a RAM-boot attempt that goes wrong: before-you-start checklist, symptoms, last resort, accepted risks |
 | [Live hardware state](recovery/LIVE_HARDWARE_STATE.md) | Reference set of measured device facts |
 | [Live DT reconciliation](recovery/LIVE_DT_RECONCILIATION.md) | Repo tree versus live tree |
 | [Boot log capture](recovery/BOOT_LOG_CAPTURE.md) | pstore, netconsole and marker reference |

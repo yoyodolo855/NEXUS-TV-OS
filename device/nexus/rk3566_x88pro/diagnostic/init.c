@@ -30,6 +30,9 @@
 #define FDT_COMP "/proc/device-tree/compatible"
 #define SYS_FDT  "/sys/firmware/fdt"
 
+// Seconds the diagnostic init idles before panicking back to the normal boot path.
+#define NEXUS_DIAG_IDLE_SECONDS 60
+
 // Retry short writes; never aborts the caller. Returns 0 on success.
 static int wr_all(int fd, const char *p, size_t n)
 {
@@ -236,6 +239,31 @@ int main(void)
         wr_str(p, "NEXUS_DIAG_PMSG_MARKER_6_1\n");
         close(p);
     }
+
+    // 5) Bounded idle, then a deliberate panic.
+    //
+    // A hung diagnostic boot leaves the operator only two choices: power-cycle,
+    // which is cold and loses the ramoops record (cold persistence is
+    // unverified), or leave the box stuck. Neither returns evidence.
+    //
+    // The kernel already runs CONFIG_PANIC_TIMEOUT=5, and panic() dumps to
+    // kmsg (KMSG_DUMP_PANIC) BEFORE delaying and calling emergency_restart().
+    // Triggering a panic therefore writes the record and then performs a warm
+    // reset back to the normal boot path, which keeps the evidence.
+    //
+    // The timeout is intentionally generous: the console marker lines must have
+    // reached the pstore console sink before the dump. A build with
+    // -DNEXUS_DIAG_HOLD=1 keeps the box up instead, which is what a serial
+    // console session wants.
+#ifndef NEXUS_DIAG_HOLD
+    kmsg_line("NEXUS_DIAG_PANIC_AFTER_IDLE: warm reset in about a minute, "
+              "pstore record already queued");
+    sleep(NEXUS_DIAG_IDLE_SECONDS);
+    kmsg_line("NEXUS_DIAG_TRIGGERING_PANIC");
+    // Raise a panic from this CPU. A NULL store reaches the oops/panic path
+    // without depending on any root-only interface, and no libc call is needed.
+    *(volatile unsigned long *)0 = 0;
+#endif
 
     for (;;)
         pause();

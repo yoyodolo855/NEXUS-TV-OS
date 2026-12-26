@@ -19,15 +19,48 @@ case ${5:-original} in
     bash "$root/scripts/build/diagnostic-console.sh" dt/rk3566-nexus-x88pro.dtb "$src" ;;
   *) echo 'Expected original or uart2 console profile' >&2; exit 2 ;;
 esac
-# Optional relocated placement (profile ${6:-default|relocated}). The live
-# main bank 0x09400000-0xefffffff has only small reservations, and these
-# addresses are 2 MiB aligned below every one of them. Host model only.
+# Optional placement (profile ${6:-default|relocated|loader}). Host model only.
+#
+# relocated: the live main bank 0x09400000-0xefffffff has only small
+# reservations, and these addresses are 2 MiB aligned below every one of them.
+#
+# loader: the addresses this board's normal boot path uses, so the handoff
+# artifact's declared fields match the loader instead of contradicting it
+# (docs/recovery/UBOOT_LOAD_PATH_AUDIT.md, "boot_android disassembly"). The
+# loader rounds kernel_addr_r=0x00a80000 down to 0x00a00000 (declared kernel),
+# and the ramdisk and DTB land on ramdisk_addr_r/fdt_addr_r at
+# 0x0a200000/0x0a100000. Those declarations are the environment destinations,
+# which the loader does not take from the header; they agree because they are
+# the same values, not because the header is applied. The second component is
+# malloc'd by the loader and is placed at 0x0a800000, after the kernel. The
+# declared fields are inert; what this profile fixes is that an artifact reads
+# the same whether the header or the environment is consulted.
 placement=${6:-default}
 case $placement in
   default) addresses=() ;;
   relocated) addresses=(--base 0x14000000 --kernel_offset 0 --ramdisk_offset 0x06000000
                         --second_offset 0x07000000 --tags_offset 0 --dtb_offset 0x08000000) ;;
-  *) echo 'Expected default or relocated placement' >&2; exit 2 ;;
+  loader)
+    # mkbootimg's base model (pinned scripts/mkbootimg, write_header):
+    #   kernel/ramdisk/second/tags = (base + offset) truncated to 32 bits
+    #   dtb                        = (base + offset), no dependence on the others
+    # It also parses via int(x, 0), so a value without 0x is decimal. The free
+    # addresses are the kernel and second: the loader overwrites the ramdisk and
+    # DTB fields with ramdisk_addr_r and fdt_addr_r, so those fields are set to
+    # those values. Derived from the loader base 0x00a00000
+    # (round_down(kernel_addr_r=0x00a80000, 2 MiB)):
+    #   kernel  = 0x00a00000 + 0x00000000 = 0x00a00000
+    #   ramdisk = 0x00a00000 + 0x09800000 = 0x0a200000  (ramdisk_addr_r)
+    #   dtb     = 0x00a00000 + 0x0f700000 = 0x0a100000  (fdt_addr_r)
+    #   tags    = 0x00a00000 + 0x00000100 = 0x00a00100
+    # second is left at its default (0x00a00000 + 0x00f00000 = 0x0af00000, which
+    # the loader discards in favour of a malloc buffer): reaching 0x0a800000 from
+    # this base needs a 33-bit offset (0x100e00000), so base+offset cannot express
+    # it, and 0x09f00000 lies below the kernel, which no base+offset sum can
+    # produce either. The default is kept unstated so the value is auditable.
+    addresses=(--base 0x00a00000 --kernel_offset 0 \
+               --ramdisk_offset 0x09800000 --tags_offset 0x00000100 --dtb_offset 0x0f700000) ;;
+  *) echo 'Expected default, relocated or loader placement' >&2; exit 2 ;;
 esac
 bash "$root/scripts/build/lab-isolation.sh" apply "$src" rk-kernel.dtb
 # fdtput can leave nonzero alignment padding after changing a string's length.
@@ -43,6 +76,19 @@ python3 -I -B "$kernel/scripts/mkbootimg" --kernel "$image" --ramdisk "$ram" \
   --second resource.img --dtb rk-kernel.dtb --board NEXUS-LAB --cmdline rdinit=/init \
   --header_version 2 --pagesize 2048 "${addresses[@]}" --output layout.img
 python3 -I -B "$root/scripts/build/verify-boot-layout.py" layout.img "$image" "$ram" rk-kernel.dtb
+if [[ $placement == loader ]]; then
+  # The declared fields must be the documented values. They are read back from
+  # the packed header with the pinned unpacker (printed above) and again with
+  # verify-loader-placement.py, rather than being trusted from the offsets that
+  # produced them.
+  python3 -I -B "$kernel/scripts/unpack_bootimg" --boot_img layout.img --out unpacked >unpack.log
+  cat unpack.log
+  python3 -I -B "$root/scripts/build/verify-loader-placement.py" layout.img
+  echo 'NOTE: the ramdisk and dtb fields repeat ramdisk_addr_r/fdt_addr_r because' \
+       'the stored loader writes those over the declared values; the second field' \
+       'keeps the mkbootimg default because the loader never applies a second' \
+       'address (it mallocs that component).'
+fi
 # Both embedded copies just matched this normalized tree byte for byte.
 bash "$root/scripts/build/lab-isolation.sh" check rk-kernel.dtb
 sha256sum layout.img resource.img rk-kernel.dtb "$image" "$ram" > SHA256SUMS

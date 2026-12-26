@@ -7,6 +7,7 @@ Read first:
 - [LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md) — the on-device facts this procedure relies on.
 - [EVIDENCE_LOG.md](EVIDENCE_LOG.md) — dated measurement records behind those facts.
 - [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) — how to pull logs back over ADB/pstore after a boot attempt (live-validated 2026-12-25 with a warm reboot).
+- [FAILED_HANDOFF_RECOVERY.md](FAILED_HANDOFF_RECOVERY.md) — what a human does, branch by branch, when an attempt does not go as planned; it begins with the "before you start" checklist.
 - [../hardware/BOOT_CHAIN_ANALYSIS.md](../hardware/BOOT_CHAIN_ANALYSIS.md) and [../hardware/PARTITION_ANALYSIS.md](../hardware/PARTITION_ANALYSIS.md) — stored boot chain and layout.
 
 This procedure classifies every command against [engineering policy](../project/ENGINEERING_POLICY.md). It authorizes nothing. Each RAM-only step needs its own maintainer approval immediately before that run.
@@ -256,6 +257,12 @@ adb -s "$DEVICE_ADB" pull /sys/fs/pstore/pmsg-ramoops-0 ./
 **Ready-to-run checklist:** [HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md)
 gives the exact ordered commands for one handoff (pre-flight, artifact verify,
 mode entry, `fastboot boot`, observation, post-run checks, rollback).
+
+**When it goes wrong:** [FAILED_HANDOFF_RECOVERY.md](FAILED_HANDOFF_RECOVERY.md)
+carries the branch-by-branch response for a black screen, an unexpected return to
+Android, a boot loop, an unrequested mode, a wrong-looking system, and the
+MaskROM last resort. Its §7 lists the risks that cannot be recovered and must be
+accepted before the run.
 
 ## 4. Cross-reference: log capture
 

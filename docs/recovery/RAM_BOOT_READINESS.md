@@ -13,6 +13,7 @@ Supporting pages, each narrowly scoped:
 | [HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md) | Ordered host-side next actions before any handoff |
 | [LOADER_DECISION_TREE.md](LOADER_DECISION_TREE.md) | Read-only collection, classification of `android_addr_r`, boot-route requirements, pre-flight and abort list |
 | [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md) | Operator procedure for the two candidate routes |
+| [FAILED_HANDOFF_RECOVERY.md](FAILED_HANDOFF_RECOVERY.md) | Operator decision branches for a failed attempt, and the risks that cannot be measured |
 | [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) | Log channels and diagnostic markers |
 | [LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md) | Live device facts used as gates |
 | [LIVE_DT_RECONCILIATION.md](LIVE_DT_RECONCILIATION.md) | Repo DTS versus the live tree |
@@ -70,7 +71,7 @@ identifiers and hashes; any unknown keeps T13 **BLOCKED**.
 
 | # | Gate | State | What closes it |
 |---|---|---|---|
-| 1 | **Recovery** | OPEN | Verified accessible backups, board-specific recovery independent of Android, documented rollback and safe power/reset plan. [Backup record](BACKUP_RECORD.md): only `misc` write-back tested; `userdata` and RPMB excluded. [Loader and MaskROM restore](RESTORE_STOCK_FIRMWARE.md) NOT TESTED. Resolve OTG port, power isolation, DRAM compatibility and recovery prerequisites first. |
+| 1 | **Recovery** | OPEN | Verified accessible backups, board-specific recovery independent of Android, documented rollback and safe power/reset plan. [Backup record](BACKUP_RECORD.md): only `misc` write-back tested; `userdata` and RPMB excluded. [Loader and MaskROM restore](RESTORE_STOCK_FIRMWARE.md) NOT TESTED. Resolve OTG port, power isolation, DRAM compatibility and recovery prerequisites first. The decision branches for a failed attempt are in [FAILED_HANDOFF_RECOVERY.md](FAILED_HANDOFF_RECOVERY.md); they document the path but close nothing. |
 | 2 | **Transport and policy** | OPEN | Matching firmware/configuration and approved passive UART evidence identifying active stages; safe entry/exit without BCB changes; bootloader fastboot identity (Android userspace fastbootd is a different endpoint); `download` and `boot` support; actual transfer limit; Android v2 handler; image checks and permitted verification state. Evidence for each, including error and reset paths. No unlock, no verification change, no fallback to flashing. |
 | 3 | **Image and memory** | OPEN | Exact transferred bytes and SHA-256, full padded layout, ID, compression, effective arguments and DTB source. Half-open range checks for staging, relocated header/kernel, decompression workspace and output, ramdisk, FDT growth, U-Boot, secure firmware and reserved memory against proven DRAM banks. Requires safe alignment, available space and no conflicting live ranges — **and a placement hypothesis that matches the loader**, i.e. the environment, not the v2 header. |
 | 4 | **Isolation and observation** | PARTIAL | Final DT after overlays, kernel drivers, built-in command line and a minimal RAM-only `/init` reviewed; persistent storage access, Android init, mounts, networking, updates and automatic reboot excluded; verified passive serial console and distinct markers for candidate kernel, effective tree and diagnostic init; bounded halt and approved return path; independent write observation and before/after integrity checks (identical hashes alone miss transient writes). The diagnostic `/init` markers exist and the warm-reboot pstore path is validated; the serial console does not exist. |
@@ -569,7 +570,10 @@ on this unit**:
 - Any hardware boot of this project's kernel by any route; no transfer, no
   write, no probe has been attempted.
 - Cold power-cycle persistence of ramoops.
-- Recovery after a failed handoff, and the exact OTG port and cable.
+- Recovery after a failed handoff, and the exact OTG port and cable. The
+  operator branches for a failed attempt are in
+  [FAILED_HANDOFF_RECOVERY.md](FAILED_HANDOFF_RECOVERY.md); several of them reach
+  steps that are NOT TESTED there, which is why the item stays open.
 - Whether the diagnostic kernel would produce console output on this board
   (QEMU uses PL011 and its own tree; UART2 was never exercised).
 - Bit-for-bit kernel reproducibility, and every driver-behaviour claim derived

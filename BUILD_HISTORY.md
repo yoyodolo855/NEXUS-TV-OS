@@ -122,3 +122,27 @@ reproducibility remains unverified.
 - **What remains unproven:** whether the loader accepts an image of this size at
   that base, and whether the board returns to Android after a failed run. Both
   need a hardware attempt, not more static analysis.
+
+## 2026-12-26 self-recovering diagnostic boot
+
+- **Problem found while writing the failed-handoff procedure.** If the diagnostic
+  boot hangs, the operator's only options are a cold power cycle, which loses the
+  ramoops record because cold persistence is unverified, or leaving the board
+  stuck. Neither returns evidence.
+- **Mechanism verified in the pinned tree.** `panic()` calls
+  `kmsg_dump(KMSG_DUMP_PANIC)` *before* the `panic_timeout` delay and
+  `emergency_restart()` (`kernel/panic.c`), and `fs/pstore/platform.c` handles
+  `KMSG_DUMP_PANIC`. A deliberate panic therefore writes the record first and
+  then performs a warm reset back to the normal boot path.
+- **Init change.** After the marker block the diagnostic init now logs
+  `NEXUS_DIAG_PANIC_AFTER_IDLE`, idles 60 s and raises a panic, so a failed run
+  returns to Android on its own with the evidence intact. A
+  `-DNEXUS_DIAG_HOLD=1` build keeps the board up for a serial session.
+  `CONFIG_PANIC_TIMEOUT=5` is now pinned in `diagnostic.config` so the warm reset
+  cannot be lost to a config change.
+- **QEMU evidence.** Fresh VM build: ramdisk SHA-256
+  `fe4687c11bb8daa829e1c4b3c1b43da29fc2a276acf1a2c6abc750c7741b3116`. Serial log
+  shows the marker block, then `NEXUS_DIAG_TRIGGERING_PANIC` at 63.4 s,
+  `Kernel panic - not syncing: Attempted to kill init!`, and
+  `Rebooting in 5 seconds..`. This path is emulation-only; the board has not run
+  it.

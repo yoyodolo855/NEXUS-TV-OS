@@ -1,9 +1,10 @@
 """Rebuild an RK3566 Android v2 fixture's header from its components.
 
 The declared load addresses are read from the header, not assumed: the stock
-lab profile keeps the mkbootimg defaults (`0x10008000` etc.), while the
-relocated profile places components in the live main bank. Either set is echoed
-so the memory screen can be run against them.
+lab profile keeps the mkbootimg defaults (`0x10008000` etc.), the relocated
+profile places components in the live main bank, and the loader profile declares
+the addresses `boot_android` actually uses. Each set is echoed so the memory
+screen can be run against it.
 """
 import hashlib
 import struct
@@ -14,6 +15,13 @@ PAGE = 2048
 LIMIT = 64 << 20
 # Stock lab-profile defaults (mkbootimg). Not measured live destinations.
 DEFAULT_ADDRESSES = (0x10008000, 0x11000000, 0x10f00000, 0x10000100, 0x11f00000)
+# The loader profile declares the kernel destination as the environment value
+# (kernel_addr_r=0x00a80000 rounded down to 0x00a00000), and repeats the
+# ramdisk_addr_r/fdt_addr_r environment values the stock loader overwrites the
+# other two fields with. None of these fields is applied by any path found in
+# the stored loader, so matching the environment changes nothing at boot.
+ENV_DESTINATIONS = {0: 'android_addr_r', 1: 'ramdisk_addr_r', 4: 'fdt_addr_r'}
+LOADER_ADDRESSES = (0x00a00000, 0x0a200000, 0x0af00000, 0x00a00100, 0x0a100000)
 
 
 def pad(data, boundary):
@@ -71,8 +79,101 @@ def verify(image, kernel, ramdisk, dtb):
 def describe(addresses):
     labels = ('kernel', 'ramdisk', 'second', 'tags', 'dtb')
     found = ', '.join(f'{name} {value:#010x}' for name, value in zip(labels, addresses))
-    kind = 'stock lab defaults' if addresses == DEFAULT_ADDRESSES else 'declared'
-    return f'{kind}: {found}'
+    if addresses == DEFAULT_ADDRESSES:
+        return f'stock lab defaults: {found}'
+    note = f'declared: {found}'
+    # Every address being the environment destination is a match to name; a
+    # single coincidental address (a fixture with kernel 0x00a00000 alone) is not.
+    repeats = [ENV_DESTINATIONS[index] for index in sorted(ENV_DESTINATIONS)
+               if addresses[index] == LOADER_ADDRESSES[index]]
+    if len(repeats) == len(ENV_DESTINATIONS):
+        note += (' (kernel/ramdisk/dtb fields repeat the boot_android environment'
+                 ' destinations android_addr_r/ramdisk_addr_r/fdt_addr_r;'
+                 ' the stored loader applies none of these fields, it writes those'
+                 ' destinations itself)')
+    return note
+
+
+def blob(data):
+    """Return the structure and strings blocks of an FDT, or None.
+
+    ``fdtget`` reports an offset, never a length.  The structure block carries
+    an FDT_END and the strings block is sized from ``size_dt_strings``, so both
+    are bounded even when the payload is a boot image rather than a bare blob.
+    """
+    if len(data) < 40:
+        return None
+    # (magic, totalsize, off_dt_struct, off_dt_strings, off_mem_rsvmap,
+    #  version, last_comp_version, boot_cpuid_phys, size_dt_strings)
+    magic, total, off_struct, off_strings, _, _, _, _, size_strings = struct.unpack_from(
+        '>9I', data, 0)
+    if magic != 0xd00dfeed or not 40 <= total <= len(data):
+        return None
+    if min(off_struct, off_strings) < 40 or max(off_struct, off_strings) >= total:
+        return None
+    if not 0 < size_strings <= total - off_strings:
+        return None
+    return {'struct': data[off_struct:off_strings],
+            'strings': data[off_strings:off_strings + size_strings]}
+
+
+def get_prop(parts, path, name):
+    """Return ``name`` of ``path`` as bytes, or None when the property is absent.
+
+    Raises when the blob is not FDT shaped or one blob carries the property
+    twice, because then one tree would hold two answers.
+    """
+    if parts is None:
+        raise ValueError('not an FDT')
+    struct_block, strings = parts['struct'], parts['strings']
+
+    def string_at(offset):
+        if not 0 <= offset < len(strings):
+            raise ValueError(f'property name offset {offset} outside the strings block')
+        return strings[offset:strings.index(b'\0', offset)]
+
+    want = [component for component in path.split('/') if component]
+    found, stack, token_at = [], [], 0
+    while True:
+        if token_at + 4 > len(struct_block):
+            raise ValueError('truncated FDT structure block')
+        token = struct.unpack_from('>I', struct_block, token_at)[0]
+        token_at += 4
+        if token == 1:                      # FDT_BEGIN_NODE
+            end = struct_block.index(b'\0', token_at)
+            stack.append(struct_block[token_at:end].decode('latin-1'))
+            token_at = (end + 4) & ~3       # the name is padded to 4 bytes
+        elif token == 2:                    # FDT_END_NODE
+            if not stack:
+                raise ValueError('FDT_END_NODE before any node')
+            stack.pop()
+        elif token == 3:                    # FDT_PROP
+            length, name_off = struct.unpack_from('>II', struct_block, token_at)
+            token_at += 8
+            if token_at + length > len(struct_block):
+                raise ValueError('truncated FDT property')
+            value = struct_block[token_at:token_at + length]
+            token_at += length + (-length % 4)
+            if not stack:
+                raise ValueError('FDT property outside any node')
+            found.append((stack.copy(), string_at(name_off), value))
+        elif token == 4:                    # FDT_END
+            break
+        elif token != 9:                    # FDT_NOP; padding after FDT_END is 0 too
+            raise ValueError(f'unexpected FDT structure token {token}')
+    # The root node's own name is not part of its path, so '/chosen' names the
+    # root's child 'chosen' and '/reserved-memory/x' needs both ancestors.
+    def reaches(at):
+        ancestors, names = at[:-1], want[:-1]
+        return (len(names) <= len(ancestors)
+                and [node for node in ancestors if node][-len(names):] == names)
+
+    matches = [value for at, prop, value in found
+               if at[-1] == want[-1] and prop == name.encode('latin-1')
+               and (not want[:-1] or reaches(at))]
+    if len(matches) > 1:
+        raise ValueError(f'{path}/{name} appears {len(matches)} times in one tree')
+    return matches[0] if matches else None
 
 
 if __name__ == '__main__':

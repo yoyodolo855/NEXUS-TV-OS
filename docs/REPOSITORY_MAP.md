@@ -192,7 +192,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `tests/signing/` | 3 files, 4+ tests | Artifact guard (takes the compiled binary as the only argument and skips under `discover`; CI runs it directly), detached signing, Wi-Fi module signing |
 | `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, no tracked binaries |
 
-## `docs/` — 80 files
+## `docs/` — 81 files
 
 | Directory | Contents |
 |---|---|
@@ -201,7 +201,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `docs/hardware/` | Inventory, confidence, gap analysis, boot chain, partitions, DT analysis/notes, drivers, stock ROM, intake packet, inventory reports, HOW_TO_RUN_INVENTORY.md |
 | `docs/kernel/` | Kernel evaluation, build ledger |
 | `docs/android/` | Kernel base, platform bringup, product profile, GMS policy |
-| `docs/recovery/` | RAM boot authority, evidence log, U-Boot audit, handoff steps, loader decision tree, cable procedure, boot-log capture, live state, live DT, backup plan/record, restore |
+| `docs/recovery/` | RAM boot authority, evidence log, U-Boot audit, handoff steps, loader decision tree, cable procedure, failed handoff recovery, boot-log capture, live state, live DT, backup plan/record, restore |
 | `docs/security/` | Security architecture, key management |
 | `docs/performance/` | Frame pacing, memory profile |
 | `docs/project/` | Engineering policy, implementation plan, status baseline, language/tool review |
