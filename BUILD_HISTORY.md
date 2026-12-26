@@ -187,3 +187,15 @@ reproducibility remains unverified.
   with the real loader addresses, and `smoke-packed.sh` round-trips all four
   payloads and reaches PID 1 in QEMU. Earlier same-day packs are marked
   superseded in the handoff document.
+
+- **Handoff artifact reproduced from the committed tree.** A fresh `git`-equivalent
+  export of `scripts/` and `device/` at `62d8a0a`, built on the pinned kernel
+  checkout, reproduced the recorded artifact bit for bit: `layout.img`
+  `38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7` and
+  `ramdisk.cpio.gz`
+  `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. Both the
+  ramdisk and packing scripts exited 0 and the packer printed
+  `LAYOUT_ONLY_DONE`. The artifact recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) is
+  therefore reproducible from the repository, not just from one working
+  directory.
