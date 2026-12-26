@@ -62,6 +62,22 @@ reproducibility remains unverified.
   rewriting history.
 - The ledger carries its own entry inventory so later additions can be counted.
 
+## 2026-12-26 control-flow integrity assessment
+
+- **ThinLTO + CFI_CLANG evaluated: feasible, not enabled.** With clang 18.1.3 the
+  tree accepts `CONFIG_LTO_CLANG_THIN=y` and `CONFIG_CFI_CLANG=y` and drops
+  neither, and a 613-object subset compiles with `-fsanitize=kcfi` (0 errors,
+  269 MB peak RSS, 408 MB disk). **Correction to an earlier note: CFI_CLANG does
+  not depend on LTO in this tree**, so the stated cause was wrong.
+- **Why it is not enabled.** A non-CFI module loads onto a CFI kernel without any
+  vermagic or taint gate, because arm64 does not set `ARCH_USES_CFI_TRAPS`; the
+  first indirect call into it raises `die("Oops - CFI")`. Every module therefore
+  has to be rebuilt against the CFI kernel, including the out-of-tree rtw88 set
+  and Mali. Cost is roughly 1.3-1.5x a normal build because ThinLTO defers
+  codegen to a memory-heavy link, and a full Image on this 4-vCPU host projects
+  to about 9.7 h of compile. The change is refused until the module rebuild path
+  is proven end to end.
+
 ## 2026-12-25 launcher and signing rehearsal
 
 - **Launcher focus model PASS (208,313 checks).** `FocusModel` provides a
