@@ -4,8 +4,8 @@ Every tracked file, what it is for, and how it is exercised. This page exists so
 nobody has to ask what a file does. Keep it current: a new file without a row
 here is an incomplete change.
 
-Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
-27 Python, 9 Java, 5 Rust, 5 Kconfig fragments, 2 C.
+Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
+29 Python, 9 Java, 5 Rust, 5 Kconfig fragments, 2 C.
 
 ---
 
@@ -30,7 +30,7 @@ Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
 
 | File | Purpose |
 |---|---|
-| `workflows/static-checks.yml` | Single CI job on `ubuntu-24.04`: Rust guard (fmt/test/clippy/build), shared Rust library (rustc + tests), static checks, wrapper tests, Python suites, detached-signing test |
+| `workflows/static-checks.yml` | Single CI job on `ubuntu-24.04`: Rust guard (fmt/test/clippy/build, then the artifact-guard test with its binary), shared performance library (`rustfmt --check` on all four files, `rustc -D warnings`, `clippy-driver -D warnings`, tests), static checks, wrapper tests, Python suites for build/host/product/recovery and a discovery run of `tests/signing`, detached-signing test |
 
 ## `device/nexus/rk3566_x88pro/`
 
@@ -39,6 +39,7 @@ Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
 | `README.md` | Board product definition and what an AOSP port needs |
 | `dts/rk3566-nexus-x88pro.dts` | Board device tree, derived from the live stock tree |
 | `diagnostic/init.c` | Diagnostic initramfs PID 1: writes `NEXUS_DIAG` lines to fd 1 **and** `/dev/kmsg`, emits the effective-DT proof block and a pmsg marker, then idles |
+| `diagnostic/kexec-load.c` | Opt-in diagnostic utility (`NEXUS_RAMDISK_KEXEC=1` → `/kexec-load`): validates `--kernel/--initrd/--dtb/--cmdline`, prints the legacy arm64 `kexec_load(2)` segment plan, refuses non-regular/oversize/empty inputs; dry-run only, does **not** synthesise a purgatory |
 
 ## `kernel/`
 
@@ -69,7 +70,7 @@ Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
 | `src/org/nexustv/launcher/GridFocus.java` | Compatibility holder forwarding to `FocusModel` (CLAMP) |
 | `probe/HomeActivity.java` | Minimal Leanback activity; sets content descriptions |
 | `probe/AndroidManifest.xml` | Leanback launcher entry, no permissions |
-| `tests/FocusModelTest.java` | Plain-Java runner, 15 suites, independent oracle |
+| `tests/FocusModelTest.java` | Plain-Java runner, 16 suites; an oracle that mirrors the model (not independent — the independent coverage is the invariant suite), plus hand-computed edge tables |
 | `tests/GridFocusTest.java` | Compatibility test, delegates to the model runner |
 | `tests/test_tile_focus.py` | Source-contract checks: no Android import, activity wiring |
 
@@ -119,14 +120,14 @@ Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
 | `build-nexus-dtb.sh` | Compile and verify the board DTB |
 | `check-g52.sh` | GPU driver objects only |
 | `build-diagnostic-kernel.sh` | Diagnostic kernel, checker before and after compile |
-| `build-diagnostic-ramdisk.sh` | Static-PIE initramfs; asserts ELF segments, reproducible |
+| `build-diagnostic-ramdisk.sh` | Static-PIE initramfs; asserts ELF segments, reproducible. `NEXUS_RAMDISK_KEXEC=1` also adds `/kexec-load` (default list and hashes unchanged) |
 | `build-isolated-diagnostic.sh` | Console-only candidate from a pinned diagnostic config |
 | `diagnostic-console.sh` | Rewrite a lab DTB copy for UART2 fallback |
 | `diagnostic-boot-config.sh` | Dry merge of the 4.19 fragment |
 | `check-diagnostic-boot-config.py` | Validate a merged 4.19 config |
 | `boot-layout-lab.sh` | Pack an Android v2 fixture; `original`/`uart2` console; `default`/`relocated` placement |
 | `verify-boot-layout.py` | Rebuild the header from components and echo declared addresses |
-| `check-boot-memory.py` | Offline placement screen against stock banks and reservations |
+| `check-boot-memory.py` | Offline placement screen against stock banks and reservations; env hypothesis (`--env-addr`/`--env-file`) is primary, literal/reference are comparison; the env screen also keeps the kernel off the loader's DTB/ramdisk staging buffers |
 | `lab-isolation.sh` | Apply/audit the 20-node disabled set |
 | `smoke-qemu.sh` | QEMU virt boot, marker and crash scan |
 | `smoke-packed.sh` | Round-trip a packed fixture and smoke it |
@@ -183,15 +184,15 @@ Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
 
 | Directory | Suites | Covers |
 |---|---|---|
-| `tests/build/` | 11 files, 58 tests | Layout, memory screen, Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI |
+| `tests/build/` | 16 files, 119 tests | Layout, memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two documentation guards (`test_repository_map.py`, `test_markdown_links.py`) |
 | `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
-| `tests/recovery/` | 2 files, 14 tests | Recovery metadata, stock validation |
+| `tests/recovery/` | 3 files, 22 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals) |
 | `tests/security/` | 1 file | Read-only audit of scripts |
-| `tests/signing/` | 3 files | Artifact guard (needs compiled binary), detached signing, Wi-Fi module signing |
+| `tests/signing/` | 3 files, 4+ tests | Artifact guard (takes the compiled binary as the only argument and skips under `discover`; CI runs it directly), detached signing, Wi-Fi module signing |
 | `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, no tracked binaries |
 
-## `docs/` — 79 files
+## `docs/` — 80 files
 
 | Directory | Contents |
 |---|---|
@@ -200,7 +201,7 @@ Counts at the last review: 182 tracked files, of which 79 Markdown, 37 shell,
 | `docs/hardware/` | Inventory, confidence, gap analysis, boot chain, partitions, DT analysis/notes, drivers, stock ROM, intake packet, inventory reports, HOW_TO_RUN_INVENTORY.md |
 | `docs/kernel/` | Kernel evaluation, build ledger |
 | `docs/android/` | Kernel base, platform bringup, product profile, GMS policy |
-| `docs/recovery/` | RAM boot authority, evidence log, U-Boot audit, handoff steps, cable procedure, boot-log capture, live state, live DT, backup plan/record, restore |
+| `docs/recovery/` | RAM boot authority, evidence log, U-Boot audit, handoff steps, loader decision tree, cable procedure, boot-log capture, live state, live DT, backup plan/record, restore |
 | `docs/security/` | Security architecture, key management |
 | `docs/performance/` | Frame pacing, memory profile |
 | `docs/project/` | Engineering policy, implementation plan, status baseline, language/tool review |

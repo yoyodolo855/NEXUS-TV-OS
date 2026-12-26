@@ -81,6 +81,7 @@ are supporting pages that each cover one narrow topic and defer to it.
 | [Evidence log](recovery/EVIDENCE_LOG.md) | Dated measurement records, commands and artifact hashes |
 | [U-Boot load path audit](recovery/UBOOT_LOAD_PATH_AUDIT.md) | Supporting: disassembly evidence trail for the loader |
 | [Hardware handoff](recovery/HARDWARE_HANDOFF_STEPS.md) | Supporting: ordered next actions before a handoff |
+| [Loader decision tree](recovery/LOADER_DECISION_TREE.md) | Supporting: turns the `printenv` output into an accept / reject decision and lists what must hold before a boot |
 | [Cable procedure](recovery/CABLE_RAM_BOOT_PROCEDURE.md) | Route analysis, operator procedure and prohibited operations |
 | [Live hardware state](recovery/LIVE_HARDWARE_STATE.md) | Reference set of measured device facts |
 | [Live DT reconciliation](recovery/LIVE_DT_RECONCILIATION.md) | Repo tree versus live tree |

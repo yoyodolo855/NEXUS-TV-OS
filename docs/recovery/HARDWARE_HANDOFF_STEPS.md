@@ -13,6 +13,9 @@ or the gate definitions.
 - [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md) holds the disassembly
   evidence for those statements.
 - [EVIDENCE_LOG.md](EVIDENCE_LOG.md) holds the dated measurement records.
+- [LOADER_DECISION_TREE.md](LOADER_DECISION_TREE.md) turns the output of action 1
+  below into a mechanical accept / reject of the printed `android_addr_r`, and
+  lists what must be true before a boot.
 - [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md) is the operator
   procedure and the prohibited-operation list.
 
@@ -32,10 +35,12 @@ in the stored image (CONFIRMED absence, UNKNOWN runtime value). Until it is
 known, the kernel's destination for an `ANDROID!`-format image on this board is
 genuinely unknown, and the loader's error path is `"No memory for image(%d)"`.
 
-Every previous placement screen modelled something else: `check-boot-memory.py`
-compares a `literal` hypothesis (header addresses) and a `reference` hypothesis
-(public-snapshot U-Boot defaults). Both are real risks, but neither drives this
-board. Only the environment hypothesis does, and it is not yet modelled.
+`check-boot-memory.py` also screens a `literal` hypothesis (header addresses)
+and a `reference` hypothesis (public-snapshot U-Boot defaults). Both are real
+risks, but neither drives this board, and their lines are comparison output that
+does not affect the exit status. Only the environment hypothesis
+(`--env-addr`/`--env-file`) does, and it stays UNDETERMINED (exit 1) until
+`android_addr_r` is known.
 
 ## 2. Ordered actions
 
@@ -49,9 +54,10 @@ completed and is listed in place to keep the plan legible. Remaining actions:
 
 | # | Action | Why | Risk |
 |---|---|---|---|
-| 3 | Re-run `check-boot-memory.py` against the **environment** hypothesis, or extend it to model that hypothesis | The only one that applies | none (host) |
-| 4 | Re-confirm the fastboot handler identity against this board's build | The handler's presence is INFERRED from a near-dated public snapshot | READ-only or passive UART |
-| 5 | Only then consider a handoff, with a mechanism that actually runs this image | No mechanism is proven today, so no artifact is cleared to run. Placement
+| 3 | Classify the collected value with [LOADER_DECISION_TREE.md §2](LOADER_DECISION_TREE.md#2-immediate-classification-of-android_addr_r) | Unset, stock, plausible or rejected is a mechanical call, not a judgement | READ-only |
+| 4 | Re-run `check-boot-memory.py` with `--env-addr android_addr_r=…` (and the ramdisk/FDT values) for the exact artifact | The only hypothesis that applies | none (host) |
+| 5 | Re-confirm the fastboot handler identity against this board's build | The handler's presence is INFERRED from a near-dated public snapshot | READ-only or passive UART |
+| 6 | Only then consider a handoff, with a mechanism that actually runs this image | No mechanism is proven today, so no artifact is cleared to run. Placement
 decisions therefore resolve to "obtain a proven loader mechanism" rather than to
 a better pack; repacking the v2 header with other addresses changes nothing. The
 host-only packing workflow is unchanged and remains the way individual artifacts

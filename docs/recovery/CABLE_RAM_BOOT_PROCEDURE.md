@@ -36,11 +36,11 @@ Satisfy all of these **before** choosing a route. If any one fails, stop.
 | P1 | Backup exists and re-verified | [BACKUP_RECORD.md](BACKUP_RECORD.md) is PASS; hashes match the live partitions | READ |
 | P2 | **BCB command block is clean** (the real "misc must be clean" check — see §2) | `dd` of `misc` offset `0x4000`, first 32 bytes all `00` | READ |
 | P3 | Transferred artifact hashes are pinned | The diagnostic `layout.img` / `Image` / `rk-kernel.dtb` SHA-256 values are recorded from the build host (`scripts/build/boot-layout-lab.sh` writes `SHA256SUMS`) | READ |
-| P4 | Offline placement screen has been run for **this exact** artifact | `python3 -I -B scripts/build/check-boot-memory.py <layout.img>` exits 0 (not 1/2) | READ (offline) |
+| P4 | Offline placement screen has been run for **this exact** artifact under the env hypothesis | `python3 -I -B scripts/build/check-boot-memory.py <layout.img> --env-addr android_addr_r=0x... [...]` prints `ENV PLACEMENT CLEAN` and exits 0 (not 1/2) | READ (offline) |
 | P5 | A pre-approved rollback is written and in hand | Power/reset plan, cable, and the recovery path in [RESTORE_STOCK_FIRMWARE.md](RESTORE_STOCK_FIRMWARE.md) | READ |
 | P6 | Maintainer approval is recorded for **this run** | Dated sign-off on the exact command and artifact hash | n/a |
 
-> **Do not proceed to either route while `check-boot-memory.py` still reports BLOCKED (exit 1) or the placement overlaps in RAM_BOOT_READINESS.md remain unresolved.** A successful USB `OKAY` is not alignment proof.
+> **Do not proceed to either route while `check-boot-memory.py` reports BLOCKED or UNDETERMINED (exit 1) or the placement overlaps in RAM_BOOT_READINESS.md remain unresolved.** A successful USB `OKAY` is not alignment proof.
 
 ---
 
@@ -99,7 +99,7 @@ EOF
 
 **Why it may fail before Linux even runs (read this):**
 - The stock U-Boot's fastboot `boot` handler identity is INFERRED from a near-dated public Rockchip snapshot, not from this board's build. Whether `boot` exists, and whether the android-image/v2 handler is compiled in, is **unproven** for `2017.09-gda9cccb-210610`.
-- The download staging address in the reference is `0x00c00800` with a `0x04000000` cap, but the stored `kernel_addr_r=0x00a80000` and the baseline kernel span `[…0x02cca808)` **intersect** the staging range. The offline `check-boot-memory.py` reports both hypotheses as BLOCKED until resolved.
+- The download staging address in the reference is `0x00c00800` with a `0x04000000` cap, but the stored `kernel_addr_r=0x00a80000` and the baseline kernel span `[…0x02cca808)` **intersect** the staging range. The offline `check-boot-memory.py` reports the reference hypothesis as BLOCKED, and the literal (header) hypothesis as BLOCKED too; only an env-hypothesis run answers placement, and it exits 1 (UNDETERMINED) until `android_addr_r` is known.
 - The DTB the loader actually passes (embedded in `second` vs header-DTB vs a storage tree) is **unknown**, so "which tree ran" needs a runtime marker, not an assumption.
 
 Unless P4 has been closed with an artifact that clears every placement screen, treat Route A as a **transfer/identity experiment with a large chance of a non-boot or reboot**, not as a confirmed boot.
@@ -308,7 +308,7 @@ Mode entry itself may change persistent state. Even a query-only session require
 1. **Is the fastboot `boot` handler compiled into `2017.09-gda9cccb-210610`?** Current evidence is "strings contain `fastboot`, `bootm`, `getvar:`, `download:`" — that is INFERRED, not proof. Owner: provide a U-Boot `.config` or a UART log from mode entry, or approve a `getvar all`-only run.
 2. **Which DTB does the loader pass to Linux?** The current init cannot distinguish the two identical embedded trees or rule out a storage tree. Record effective properties and obtain loader evidence for provenance.
 3. **Exact USB/OTG port and cable type.** `BOOT_CHAIN_ANALYSIS.md` leaves it candidate/INFERRED; RAM_BOOT_READINESS.md notes both USB2 PHYs report host mode. Owner: board photo / physical identification.
-4. **Placement sign-off.** `check-boot-memory.py` currently exits 1 (BLOCKED) for the existing layouts. Owner: confirm which artifact (with hash) is approved, or accept the documented overlap risk in writing.
+4. **Placement sign-off.** `check-boot-memory.py` exits 1 (UNDETERMINED) for the existing layouts because `android_addr_r` is unknown; it also reports BLOCKED for the literal header addresses, which this board's loader ignores. Owner: supply the measured `android_addr_r` (and the ramdisk/FDT values) so the screen can answer, then confirm which artifact (with hash) is approved, or accept the documented overlap risk in writing.
 5. **BCB after a U-Boot entry.** The reference U-Boot can write `boot-fastboot` to `misc`; the live `misc` currently has a clean BCB but a non-zero metadata struct at `0x800`. Owner: approve reading `misc` offset `0x4000` after any attempt (READ) and the exact definition of "clean" for sign-off (this doc's §2).
 6. **Cold vs warm reset plan.** Warm-reboot capture is verified (2026-12-25); cold-power-cycle persistence of the ramoops record is unverified. Owner: confirm the board will be reset (warm reboot, not power-cycled) after a failed diagnostic run so pstore capture is possible.
 7. **Route B prerequisites:** stock lacks KEXEC. The full diagnostic kernel enables it, but the ramdisk provides neither ADB nor a kexec utility. A separate reviewed userspace and an approved first handoff would be necessary.

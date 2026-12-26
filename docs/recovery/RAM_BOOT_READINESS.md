@@ -11,6 +11,7 @@ Supporting pages, each narrowly scoped:
 |---|---|
 | [UBOOT_LOAD_PATH_AUDIT.md](UBOOT_LOAD_PATH_AUDIT.md) | Disassembly of the stored U-Boot: addresses, evidence trail |
 | [HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md) | Ordered host-side next actions before any handoff |
+| [LOADER_DECISION_TREE.md](LOADER_DECISION_TREE.md) | Read-only collection, classification of `android_addr_r`, boot-route requirements, pre-flight and abort list |
 | [CABLE_RAM_BOOT_PROCEDURE.md](CABLE_RAM_BOOT_PROCEDURE.md) | Operator procedure for the two candidate routes |
 | [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md) | Log channels and diagnostic markers |
 | [LIVE_HARDWARE_STATE.md](LIVE_HARDWARE_STATE.md) | Live device facts used as gates |
@@ -37,8 +38,10 @@ Reasons, in order of weight:
    change drops (**CONFIRMED**).
 4. **No in-kernel fallback.** Stock 4.19.172 has `# CONFIG_KEXEC is not set`
    (**CONFIRMED** from the live `/proc/config.gz`).
-5. **The packed artifact still fails the offline placement screen under the
-   stock-address hypothesis** (`check-boot-memory.py` exit 1, **BLOCKED**).
+5. **No placement can be screened yet.** `check-boot-memory.py` exits 1
+   (**UNDETERMINED**) because `android_addr_r` is not known; its literal and
+   reference lines are comparison output only ([§ Offline placement
+   screen](#offline-placement-screen)).
 
 What did advance on 2026-12-25: one live warm reboot validated stock ramoops
 capture ([BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md)); the repo DTB compiles
@@ -207,18 +210,54 @@ bank holes.
 
 ### Offline placement screen
 
-`python3 -I -B scripts/build/check-boot-memory.py <layout.img>` on the build host
-exits **1 (BLOCKED)** after reporting its two hypotheses (literal = header
-addresses, reference = public-snapshot U-Boot defaults), or **2** for malformed
-or unsupported input. It cannot authorize a boot, and it does **not** model the
-environment hypothesis that actually drives this board. It checks uncompressed
-ARM64 files in this board's Android v2 format only, uses the larger of file and
-effective image size, and treats touching ranges as disjoint. It also checks DTB
-alignment and a shared 1 GiB-aligned window of at most 32 GiB for kernel and
-initrd; neither establishes usable DRAM or mapping attributes. The checker is a
-constant-size extension of the existing offline Python parser and adds no runtime
-code or dependency. Its unit tests cover touching ranges, one-byte overlaps,
-window boundaries and DTB alignment. No live address was measured by it. A
+`scripts/build/check-boot-memory.py` screens three placement hypotheses against
+the measured memory map. Only one of them applies to this board:
+
+| Hypothesis | Address source | Weight |
+|---|---|---|
+| **env** | `android_addr_r`, `ramdisk_addr_r`, `fdt_addr_r` supplied on the command line or in a JSON file; no address for second/dtbo (`malloc`) | **Primary.** Matches the loader ([§ The loader ignores v2 header addresses](#the-loader-ignores-v2-header-addresses)) |
+| literal | the v2 header's `kernel_addr`, `ramdisk_addr`, `second_addr`, `dtb_addr` | Comparison only; inert on this board |
+| reference | public-snapshot U-Boot defaults (`kernel_addr_r=0x00a80000` etc.) | Comparison only; not a measurement |
+
+The env hypothesis takes `--env-addr KEY=VALUE`, repeatable and comma-separated,
+or `--env-file` naming a JSON object of the same keys. Addresses accept `0x` hex
+or decimal and must be 32-bit. Keys are limited to the three loader variables
+above; `kernel_addr_r` and other names are rejected because the loader does not
+read them. Example:
+
+```bash
+python3 -I -B scripts/build/check-boot-memory.py <layout.img> --env-addr android_addr_r=0x03000000 --env-addr ramdisk_addr_r=0x0a200000 --env-addr fdt_addr_r=0x0a100000
+```
+
+Exit status:
+
+* **0 — `ENV PLACEMENT CLEAN`.** The supplied env ranges are aligned and clear.
+* **1 — `BLOCKED`.** A supplied env range conflicts (see the `env:` lines).
+* **1 — `UNDETERMINED`.** `android_addr_r` was not supplied. The loader reads it,
+  it has no default in the stored environment, and the kernel destination is
+  therefore unknown; no placement claim is made. This case no longer reports
+  `BLOCKED`, which was a statement about the inert header addresses.
+* **2 — invalid.** Malformed image, arguments, environment value, or a missing
+  required key (`android_addr_r`).
+
+The env, literal and reference hypotheses are all evaluated by the same two
+helpers, so the shared rules apply identically to each: 2 MiB base alignment
+using the ARM64 `text_offset`, 8-byte DTB alignment, a shared 1 GiB-aligned
+window of at most 32 GiB for kernel and initrd, containment in one stock DT bank,
+and overlap with the four static stock reservation tuples. Only the env result affects the exit status;
+literal and reference lines are printed as labelled information. The env screen
+also keeps the kernel clear of the loader's own DTB staging (18,432 B at
+`0x0a100000`) and ramdisk staging (823,296 B at `0x0a200000`) buffers, because a
+kernel placed over either is clobbered before it runs; the ramdisk and DTB are
+allowed to land on their own staging addresses. The tool checks
+uncompressed ARM64 files in this board's Android v2 format only, uses the larger
+of file and effective image size, and treats touching ranges as disjoint. It
+cannot authorize a boot: neither the 32 GiB window nor a clean result establishes
+usable DRAM or mapping attributes, and no live address was measured by it. It
+adds no runtime code or dependency. Its unit tests cover touching ranges,
+one-byte overlaps, window boundaries, DTB alignment, and the env interface
+(clean, overlapping, missing `android_addr_r`, malformed values, `KEY=VALUE` and
+JSON file forms). A
 collected `iomem_root` kernel-code range can also be compared offline against the
 stored default and the stock offset; masked or missing ranges stay unknown, and a
 running kernel address may differ from initial placement because of relocation,
@@ -335,6 +374,44 @@ observation of stock startup is required before any board trial. The
 `uart2` fallback is checked against the compiled DTB by
 `scripts/build/diagnostic-console.sh` plus `tests/build/test_build_guards.sh`.
 
+### `kexec-load` utility (offline only)
+
+The diagnostic initramfs has no shell, no ADB and no kexec tool. A small
+`kexec-load` helper
+(`device/nexus/rk3566_x88pro/diagnostic/kexec-load.c`) can optionally be added
+by building the ramdisk with `NEXUS_RAMDISK_KEXEC=1`; the default build is
+unchanged, so the recorded `init` and `ramdisk.cpio.gz` hashes are preserved
+(verified on the VM: `0c7b08f2…` for `init`, `718edf93…` for
+`ramdisk.cpio.gz`).
+
+What it does: parses `--kernel`, `--initrd`, `--dtb`, `--cmdline` (plus
+`-e/--exec` and `--dry-run`), validates that each path is a regular file
+(`O_RDONLY|O_NOFOLLOW`), refuses files over 64 MiB and an empty kernel, then
+prints the `struct kexec_segment` array it *would* pass to the legacy
+`kexec_load(2)` syscall with `KEXEC_ARCH_AARCH64` (`183 << 16`). The segment
+checks mirror the kernel's `sanity_check_segment_list`: page-aligned `mem` and
+`memsz`, `bufsz <= memsz`, no overlapping destinations, at most 16 segments.
+
+What it deliberately does **NOT** do — and the header comment says so plainly:
+
+- It does not synthesise an arm64 **purgatory / relocation stream**. On this
+  arm64 tree the legacy `kexec_load` ABI is not "copy these files here and
+  jump": the kernel builds `image->head` from the segment destinations and
+  `arch/arm64/kernel/relocate_kernel.S` interprets it as an `IND_DESTINATION/
+  IND_SOURCE/IND_INDIRECTION/IND_DONE` table, then jumps to `image->start`
+  (which kexec-tools points into a purgatory linked at a known physical
+  address). Without that purgatory a raw `Image` plan is not a boot contract.
+- Consequently `-e/--exec` is refused by design; dry-run is the only action.
+- It does not guarantee memory placement, that the target kernel will boot, or
+  that this board's firmware/U-Boot will permit a second kernel.
+
+The ABI facts (struct layout, `__NR_kexec_load == 104`,
+`KEXEC_ARCH_AARCH64 == 183 << 16`, `KEXEC_DESTINATION_MEMORY_LIMIT == -1UL`,
+`KEXEC_CONTROL_PAGE_SIZE == 4096`, the segment sanity rules) were read from the
+pinned `kernel-hk-a14` (6.1.172) sources on the build VM. The parser and
+refusal paths are covered by `tests/build/test_kexec_load.py`, which compiles a
+host build with `-DKEXEC_LOAD_HOST` and needs no aarch64 toolchain.
+
 ### Symbol-presence sample (offline only)
 
 `llvm-nm` found `dw8250_probe` and `pl011_probe` and no definitions for the
@@ -373,10 +450,13 @@ different endpoints:
 
 1. The runtime value of `android_addr_r` (and a re-read of `kernel_addr_r`,
    `ramdisk_addr_r`, `fdt_addr_r`) from a U-Boot console or a passive serial log.
-2. A placement screen re-run against the *environment* hypothesis — not the v2
-   header and not the public-snapshot staging defaults. `check-boot-memory.py`
-   models the literal and reference hypotheses only; it does not yet model the
-   environment hypothesis.
+2. A placement screen run for the *environment* hypothesis — not the v2 header
+   and not the public-snapshot staging defaults — reporting `ENV PLACEMENT CLEAN`
+   (exit 0) for the exact artifact:
+   `python3 -I -B scripts/build/check-boot-memory.py <layout.img> --env-addr
+   android_addr_r=0x... [--env-addr ramdisk_addr_r=0x... --env-addr
+   fdt_addr_r=0x...]`. Until `android_addr_r` is known the screen exits 1
+   (**UNDETERMINED**) and makes no placement claim.
 3. `fastboot getvar all` output from this board's loader, proving a `boot`
    handler and a `download` transfer limit exist (**READ**).
 4. A pinned artifact set: `Image`, ramdisk, DTB, packed layout, each with
@@ -485,3 +565,7 @@ on this unit**:
   and no definitions for the sampled `mmc_blk_probe`, `mmc_add_host`,
   `register_blkdev`, `usb_register_driver`, `sock_register`, `pstore_register` or
   `watchdog_register_device`; symbol presence cannot show that a driver probed).
+- Whether a second kernel can be kexec'd at all: `kexec-load` only plans a
+  segment array and does not generate the arm64 purgatory/relocation stream that
+  a legacy `kexec_load` boot requires, so no kexec handoff has been attempted via
+  it and none is claimed.

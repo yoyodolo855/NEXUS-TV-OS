@@ -299,10 +299,12 @@ for a diagnostic image, clear of all of the above:
 `0x03000000`–`0x08000000` (bank 1 tail) or `0x0c000000`–`0x0e000000` (bank 2 early), and
 anything below `0x160000000` in bank 3 away from `0x179000000`. Re-verify on the host with
 `scripts/build/check-boot-memory.py` before any handoff; that checker already encodes the
-static reservations and fails a range that spans a bank hole. It models the literal
-(header) and reference (U-Boot default) hypotheses only, so it cannot clear a placement
-under the environment hypothesis that actually drives this board; see
-[RAM_BOOT_READINESS.md § What a handoff requires](RAM_BOOT_READINESS.md#what-a-handoff-requires).
+static reservations and fails a range that spans a bank hole. The placement that applies
+is the environment hypothesis, supplied with `--env-addr android_addr_r=… (and
+ramdisk_addr_r=…, fdt_addr_r=…)`; without `android_addr_r` the screen exits 1
+(UNDETERMINED), and the literal (header) and reference (U-Boot default) lines are
+comparison output only. See
+[RAM_BOOT_READINESS.md § Offline placement screen](RAM_BOOT_READINESS.md#offline-placement-screen).
 No relocation is authorized by this page.
 
 ## 3. Patch status for the repo DTS
@@ -393,8 +395,9 @@ review; see git log for commit):
 
 Still open:
 
-8. [ ] Resolve `scripts/build/check-boot-memory.py` BLOCKED status for the
-      candidate layout; no boot transfer without owner risk acceptance.
+8. [ ] Obtain `android_addr_r` and re-run `scripts/build/check-boot-memory.py`
+      with `--env-addr` for the candidate layout; without that value the screen
+      is UNDETERMINED. No boot transfer without owner risk acceptance.
 9. [ ] Establish a hardware handoff path (Route A requires a human operator
       with PC + USB cable; Route B is impossible on stock 4.19 because
       `CONFIG_KEXEC` is absent). Capture UART/pstore on the actual diagnostic
