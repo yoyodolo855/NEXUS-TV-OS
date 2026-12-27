@@ -454,3 +454,13 @@ reproducibility remains unverified.
   `VERDICT PASS: ENV PLACEMENT CLEAN`, with the artifact reproducing
   `e9c04e99…`. Nine harness cases cover it, and the policy now requires it for
   any verification that takes more than a few seconds.
+
+- **Success-token invariant audited and pinned.** Every build script echoes its
+  token last and runs under `set -euo pipefail`, so `run-verdict.sh` can trust it.
+  `tests/build/test_verdict_tokens.py` now enforces the invariant: one token per
+  script, no `set -e` missing, and the token must be the final statement. The
+  first version of the guard accepted a trailing `echo something_else` because it
+  only checked that the last line began with `echo`; verified in both directions
+  by appending an extra echo and by removing `set -e` (each fails) and restoring
+  (passes). `run-verdict.sh` is exempt: it publishes no token and must capture the
+  command's exit status.
