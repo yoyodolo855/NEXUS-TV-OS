@@ -85,6 +85,15 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `inspect.rs` | Host-only stdin adapter printing the four display flags |
 | `Android.bp` | Unregistered Soong candidate |
 
+## `tools/nexus-pstore/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Verdicts, exit codes and limits |
+| `src/main.rs` | Classifies a pstore capture: `DIAGNOSTIC_RAN`, `STOCK_RAN` or `UNDETERMINED`, plus tree tag, proof block, panic and pmsg state |
+| `src/tests.rs` | 12 tests: banner-without-PID1, empty capture, tree states, proof block ends, announced versus surprising panic, JSON, argument parsing |
+| `Cargo.toml`, `Cargo.lock` | Binary crate, no dependencies, edition 2021, MSRV 1.75 |
+
 ## `tools/nexus-artifact-guard/`
 
 | File | Purpose |

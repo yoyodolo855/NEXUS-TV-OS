@@ -406,6 +406,15 @@ Send me the `ls` output and the first 20 lines of the file:
 powershell -Command "Get-Content C:\nexus-evidence\console-ramoops-0 -TotalCount 20"
 ```
 
+If you prefer a one-line answer, the project ships a small classifier. It needs
+the binary, which I can build for you, or Rust 1.75+ to build it from
+`tools/nexus-pstore`:
+```cmd
+nexus-pstore --console C:\nexus-evidence\console-ramoops-0 --pmsg C:\nexus-evidence\pmsg-ramoops-0
+```
+It prints `VERDICT: DIAGNOSTIC_RAN`, `STOCK_RAN` or `UNDETERMINED` and the detail
+lines that matter, including which device tree the loader passed.
+
 ## 6.2 What NOT to test yet
 
 | Do not do | Why |

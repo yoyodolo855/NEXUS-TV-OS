@@ -503,3 +503,31 @@ reproducibility remains unverified.
   `original` + `loader`; `unpack_bootimg` shows
   `console=ttyFIQ0,1500000n8 … panic=5 reboot=panic_warm` and `fdtget` shows
   `fiq-debugger` `okay`, so command line and tree now agree.
+
+## 2026-12-27 first userspace component in Rust
+
+- **Toolchain.** The VM's apt is already broken by a pre-existing systemd
+  dependency conflict, and `--fix-broken` was not run because it would modify
+  system packages on a shared host. A user-space Rust 1.75.0 was installed
+  instead via rustup in `~/.cargo` and `~/.rustup`, with the `clippy` component.
+  Nothing system-wide changed.
+- **Kernel Rust assessed.** The pinned 6.1 tree does support it — `rust/` exists
+  and the resolved diagnostic config has `CONFIG_HAVE_RUST=y` — but `CONFIG_RUST`
+  is unset, no kernel Rust toolchain or bindgen is pinned, and the Mali, MPP and
+  RGA drivers are vendor C that reference kernel internals. Kernel Rust is
+  therefore deferred, not rejected.
+- **`tools/nexus-pstore`** is the first userspace component written in Rust. It
+  reads a pstore capture and prints one verdict: `DIAGNOSTIC_RAN`, `STOCK_RAN` or
+  `UNDETERMINED`, with exit codes 0/1/3, plus the tree tag, proof-block
+  completeness, panic state and pmsg state. A banner without the `PID=1` line is
+  `UNDETERMINED`, because the banner only shows how the tree was built; an empty
+  capture is `UNDETERMINED`, because absence is not evidence.
+- **Verified on the build host:** `cargo test --locked` 12 passed, `cargo clippy
+  --locked --all-targets -- -D warnings` clean, release binary 2,366,072 bytes
+  SHA-256 `4c00415cf1d96cb795d816155e62eeb806087ea14598c6e9617a8af6677193d6`.
+  End-to-end on a synthetic capture it printed `VERDICT: DIAGNOSTIC_RAN` exit 0,
+  and on an empty file `VERDICT: UNDETERMINED` exit 3. One test expectation was
+  wrong first (pmsg marker length 28 instead of 27) and was corrected; the code
+  was right.
+- **Decision D22:** new userspace components in Rust; vendor kernel drivers stay
+  C; firmware rewrite out of scope as disproportionate.
