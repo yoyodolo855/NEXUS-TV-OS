@@ -90,7 +90,9 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | File | Purpose |
 |---|---|
 | `README.md` | Verdicts, exit codes and limits |
-| `src/main.rs` | Classifies a pstore capture: `DIAGNOSTIC_RAN`, `STOCK_RAN` or `UNDETERMINED`, plus tree tag, proof block, panic and pmsg state |
+| `Android.bp` | Soong `rust_library` + `rust_binary` candidates (no AOSP tree here) |
+| `src/lib.rs` | Classifies a pstore capture: `DIAGNOSTIC_RAN`, `STOCK_RAN` or `UNDETERMINED`, plus tree tag, proof block, panic and pmsg state |
+| `src/main.rs` | Command-line wrapper: reads the files, maps the verdict to an exit status |
 | `src/tests.rs` | 12 tests: banner-without-PID1, empty capture, tree states, proof block ends, announced versus surprising panic, JSON, argument parsing |
 | `Cargo.toml`, `Cargo.lock` | Binary crate, no dependencies, edition 2021, MSRV 1.75 |
 

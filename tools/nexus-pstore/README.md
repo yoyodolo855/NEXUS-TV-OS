@@ -22,6 +22,41 @@ cargo build --locked --release
 `cargo fmt --check` and `cargo clippy --locked --all-targets -- -D warnings` pass
 on 1.75.0; CI runs both.
 
+## Build for ARM64 (Android or any aarch64 Linux)
+
+The classifier is a static binary with no C dependency, so it runs on the phone
+itself. Verified on the reference unit: aarch64, statically linked, no
+interpreter, verdicts and exit codes identical to the host.
+
+```sh
+rustup target add aarch64-unknown-linux-musl
+RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+  cargo build --release --target aarch64-unknown-linux-musl
+```
+
+The result is `target/aarch64-unknown-linux-musl/release/nexus-pstore`, ELF
+aarch64, static. Push it to `/data/local/tmp` and run it as any executable. No
+Android SDK, NDK, Soong or platform checkout is involved — this is a plain
+userspace binary, not a system service.
+
+## Inside an Android platform build
+
+`Android.bp` declares the module types Comprehensive Rust describes for platform
+integration:
+
+| Module | Purpose |
+|---|---|
+| `libnexus_pstore` (`rust_library`) | the classifier as a library, so a service can link it instead of spawning a process |
+| `nexus_pstore` (`rust_binary`) | the command-line wrapper |
+
+These are candidates for a platform checkout; this repository has no AOSP tree, so
+they are not built today. A `rust_test` module is deliberately not declared,
+because it would need a device and would look buildable without having been
+proven.
+
+For a *system service* (AIDL server, init.rc entry, SELinux policy) the platform
+checkout is required; that is what `docs/android/PLATFORM_BRINGUP.md` gates on.
+
 ## Use
 
 ```sh

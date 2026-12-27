@@ -6,6 +6,10 @@ rust-version = "1.75"
 license = "Apache-2.0"
 description = "Classify a pstore capture from the X88 Pro 20 diagnostic boot"
 
+[lib]
+name = "nexus_pstore"
+path = "src/lib.rs"
+
 [[bin]]
 name = "nexus-pstore"
 path = "src/main.rs"

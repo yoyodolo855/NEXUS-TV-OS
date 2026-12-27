@@ -540,3 +540,26 @@ reproducibility remains unverified.
   clippy clean, release build. The lesson is the same one this project keeps
   relearning: run the exact command set the gate runs, not the parts that happen
   to be installed.
+
+## 2026-12-27 Rust component cross-built and run on the ARM64 device
+
+- **Structure split for reuse.** `tools/nexus-pstore` is now `src/lib.rs` (the
+  classifier) plus a thin `src/main.rs` (CLI), so an Android service can link the
+  library instead of spawning a process. `Cargo.toml` declares both targets and
+  `Android.bp` adds Soong `rust_library` and `rust_binary` candidates following
+  Comprehensive Rust's module list. The Soong modules are not built here: this
+  repository has no AOSP tree.
+- **Static ARM64 build, no NDK.** With `aarch64-unknown-linux-musl`, `rust-lld`
+  and self-contained linking, the tool builds without any C toolchain:
+  2,638,480 bytes, ELF aarch64, static, no `INTERP` or `DYNAMIC`, SHA-256
+  `bf34a5f4ffb5070051813d9e60792833b086d0f815fbb409a7d65ffc251b92b2`.
+- **It runs on the unit.** Executed on the reference phone (aarch64, Android
+  kernel): a diagnostic capture returns `VERDICT: DIAGNOSTIC_RAN` exit 0 with
+  `tree: second` and `pmsg marker: yes`; a stock capture `STOCK_RAN` exit 1; an
+  empty capture `UNDETERMINED` exit 3; bad arguments exit 2; a missing file exit
+  2; `--json` carries every field. This is the first project component written in
+  Rust, cross-compiled for aarch64, exercised on ARM64 hardware.
+- Two mistakes of mine were caught in the process: the library still imported
+  `std::fs` and `ExitCode` that only the binary uses (clippy failed), and an
+  exit-code check that piped through `tail` reported `tail`'s status rather than
+  the tool's — re-measured without a pipeline.
