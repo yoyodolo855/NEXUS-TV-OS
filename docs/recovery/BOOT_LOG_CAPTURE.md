@@ -75,12 +75,15 @@ Records to grep for in `console-ramoops-0`:
 | `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC` | diagnostic init started |
 | `NEXUS_DIAG: PID=1 machine=... release=6.1.172-nexus-diagnostic` | diagnostic kernel and init |
 | `NEXUS_DIAG: IDLE` | init reached its idle loop |
-| `NEXUS_DIAG_PROOF_BEGIN` / `..._END` | effective-DTB proof block follows |
+| `NEXUS_DIAG_PROOF_BEGIN` | effective-DTB proof block begins |
+| `NEXUS_DIAG_PROOF_END` | proof block complete; both ends must be present |
 | `NEXUS_DIAG_FDT .../fdt size=` | size of the kernel's effective FDT |
 | `NEXUS_DIAG_DT .../compatible str=` | the **effective tree's** compatible strings |
 | `NEXUS_DIAG_DT .../name first8=` | root node name |
 | `NEXUS_DIAG_TREE present=<tag>` | which embedded DTB copy the loader passed (see below) |
 | `NEXUS_DIAG_RELEASE uname-r=... uname-v=` | exact kernel build |
+| `NEXUS_DIAG_PANIC_AFTER_IDLE` | bounded idle started; a reset follows |
+| `NEXUS_DIAG_TRIGGERING_PANIC` | the panic is being raised now |
 
 The pmsg channel carries one extra line, `NEXUS_DIAG_PMSG_MARKER_6_1`, which
 survives a warm reboot as `/sys/fs/pstore/pmsg-ramoops-0`.

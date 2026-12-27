@@ -249,12 +249,18 @@ absence of data.
 | `NEXUS_DIAG_RELEASE` | exact kernel build (`uname-r=`, `uname-v=`) |
 | `NEXUS_DIAG_FDT` | size of the kernel's effective FDT |
 | `NEXUS_DIAG_DT` | the **effective tree's** compatible strings and root node name |
+| `NEXUS_DIAG_TREE present=head` | the loader passed the header device tree |
+| `NEXUS_DIAG_TREE present=second` | the loader passed the resource-entry copy |
+| `NEXUS_DIAG_TREE present=absent` | the tree carries no marker, so it is not ours |
+| `NEXUS_DIAG_PANIC_AFTER_IDLE` | the bounded idle started; a reset follows |
+| `NEXUS_DIAG_TRIGGERING_PANIC` | the panic is being raised now |
 
 The banner `Linux version 6.1.172-nexus-diagnostic` identifies the release only;
 both profiles share it, so it cannot stand in for the markers above
-(**CONFIRMED**). `/proc` and `/sys` are not mounted by this init, so the DT and
-proof lines appear only if the environment already exposes them
-(**CONFIRMED** limit).
+(**CONFIRMED**). The init makes one read-only procfs mount, so `/proc/device-tree`
+is readable and the `NEXUS_DIAG_DT`/`_FDT`/`_TREE` lines should appear; `/sys` is
+not mounted, so `NEXUS_DIAG_FDT` reports the `/sys/firmware/fdt` size only when
+something else already exposed it (**CONFIRMED** limit).
 
 ### 6.2 Marker in `pmsg-ramoops-0`
 

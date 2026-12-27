@@ -365,3 +365,26 @@ reproducibility remains unverified.
   fallback were added, because the raw inventory contains the unit's serial.
   The collector also accepts a copy at `tools\\platform-tools\\adb.exe`; the guide
   now sets up both paths. Section numbering was corrected after the insertions.
+
+- **Documentation drift audit found three stale claims and closed them with a
+  guard.**
+  (1) `HARDWARE_HANDOFF_STEPS.md` said `smoke-packed.sh` "pins the old ramdisk
+  hash and therefore accepts only that pair" — false since the pin was updated to
+  `933e6276…`; it also described the ramdisk without the tree marker, the bounded
+  idle or the procfs mount.
+  (2) `LOADER_DECISION_TREE.md` stated "`/proc` and `/sys` are not mounted by this
+  init" — false for `/proc` since the marker work — and its marker table omitted
+  `NEXUS_DIAG_TREE`, `NEXUS_DIAG_PANIC_AFTER_IDLE` and
+  `NEXUS_DIAG_TRIGGERING_PANIC`, the three markers that decide what the attempt
+  actually did.
+  (3) `EVIDENCE_LOG.md` carried a dated statement that the init mounts nothing;
+  it is correct for that date and is now marked superseded rather than rewritten.
+- **New guard `tests/build/test_marker_docs.py`** extracts every marker from the
+  string literals in `diagnostic/init.c` and requires both recovery pages to list
+  each one. The first extraction attempt used a regex and silently lost every
+  literal after the first string containing `\n`, which is why it reported three
+  markers missing that were present; it now scans C strings character by
+  character and honours escapes. Verified in both directions: deleting a marker
+  row fails the test, restoring it passes.
+- `BOOT_LOG_CAPTURE.md` gained the two panic markers and spells out
+  `NEXUS_DIAG_PROOF_END` instead of abbreviating it as `..._END`.

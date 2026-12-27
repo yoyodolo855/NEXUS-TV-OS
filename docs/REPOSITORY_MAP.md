@@ -189,7 +189,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 
 | Directory | Suites | Covers |
 |---|---|---|
-| `tests/build/` | 17 files, 132 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two-copy tree marker (`test_tree_marker.py`), the two documentation guards (`test_repository_map.py`, `test_markdown_links.py`) |
+| `tests/build/` | 17 files, 132 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two-copy tree marker (`test_tree_marker.py`), the three documentation guards (`test_repository_map.py`, `test_markdown_links.py`, `test_marker_docs.py`) |
 | `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
 | `tests/recovery/` | 4 files, 33 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals), loader extraction (`test_extract_loader.py`: RKNS structure, digest pinning, refusal paths) |

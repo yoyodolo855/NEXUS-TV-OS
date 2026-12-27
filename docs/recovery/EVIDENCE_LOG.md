@@ -312,3 +312,9 @@ proof block bounds and release lines as timestamped printk records; DT/proof fil
 lines are absent under QEMU because the init mounts nothing.
 
 Class: CONFIRMED as host/QEMU artifacts; NOT TESTED on hardware.
+
+> **Superseded 2026-12-26.** The init was later given one read-only procfs mount
+> so the effective device tree could be identified, and it now logs
+> `NEXUS_DIAG_TREE`. The statement above describes the init as measured on this
+> date, not the current script. Current behaviour is recorded in
+> [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md).

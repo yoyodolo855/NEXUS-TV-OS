@@ -82,13 +82,17 @@ addresses `boot_android` uses rather than the stock fixture's
 | `work/diagpolicy.ssHA5HZ2/diag/arch/arm64/boot/Image`, 35,823,624 B | `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` |
 | `work/loader.SOlfW051/ram-kmsg/ramdisk.cpio.gz`, 264,482 B | `fe4687c11bb8daa829e1c4b3c1b43da29fc2a276acf1a2c6abc750c7741b3116` |
 
-The ramdisk is the current `scripts/build/build-diagnostic-ramdisk.sh` output
-(init with the `/dev/kmsg` mirror and the early/`PROOF_END` markers). The older
-fixture at `work/diagpolicy.ssHA5HZ2/ram/ramdisk.cpio.gz`
-(`fc795752…df33`, init `97c1cae5…8dc7`) was also packed under this profile; it
-boots in QEMU but prints only the two legacy `NEXUS_DIAG:` lines, so
-`smoke-qemu.sh` rejects it. `smoke-packed.sh` pins the old ramdisk hash and
-therefore accepts only that pair.
+The ramdisk is the current `scripts/build/build-diagnostic-ramdisk.sh` output:
+the `/dev/kmsg` mirror, the early and `PROOF_END` markers, the `NEXUS_DIAG_TREE`
+provenance line, the bounded idle that panics back to the normal boot path, and
+one read-only procfs mount. `smoke-packed.sh` pins this ramdisk
+(`933e6276…`), so it accepts only an artifact built from the current script.
+
+Two earlier fixtures are superseded and must not be used:
+`work/diagpolicy.ssHA5HZ2/ram/ramdisk.cpio.gz` (`fc795752…df33`, init
+`97c1cae5…8dc7`) prints only the two legacy `NEXUS_DIAG:` lines and
+`smoke-qemu.sh` rejects it; and any pack made before the `dtb_offset` fix, which
+declared the DTB at `0x10100000`.
 
 **Pack command** (from a checkout with `fdtput`, `dtc`, `cc` and `python3`):
 
