@@ -350,3 +350,18 @@ reproducibility remains unverified.
   error, with three tests covering the option, its missing value and the
   guidance. It is also now part of the documented verification sequence rather
   than an uninvoked script.
+
+- **Three more guide defects found by reading it as the operator would.** The
+  Windows guide assumed tools that a stock Windows 11 does not provide.
+  (1) `adb` was only reachable while inside `C:\\platform-tools`, because the
+  guide changed directory rather than the PATH — and `collect-inventory.ps1`
+  resolves `adb` with `Get-Command`, so the inventory step would have failed in
+  any fresh terminal. A one-time `setx PATH` step was added, with the
+  Environment Variables dialog as a fallback.
+  (2) The guide used a `<repo>` placeholder without saying how to obtain the
+  repository. A Download-ZIP route was added so Git is not required.
+  (3) It invoked `python` without noting that Windows does not ship it. A
+  `winget install` step and an explicit "skip this part, do not send raw files"
+  fallback were added, because the raw inventory contains the unit's serial.
+  The collector also accepts a copy at `tools\\platform-tools\\adb.exe`; the guide
+  now sets up both paths. Section numbering was corrected after the insertions.

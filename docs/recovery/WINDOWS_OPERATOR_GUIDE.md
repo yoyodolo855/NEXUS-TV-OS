@@ -34,21 +34,43 @@ questions. Part 6 is the actual boot attempt and needs its own decision.
 4. Move that whole folder to `C:\platform-tools` so the file path is
    `C:\platform-tools\adb.exe`.
 
-## 1.2 Open a terminal in that folder
+## 1.2 Make the tools available in every terminal
 
-1. Press **Win + R**, type `cmd`, press **Enter**. A black window opens.
+One-time step. Without it, `adb` only works while you are inside
+`C:\platform-tools`, and the inventory collector in Part 5.4 will not find it.
+
+1. Press **Win + R**, type `cmd`, press **Enter**.
 2. Type this and press Enter:
    ```
-   cd C:\platform-tools
+   setx PATH "%PATH%;C:\platform-tools"
    ```
-3. Type this and press Enter:
+   You should see `SUCCESS: Specified value was saved.`
+3. **Close the black window and open a new one** (Win + R, `cmd`). This matters:
+   an already-open window keeps the old setting.
+4. Check it in the **new** window:
    ```
    adb version
    ```
-   You should see a line like `Android Debug Bridge version 1.0.41`.
-   If you get "not recognized", the folder path is wrong — go back to 1.1.
+   Expect a line like `Android Debug Bridge version 1.0.41`.
 
-## 1.3 Confirm USB driver works (only needed for fastboot)
+If `setx` fails because the command line is too long, use this instead:
+1. Press **Win**, type `environment`, choose **Edit the system environment variables**.
+2. Click **Environment Variables…**, select **Path** under *User variables*, click **Edit**.
+3. Click **New**, type `C:\platform-tools`, click OK on all three dialogs.
+4. Open a new terminal and check `adb version` again.
+
+## 1.3 Give the inventory collector a fallback copy
+
+The Part 5.4 script looks for `adb` on PATH first and then for a copy inside the
+repository. Doing both makes that step reliable. Only needed if you intend to run
+Part 5.4:
+
+1. Open `C:\` in File Explorer, copy the whole `platform-tools` folder.
+2. Inside your extracted repository (Part 1.6), open the `tools` folder and paste
+   it there, so the file path is
+   `...\NEXUS-TV-OS-...\tools\platform-tools\adb.exe`.
+
+## 1.4 Confirm USB driver works (only needed for fastboot)
 
 Windows usually finds the device itself. If `fastboot devices` (Part 2) prints
 nothing while the box is in fastboot, install the Google USB Driver:
@@ -58,13 +80,55 @@ nothing while the box is in fastboot, install the Google USB Driver:
 3. Right-click the extracted `android_winusb.inf` → **Install**.
 4. Retry the step that failed.
 
-## 1.4 A place to save output
+## 1.5 A place to save output
 
 Create a folder for the evidence:
 ```
 mkdir C:\nexus-evidence
 ```
 Every command below that produces output also tells you to save it there.
+
+## 1.6 Only needed for the inventory step (Part 5.4): get the repository
+
+Part 5.4 uses scripts from this project. You do **not** need Git.
+
+1. Open `https://github.com/yoyodolo855/NEXUS-TV-OS` in a browser.
+2. Click the green **Code** button, then **Download ZIP**.
+3. Right-click the downloaded file → **Extract All** → extract to `C:\nexus-repo`.
+4. You should now have a folder like `C:\nexus-repo\NEXUS-TV-OS-feature-phase4-host`
+   inside it. The exact name does not matter; you will use its path in Part 5.4.
+
+If you prefer Git and have it installed:
+```
+cd C:\
+git clone -b feature/phase4-host https://github.com/yoyodolo855/NEXUS-TV-OS.git nexus-repo
+```
+
+## 1.7 Only needed for the inventory summary: Python 3
+
+Windows 11 does **not** include Python. Part 5.4 needs it to reduce the
+inventory to a summary that is safe to send. Install it once:
+
+1. Press **Win + R**, type `cmd`, press Enter.
+2. Type this and press Enter:
+   ```
+   winget install --id Python.Python.3.12 -e
+   ```
+3. Close the black window and open a **new** one (Win + R, `cmd`). The new
+   window is needed so it sees the newly installed program.
+4. Check it:
+   ```
+   python --version
+   ```
+   Expect something like `Python 3.12.x`. If it says "not recognized", the new
+   window was not opened — close and reopen the terminal.
+
+If `winget` is unavailable, download from `https://www.python.org/downloads/windows/`,
+run the installer, and **tick "Add python.exe to PATH"** on the first screen.
+
+If you cannot install Python, skip Part 5.4 and tell me: the raw inventory files
+contain the box's serial number, so they must not be sent as they are, and I will
+give you a different way to do that one step.
 
 ---
 
@@ -289,24 +353,31 @@ Send me `hashes.txt`. Expected values (recorded 2026-12-26):
 
 ## 5.4 The inventory collector (yes, run it)
 
-It is read-only and it collects everything a hardware survey needs. From a
-folder where you have this repository:
+It is read-only and it collects everything a hardware survey needs.
 
+First find out the exact folder you extracted in Part 1.6. In the terminal:
 ```cmd
-cd C:\nexus-evidence
-powershell -ExecutionPolicy Bypass -File <repo>\scripts\host\collect-inventory.ps1 -Serial 192.168.1.173:5555 -Out C:\nexus-evidence\inventory
+dir C:\nexus-repo
 ```
+You will see one folder name, for example `NEXUS-TV-OS-feature-phase4-host`.
+Use that name wherever `REPO` appears below.
 
-If that fails, the Linux shell version works from Git Bash:
-```bash
-bash <repo>/scripts/host/collect-inventory.sh --serial 192.168.1.173:5555 --out /c/nexus-evidence/inventory
-```
-Send me the folder name it prints. **Do not send the raw files** — they can
-contain the serial number. The summariser reduces them:
+Run the collector:
 ```cmd
-python <repo>\scripts\host\summarize-inventory.py C:\nexus-evidence\inventory\<the-folder-it-made>
+powershell -ExecutionPolicy Bypass -File "C:\nexus-repo\REPO\scripts\host\collect-inventory.ps1" -Serial 192.168.1.173:5555 -Out C:\nexus-evidence\inventory
 ```
-Send me **only** that summary.
+It prints a folder name when it finishes. Note it; it looks like
+`C:\nexus-evidence\inventory\2026-12-27-xxxx`.
+
+**Do not send the raw files** — they can contain the serial number. Reduce them
+to a safe summary instead (needs Python from Part 1.7):
+```cmd
+python "C:\nexus-repo\REPO\scripts\host\summarize-inventory.py" C:\nexus-evidence\inventory\THE-FOLDER-NAME
+```
+Replace `THE-FOLDER-NAME` with the one the collector printed.
+
+Send me **only** that summary. If Python is not available, skip this part and say
+so — do not send the raw files.
 
 ---
 
