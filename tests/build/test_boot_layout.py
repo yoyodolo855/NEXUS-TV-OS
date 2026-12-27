@@ -8,7 +8,7 @@ import struct
 import tempfile
 import unittest
 
-CMDLINE = b'rdinit=/init panic=5 reboot=panic_warm'
+CMDLINE = b'console=ttyFIQ0,1500000n8 rdinit=/init panic=5 reboot=panic_warm'
 verify = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-boot-layout.py'))['verify']
 memory = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/check-boot-memory.py'))
 loader = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/build/verify-loader-placement.py'))

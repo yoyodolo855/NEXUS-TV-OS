@@ -13,7 +13,8 @@ cd "$out"
 echo "ffc5c236f742b6f22a27e6c522f8d6571f5dd4f02d95f3ed4fffabb86b29afac  $kernel/scripts/mkbootimg" | sha256sum -c -
 echo "a44445f675d446809a5ac582056080d5bf1c1f52c1a3a9b7739a759c3c7a19cc  $kernel/scripts/resource_tool.c" | sha256sum -c -
 bash "$root/scripts/build/build-nexus-dtb.sh" "$kernel" dt >dt.log 2>&1
-case ${5:-original} in
+console_profile=${5:-original}
+case $console_profile in
   original) src=dt/rk3566-nexus-x88pro.dtb ;;
   uart2) src=console.dtb
     bash "$root/scripts/build/diagnostic-console.sh" dt/rk3566-nexus-x88pro.dtb "$src" ;;
@@ -98,7 +99,15 @@ fi
 # (docs/recovery/BOOT_LOG_CAPTURE.md). `panic=5` bounds the wait; `rdinit=/init`
 # starts the diagnostic init; the console lines let the loader's own output and
 # the init's markers appear on UART2 / FIQ.
-DIAG_CMDLINE=${NEXUS_DIAG_CMDLINE:-'console=ttyFIQ0,1500000n8 earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm'}
+# The console= token must name the device the chosen tree enables. The original
+# profile keeps the live ttyFIQ0 FIQ console; the uart2 fallback disables the FIQ
+# debugger and enables /serial@fe660000, which is ttyS2 at 1,500,000 baud. Naming
+# ttyFIQ0 in a uart2 pack would point printk at a device that tree removes.
+case $console_profile in
+  original) console_token='console=ttyFIQ0,1500000n8' ;;
+  uart2)    console_token='console=ttyS2,1500000n8' ;;
+esac
+DIAG_CMDLINE=${NEXUS_DIAG_CMDLINE:-"$console_token earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm"}
 python3 -I -B "$kernel/scripts/mkbootimg" --kernel "$image" --ramdisk "$ram" \
   --second resource.img --dtb rk-kernel.dtb --board NEXUS-LAB --cmdline "$DIAG_CMDLINE" \
   --header_version 2 --pagesize 2048 "${addresses[@]}" --output layout.img

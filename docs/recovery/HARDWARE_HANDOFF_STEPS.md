@@ -99,7 +99,7 @@ declared the DTB at `0x10100000`.
 ```bash
 bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
   "$HOME/nexus/work/diagpolicy.ssHA5HZ2/diag/arch/arm64/boot/Image" \
-  "$RAMDISK" "$HOME/nexus/work/loader-new" uart2 loader
+  "$RAMDISK" "$HOME/nexus/work/loader-new" original loader
 ```
 
 **mkbootimg arguments** used by the `loader` profile, with the pinned
@@ -121,14 +121,14 @@ bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
 | second | `0x01900000`, 159,744 B |
 | tags | `0x00a00100` |
 | dtb | `0x0a100000`, 158,571 B |
-| command line | `console=ttyFIQ0,1500000n8 earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm` |
+| command line | `console=ttyFIQ0,1500000n8 earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm` (`fiq-debugger` status `okay`) |
 | header size / recovery dtbo | 1660 / absent |
 
-**Artifact (final, rebuilt and verified 2026-12-26):** `layout.img`,
+**Artifact (final, rebuilt and verified 2026-12-27):** `layout.img`,
 36,413,440 bytes, SHA-256
-`e9c04e99f76866f120d081daaac50c15f715b080ff64539f399dccb5d1b8b68d`, packed
-from the diagnostic Image and the current diagnostic ramdisk with the `uart2`
-console profile and the `loader` placement.
+`e220db6eb8f807df5e27982a20f87188eaf5e799dc5627690a5f9625ffaa35be`, packed
+from the diagnostic Image and the current diagnostic ramdisk with the `original`
+console profile (the live `ttyFIQ0` FIQ console) and the `loader` placement.
 
 | Input | SHA-256 | Size |
 |---|---|---|
@@ -143,6 +143,14 @@ with `--env-addr android_addr_r=0x00a00000 --env-addr ramdisk_addr_r=0x0a200000
 payloads and reaches PID 1 in QEMU. Decoded with `unpack_bootimg`: kernel
 `0x00a00000` / ramdisk `0x0a200000` / second `0x01900000` / tags `0x00a00100` /
 dtb `0x0a100000`.
+
+**The console token must match the tree.** The `original` profile keeps the
+`ttyFIQ0` FIQ console that the unit actually uses, and its packed command line
+names `console=ttyFIQ0`. The `uart2` profile is a fallback: it disables
+`fiq-debugger`, enables `/serial@fe660000` and names `console=ttyS2,1500000n8`,
+so a `uart2` pack carrying `console=ttyFIQ0` would point printk at a device that
+tree removes. `boot-layout-lab.sh` now derives the token from the chosen profile,
+and the verifier requires a `console=` token to be present.
 
 **Rebuild and confirm the recorded values before any attempt.** On a build host
 that has only `scripts/` and `device/`, point the guard at the document:

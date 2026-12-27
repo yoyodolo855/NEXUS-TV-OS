@@ -482,3 +482,24 @@ reproducibility remains unverified.
   7,887,496 kB exceeds the managed total by 2,097,152 kB, the size of the >4 GiB
   bank, so that bank is counted twice. Values remain wrong; the cause is no
   longer unknown.
+
+## 2026-12-27 the handoff artifact had contradictory console settings
+
+- **Found by checking the artifact against the tree it carries.** The recorded
+  handoff artifact was packed with the `uart2` console profile, which disables
+  `fiq-debugger` and enables `/serial@fe660000`, yet its command line named
+  `console=ttyFIQ0`. With the FIQ debugger disabled, that name refers to a device
+  the tree removes, so printk had no live console at all. Only the pstore console
+  would have captured anything.
+- **Which profile is correct.** The unit's live `/chosen` bootargs use
+  `console=ttyFIQ0` and its tree has `fiq-debugger` `okay`, and the diagnostic
+  kernel enables `CONFIG_FIQ_DEBUGGER`. The `original` profile therefore matches
+  the hardware; `uart2` is the fallback for a board whose FIQ path fails.
+- **Fix.** `boot-layout-lab.sh` now derives the `console=` token from the chosen
+  profile (`ttyFIQ0` for `original`, `ttyS2,1500000n8` for `uart2`), and
+  `verify-boot-layout.py` requires a `console=` token to be present.
+- **Rebuilt.** `layout.img` 36,413,440 bytes, SHA-256
+  `e220db6eb8f807df5e27982a20f87188eaf5e799dc5627690a5f9625ffaa35be`, packed
+  `original` + `loader`; `unpack_bootimg` shows
+  `console=ttyFIQ0,1500000n8 … panic=5 reboot=panic_warm` and `fdtget` shows
+  `fiq-debugger` `okay`, so command line and tree now agree.

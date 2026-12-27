@@ -35,7 +35,7 @@ def require(condition, message):
 
 # Tokens the diagnostic command line must carry. `reboot=panic_warm` keeps the
 # panic reset warm so the pstore record survives; see BOOT_LOG_CAPTURE.md.
-REQUIRED_CMDLINE = ('rdinit=/init', 'panic=', 'reboot=panic_warm')
+REQUIRED_CMDLINE = ('console=', 'rdinit=/init', 'panic=', 'reboot=panic_warm')
 
 
 def _cmdline(image):
