@@ -82,6 +82,13 @@ Records to grep for in `console-ramoops-0`:
 | `NEXUS_DIAG_DT .../name first8=` | root node name |
 | `NEXUS_DIAG_TREE present=<tag>` | which embedded DTB copy the loader passed (see below) |
 | `NEXUS_DIAG_RELEASE uname-r=... uname-v=` | exact kernel build |
+| `NEXUS_DIAG_PMSG node-created dev=M:m` | the pmsg device node was created from sysfs |
+| `NEXUS_DIAG_PMSG marker-written` | the pmsg marker was written; it should survive a warm reboot |
+| `NEXUS_DIAG_PMSG marker-skipped` | the node exists but the open failed |
+| `NEXUS_DIAG_PMSG no-sysfs-device` | ramoops registered no pmsg0, or sysfs is not mounted |
+| `NEXUS_DIAG_PMSG empty-sysfs-device` | the sysfs dev file was empty |
+| `NEXUS_DIAG_PMSG unparsable-dev` | the sysfs dev string was not major:minor |
+| `NEXUS_DIAG_PMSG mknod-failed` | the node could not be created |
 | `NEXUS_DIAG_PANIC_AFTER_IDLE` | bounded idle started; a reset follows |
 | `NEXUS_DIAG_TRIGGERING_PANIC` | the panic is being raised now |
 
@@ -148,16 +155,26 @@ Under the QEMU smoke there is no device tree marker (QEMU supplies its own
 `virt` tree), so the line reads `present=absent` there; the smoke only checks
 that `/init` reaches PID 1 and idle.
 
-**Isolation note.** The single read-only procfs mount is the only filesystem
-change the diagnostic init makes. It grants no write, no device node access and
-no network. A stricter profile that must keep `/proc` unmounted can rebuild with
-`-DNEXUS_DIAG_NO_MOUNT` to skip it, in which case the marker reads
-`present=absent`/`unreadable` and the "which tree" question stays open.
+**Isolation note.** The diagnostic init mounts **procfs and sysfs, both
+read-only** (`MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC`). Both are required: the
+kernel creates `/proc/device-tree` as a symlink to
+`/sys/firmware/devicetree/base` (`drivers/of/base.c`), so mounting procfs alone
+left a dangling link and every device-tree line read as absent even when the
+property was present. With both mounted, `present=absent` genuinely means the
+tree carries no marker. QEMU confirms it: the log now shows
+`NEXUS_DIAG_FDT /sys/firmware/fdt size=1048576` and
+`NEXUS_DIAG_DT /proc/device-tree/compatible str=linux,dummy-virt`.
+No block device is reachable (`CONFIG_MMC_BLOCK` off), nothing is written, and
+`-DNEXUS_DIAG_NO_MOUNT` skips both if a stricter profile requires it.
 
-**Limits.** `/dev/pmsg0` has a dynamic major, so the ramdisk deliberately does
-not create a static node; it exists only when devtmpfs and a live ramoops
-backend are present. `/sys` is not mounted, so the `/sys/firmware/fdt` size line
-is best-effort. None of this proves the loader honoured any address.
+**`/dev/pmsg0`.** It carries a dynamic major, and the kernel does not automount
+devtmpfs for an initramfs boot (`drivers/base/Kconfig`: "does not affect
+initramfs based booting"), so no static node can exist. The init now reads the
+major from `/sys/class/pmsg/pmsg0/dev`, creates the node and logs the outcome;
+before this change the pmsg marker could never be written on hardware. QEMU with
+a ramoops backend shows `NEXUS_DIAG_PMSG node-created dev=253:0` then
+`NEXUS_DIAG_PMSG marker-written`. None of this proves the loader honoured any
+address.
 
 ### Wired logging limits (6.1)
 

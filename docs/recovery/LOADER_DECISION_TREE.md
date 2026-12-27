@@ -252,6 +252,13 @@ absence of data.
 | `NEXUS_DIAG_TREE present=head` | the loader passed the header device tree |
 | `NEXUS_DIAG_TREE present=second` | the loader passed the resource-entry copy |
 | `NEXUS_DIAG_TREE present=absent` | the tree carries no marker, so it is not ours |
+| `NEXUS_DIAG_PMSG node-created dev=M:m` | the pmsg device node was created from sysfs |
+| `NEXUS_DIAG_PMSG marker-written` | the pmsg marker was written; it should survive a warm reboot |
+| `NEXUS_DIAG_PMSG marker-skipped` | the node exists but the open failed |
+| `NEXUS_DIAG_PMSG no-sysfs-device` | ramoops registered no pmsg0, or sysfs is not mounted |
+| `NEXUS_DIAG_PMSG empty-sysfs-device` | the sysfs dev file was empty |
+| `NEXUS_DIAG_PMSG unparsable-dev` | the sysfs dev string was not major:minor |
+| `NEXUS_DIAG_PMSG mknod-failed` | the node could not be created |
 | `NEXUS_DIAG_PANIC_AFTER_IDLE` | the bounded idle started; a reset follows |
 | `NEXUS_DIAG_TRIGGERING_PANIC` | the panic is being raised now |
 

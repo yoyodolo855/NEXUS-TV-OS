@@ -388,3 +388,29 @@ reproducibility remains unverified.
   row fails the test, restoring it passes.
 - `BOOT_LOG_CAPTURE.md` gained the two panic markers and spells out
   `NEXUS_DIAG_PROOF_END` instead of abbreviating it as `..._END`.
+
+## 2026-12-27 two defects that made the diagnostic markers unreadable
+
+- **`/proc/device-tree` never resolved.** The kernel creates it as a symlink to
+  `/sys/firmware/devicetree/base` (`drivers/of/base.c`). The init mounted procfs
+  only, so the link dangled and every device-tree line read as absent even when
+  the property was present. The tree-provenance marker therefore could not do its
+  job: `present=absent` conflated "no marker" with "could not read". The init now
+  also mounts sysfs read-only (`MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC`).
+  Verified in QEMU: the log now carries
+  `NEXUS_DIAG_FDT /sys/firmware/fdt size=1048576` and
+  `NEXUS_DIAG_DT /proc/device-tree/compatible str=linux,dummy-virt`, which were
+  absent before.
+- **`/dev/pmsg0` could never exist.** It has a dynamic major and no static node
+  is possible, and the kernel does not automount devtmpfs for an initramfs boot
+  (`drivers/base/Kconfig`: "does not affect initramfs based booting"). The pmsg
+  marker was unreachable on hardware. The init now reads
+  `/sys/class/pmsg/pmsg0/dev`, creates the node with `mknod`, and logs the
+  outcome. Verified in QEMU against a ramoops backend passed on the command line:
+  `NEXUS_DIAG_PMSG node-created dev=253:0` then `NEXUS_DIAG_PMSG marker-written`.
+- Seven `NEXUS_DIAG_PMSG` state markers make that path visible; both recovery
+  marker tables list them and the guard enforces it.
+- Rebuilt artifacts: ramdisk
+  `f9e4aaa640dac63a59e4b11ccb9461f78477cf9972d0ce491ca18df18f1e4df8`, layout
+  `e9c04e99f76866f120d081daaac50c15f715b080ff64539f399dccb5d1b8b68d`
+  (36,413,440 bytes), `LAYOUT_ONLY_DONE`, `ENV PLACEMENT CLEAN`.

@@ -86,7 +86,7 @@ The ramdisk is the current `scripts/build/build-diagnostic-ramdisk.sh` output:
 the `/dev/kmsg` mirror, the early and `PROOF_END` markers, the `NEXUS_DIAG_TREE`
 provenance line, the bounded idle that panics back to the normal boot path, and
 one read-only procfs mount. `smoke-packed.sh` pins this ramdisk
-(`933e6276…`), so it accepts only an artifact built from the current script.
+(`f9e4aaa6…`), so it accepts only an artifact built from the current script.
 
 Two earlier fixtures are superseded and must not be used:
 `work/diagpolicy.ssHA5HZ2/ram/ramdisk.cpio.gz` (`fc795752…df33`, init
@@ -126,14 +126,14 @@ bash scripts/build/boot-layout-lab.sh "$HOME/nexus/kernel-hk-a14" \
 
 **Artifact (final, rebuilt and verified 2026-12-26):** `layout.img`,
 36,413,440 bytes, SHA-256
-`a0af536dd8d8d55b1ea62ccd404c848f319d04a8d85a663224830ffa491193e4`, packed
+`e9c04e99f76866f120d081daaac50c15f715b080ff64539f399dccb5d1b8b68d`, packed
 from the diagnostic Image and the current diagnostic ramdisk with the `uart2`
 console profile and the `loader` placement.
 
 | Input | SHA-256 | Size |
 |---|---|---|
 | diagnostic `Image` | `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` | 35,823,624 B |
-| diagnostic `ramdisk.cpio.gz` | `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c` | 264,653 B |
+| diagnostic `ramdisk.cpio.gz` | `f9e4aaa640dac63a59e4b11ccb9461f78477cf9972d0ce491ca18df18f1e4df8` | 264,653 B |
 | `init` inside it | `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8` | — |
 
 Verification sequence, all passing: `boot-layout-lab.sh` prints
@@ -154,7 +154,7 @@ python3 scripts/build/check_handoff_artifact.py <layout.img> \
 
 It exits 0 only when the size and SHA-256 match the record above, 1 on any
 mismatch, and 2 when the document or file cannot be read. A rebuild that does not
-reproduce `a0af536d…` means either this page or the build is wrong; do not proceed
+reproduce `e9c04e99…` means either this page or the build is wrong; do not proceed
 until that is resolved.
 
 Superseded artifacts from earlier in the same day (do not use): the

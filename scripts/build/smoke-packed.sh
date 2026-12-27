@@ -11,7 +11,7 @@ out=${5:?fresh output path}
 bash "$root/scripts/build/check-kernel-tree.sh" "$kernel"
 # Only execute the reviewed diagnostic ramdisk. Comparing to a caller-provided
 # file alone cannot distinguish an unrelated init from our console probe.
-echo "933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c  $ram" | sha256sum -c -
+echo "f9e4aaa640dac63a59e4b11ccb9461f78477cf9972d0ce491ca18df18f1e4df8  $ram" | sha256sum -c -
 echo "a9d260978a63bd06a24b6347e7dee8a28ff96639793caea15dff6aa491316308  $kernel/scripts/unpack_bootimg" | sha256sum -c -
 mkdir -- "$out"
 cd "$out"

@@ -23,6 +23,7 @@
 #include <string.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 
@@ -233,6 +234,66 @@ static void log_tag(const char *lab, const char *path)
     kmsg_line(l);
 }
 
+// Create /dev/pmsg0 from the major:minor sysfs reports for the device.
+//
+// pstore registers pmsg0 with a dynamic major, so no static node can be built
+// into the ramdisk, and an initramfs boot never gets devtmpfs automounted. After
+// sysfs is mounted, /sys/class/pmsg/pmsg0/dev holds "major:minor"; parsing it and
+// calling mknod is the only way the pmsg marker can be written. Any failure
+// leaves the node absent and the marker skipped, never fatal.
+#define PMSG_DEV "/sys/class/pmsg/pmsg0/dev"
+#ifndef NEXUS_DIAG_NO_MOUNT
+static void make_pmsg_node(void)
+{
+    char buf[32];
+    ssize_t n;
+    int fd; 
+    unsigned long major = 0, minor = 0;
+    int seen_colon = 0;
+    ssize_t i;
+
+    fd = open(PMSG_DEV, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) {
+        kmsg_line("NEXUS_DIAG_PMSG no-sysfs-device");
+        return;
+    }
+    n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (n <= 0) {
+        kmsg_line("NEXUS_DIAG_PMSG empty-sysfs-device");
+        return;
+    }
+    buf[n] = '\0';
+    for (i = 0; i < n; i++) {
+        if (buf[i] == ':') {
+            seen_colon = 1;
+            continue;
+        }
+        if (buf[i] < '0' || buf[i] > '9')
+            break;
+        if (seen_colon)
+            minor = minor * 10 + (unsigned long)(buf[i] - '0');
+        else
+            major = major * 10 + (unsigned long)(buf[i] - '0');
+    }
+    if (!seen_colon || major > 0xfff || minor > 0xfffff) {
+        kmsg_line("NEXUS_DIAG_PMSG unparsable-dev");
+        return;
+    }
+    if (mknod(PMSG, S_IFCHR | 0600, makedev((unsigned)major, (unsigned)minor)) == 0) {
+        char l[64];
+        size_t o = put_str(l, sizeof l, 0, "NEXUS_DIAG_PMSG node-created dev=");
+        o = put_ll(l, sizeof l, o, (long long)major);
+        o = put_str(l, sizeof l, o, ":");
+        o = put_ll(l, sizeof l, o, (long long)minor);
+        l[o] = '\0';
+        kmsg_line(l);
+    } else {
+        kmsg_line("NEXUS_DIAG_PMSG mknod-failed");
+    }
+}
+#endif /* NEXUS_DIAG_NO_MOUNT */
+
 int main(void)
 {
     struct utsname name;
@@ -261,16 +322,24 @@ int main(void)
     }
     say("NEXUS_DIAG: IDLE");
 
-    // 3) Best-effort effective-DTB proof. The device tree is only readable
-    //    through /proc/device-tree, so mount procfs read-only over the empty
-    //    /proc the ramdisk creates. That is the only mount this init makes:
-    //    MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC, no storage, nothing written.
-    //    On an environment that already mounted /proc the call fails with EBUSY
-    //    and the existing tree is used. A build with -DNEXUS_DIAG_NO_MOUNT
-    //    skips it, leaving the marker unreadable if /proc was not already up.
+    // 3) Best-effort effective-DTB proof.
+    //
+    //    /proc/device-tree is not a real directory: drivers/of/base.c creates it
+    //    as a symlink to /sys/firmware/devicetree/base. Mounting procfs alone
+    //    therefore leaves a dangling symlink and every device-tree line reads as
+    //    absent even when the property is present. sysfs must be mounted too.
+    //
+    //    Both mounts are read-only virtual filesystems:
+    //    MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC. No block device is reachable
+    //    (CONFIG_MMC_BLOCK is off), nothing is written, and an already-mounted
+    //    filesystem makes the call fail with EBUSY and is then reused.
+    //    -DNEXUS_DIAG_NO_MOUNT skips both.
 #ifndef NEXUS_DIAG_NO_MOUNT
     mount("proc", "/proc", "proc",
           MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL);
+    mount("sysfs", "/sys", "sysfs",
+          MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, NULL);
+    make_pmsg_node();
 #endif
     kmsg_line("NEXUS_DIAG_PROOF_BEGIN");
     if (uname(&name) == 0) {
@@ -295,8 +364,16 @@ int main(void)
     kmsg_line("NEXUS_DIAG_PROOF_END");
 
     // 4) One pmsg record that survives a warm reboot into pstore.
+    //    /dev/pmsg0 has a dynamic major and no static node exists, and the kernel
+    //    does not automount devtmpfs for an initramfs boot (drivers/base/Kconfig:
+    //    "does not affect initramfs based booting"). make_pmsg_node() creates it
+    //    from the major sysfs reports, so this succeeds on a board with a live
+    //    ramoops backend and is skipped elsewhere.
     p = open(PMSG, O_WRONLY | O_CLOEXEC);
+    if (p < 0)
+        kmsg_line("NEXUS_DIAG_PMSG marker-skipped");
     if (p >= 0) {
+        kmsg_line("NEXUS_DIAG_PMSG marker-written");
         wr_str(p, "NEXUS_DIAG_PMSG_MARKER_6_1\n");
         close(p);
     }

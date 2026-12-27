@@ -402,7 +402,8 @@ files. Current default-build digests are given in the note below.
 > and matching the QEMU run: `init`
 > `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8`,
 > `ramdisk.cpio.gz`
-> `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. The
+> `933e6276…` and later. The current ramdisk is `f9e4aaa6…` after the runtime
+> `/dev/pmsg0` node creation. The
 > `smoke-packed.sh` pin was updated to match. The earlier digests remain in the
 > build ledger as history.
 
