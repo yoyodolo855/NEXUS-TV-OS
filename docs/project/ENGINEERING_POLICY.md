@@ -166,3 +166,27 @@ Rules:
 4. If a broken commit reaches the branch, restore the last working revision of the
    specific file rather than reverting the commit, and record what was restored
    and why.
+
+## Reading a verification result
+
+A long build prints hundreds of lines. Twice this project reported a failing gate
+as passing because the output was read only far enough to see the expected
+markers, without reading the verdict line.
+
+Rules:
+
+1. Run any verification that takes more than a few seconds through
+   `scripts/build/run-verdict.sh`, naming the exact token the command prints on
+   success, for example:
+   ```bash
+   bash scripts/build/run-verdict.sh --pass LAYOUT_ONLY_DONE -- \
+     bash scripts/build/boot-layout-lab.sh ...
+   ```
+   It prints one line, `VERDICT PASS: <token>` or `VERDICT FAIL: <reason>`, and
+   fails when the token is absent, repeated, or accompanied by a forbidden token
+   or a non-zero exit. No other output reaches the caller.
+2. When a script is run directly, quote the verdict line in the report, not a
+   summary of the surrounding output. "I saw the markers" is not a result.
+3. A wrapper that cannot fail is worthless: `tests/build/test_run_verdict.sh`
+   covers pass, absent, repeated, forbidden, non-zero-exit and usage paths, and
+   the cases are checked by breaking the rule as well as obeying it.

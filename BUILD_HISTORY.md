@@ -431,3 +431,26 @@ reproducibility remains unverified.
   `TMPFS`, `PANIC_TIMEOUT=5` are all set; `/sys/firmware/fdt` is created by
   `of_fdt_raw_init()` under `CONFIG_SYSFS`, which QEMU confirms by reporting its
   size. `MAGIC_SYSRQ` stays off as intended.
+
+## 2026-12-27 Blood language evaluated; its mechanism adopted
+
+- **Blood (`anomalyco/blood`, MIT, v0.0.25) was installed and exercised on the build
+  VM**, not judged from its README. The VM meets every documented requirement
+  (x86-64, glibc 2.39, clang 18.1.3, Xeon 8160 with AVX2). `blood new`, `blood
+  test` and `blood build` worked: 2.0 s for the first build-and-test cycle and
+  0.016 s for the incremental re-run with `cached=1`.
+- **Not adopted.** It is pre-alpha with no back-compatibility and unaudited
+  cryptography, while this project's artifact guard is security-relevant; CI runs
+  on a GitHub runner with no Blood toolchain, so every job would gain an install
+  step; and the genuinely slow paths here are kernel compiles and VM round-trips,
+  which no compiler accelerates. Recorded as decision D21 so the evaluation is
+  not repeated.
+- **What was adopted is the mechanism that matters.** Two failed gates were
+  reported as passing because output was read only far enough to see the expected
+  markers. `scripts/build/run-verdict.sh` now runs a verification and prints one
+  line, failing when the pass token is absent, repeated, forbidden or accompanied
+  by a non-zero exit. Verified on the real build host:
+  `VERDICT PASS: RAMDISK_DONE`, `VERDICT PASS: LAYOUT_ONLY_DONE`,
+  `VERDICT PASS: ENV PLACEMENT CLEAN`, with the artifact reproducing
+  `e9c04e99…`. Nine harness cases cover it, and the policy now requires it for
+  any verification that takes more than a few seconds.
