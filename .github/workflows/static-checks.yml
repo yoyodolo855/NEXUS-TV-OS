@@ -9,8 +9,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Install ShellCheck and device tree tools
-        run: sudo apt-get update && sudo apt-get install -y shellcheck device-tree-compiler rustc cargo rustfmt rust-clippy
+      - name: Install build, tree and test toolchain
+        # test_launcher_core.sh needs a JDK 17+; the runner image no longer
+        # guarantees one, and without it the step dies before printing anything.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck device-tree-compiler rustc cargo rustfmt rust-clippy openjdk-17-jdk-headless
+          javac -version
+          java -version
       - name: Validate Rust artifact guard
         working-directory: tools/nexus-artifact-guard
         run: |
