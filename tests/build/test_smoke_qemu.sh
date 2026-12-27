@@ -77,7 +77,15 @@ check missing-proof fail 124 'booting' "$early" "$pid" "$idle"
 check silent fail 124
 check missing-idle fail 124 'booting' "$early" "$pid" "$proof"
 check missing-pid fail 124 'booting' "$early" "$idle" "$proof"
-check panic fail 124 'booting' "$early" "$pid" "$idle" "$proof" '[ 1.1] Kernel panic - not syncing'
+# The init panics by design after a bounded idle. That panic is acceptable only
+# when NEXUS_DIAG_TRIGGERING_PANIC was announced first; without it, fatal.
+check designed-panic pass 124 'booting' "$early" "$pid" "$idle" "$proof" \
+  '[ 63.4] NEXUS_DIAG_TRIGGERING_PANIC' \
+  '[ 63.4] Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000000b'
+check panic-without-trigger fail 124 'booting' "$early" "$pid" "$idle" "$proof" \
+  '[ 63.4] Kernel panic - not syncing: Attempted to kill init!'
+check trigger-then-oops fail 124 'booting' "$early" "$pid" "$idle" "$proof" \
+  '[ 1.1] NEXUS_DIAG_TRIGGERING_PANIC' '[ 1.2] Oops: fault'
 check oops fail 124 'booting' "$early" "$pid" 'Oops: fault' "$idle" "$proof"
 check bug fail 124 'BUG: fault' 'booting' "$early" "$pid" "$idle" "$proof"
 check fault fail 124 'booting' "$early" "$pid" "$idle" "$proof" 'Internal error: synchronous exception'

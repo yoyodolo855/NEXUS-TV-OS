@@ -414,3 +414,20 @@ reproducibility remains unverified.
   `f9e4aaa640dac63a59e4b11ccb9461f78477cf9972d0ce491ca18df18f1e4df8`, layout
   `e9c04e99f76866f120d081daaac50c15f715b080ff64539f399dccb5d1b8b68d`
   (36,413,440 bytes), `LAYOUT_ONLY_DONE`, `ENV PLACEMENT CLEAN`.
+
+- **The QEMU smoke gate had been failing since the panic-idle change, and it was
+  reported as passing.** `smoke-qemu.sh` treats any `Kernel panic` as fatal, but
+  the init now panics by design after a 60-second idle. With a 75-second host
+  timeout the panic lands inside the capture window, so every subsequent run
+  failed while the output was read only far enough to see the markers. Two fixes:
+  the guest now boots with `panic=0` so the designed panic halts and the host
+  timeout still yields the expected `124`; and a panic is accepted **only** when
+  `NEXUS_DIAG_TRIGGERING_PANIC` was logged first. Any other panic, oops or BUG
+  stays fatal. Three harness cases cover it, and breaking the rule makes
+  `designed-panic` fail, so the cases detect a regression rather than merely
+  passing. `smoke-packed.sh` now reports `PACKED_PAYLOADS_DONE` with rc 0.
+- **Config dependencies of the init re-checked against the resolved diagnostic
+  config:** `PRINTK`, `PROC_FS`, `SYSFS`, `OF`, `PSTORE`/`RAM`/`PMSG`/`CONSOLE`,
+  `TMPFS`, `PANIC_TIMEOUT=5` are all set; `/sys/firmware/fdt` is created by
+  `of_fdt_raw_init()` under `CONFIG_SYSFS`, which QEMU confirms by reporting its
+  size. `MAGIC_SYSRQ` stays off as intended.
