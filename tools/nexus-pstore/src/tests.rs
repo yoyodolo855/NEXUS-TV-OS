@@ -76,7 +76,10 @@ fn every_tree_state_parses() {
 #[test]
 fn a_tree_line_property_is_taken_verbatim() {
     // The line ends with a newline; the value must not absorb it.
-    assert_eq!(Tree::parse("NEXUS_DIAG_TREE present=head\nnext"), Some(Tree::Head));
+    assert_eq!(
+        Tree::parse("NEXUS_DIAG_TREE present=head\nnext"),
+        Some(Tree::Head)
+    );
     assert_eq!(Tree::parse("no tree line here"), None);
 }
 
@@ -94,7 +97,9 @@ fn the_proof_block_needs_both_ends() {
 #[test]
 fn panics_are_classified_by_whether_the_init_announced_one() {
     let mut announced = diag_console("head");
-    announced.extend_from_slice(b"[ 63.4] NEXUS_DIAG_TRIGGERING_PANIC\n[ 63.4] Kernel panic - not syncing\n");
+    announced.extend_from_slice(
+        b"[ 63.4] NEXUS_DIAG_TRIGGERING_PANIC\n[ 63.4] Kernel panic - not syncing\n",
+    );
     let report = Report::classify(&announced, None);
     assert!(report.panic && report.panic_announced);
     assert!(report.detail().iter().any(|line| line.contains("expected")));
@@ -103,7 +108,10 @@ fn panics_are_classified_by_whether_the_init_announced_one() {
     surprise.extend_from_slice(b"[ 1.0] Kernel panic - not syncing\n");
     let report = Report::classify(&surprise, None);
     assert!(report.panic && !report.panic_announced);
-    assert!(report.detail().iter().any(|line| line.contains("unexpected")));
+    assert!(report
+        .detail()
+        .iter()
+        .any(|line| line.contains("unexpected")));
 }
 
 #[test]
@@ -118,7 +126,10 @@ fn the_pmsg_marker_is_reported_only_when_present() {
 
 #[test]
 fn json_carries_every_field() {
-    let report = Report::classify(&diag_console("second"), Some(b"NEXUS_DIAG_PMSG_MARKER_6_1\n"));
+    let report = Report::classify(
+        &diag_console("second"),
+        Some(b"NEXUS_DIAG_PMSG_MARKER_6_1\n"),
+    );
     let json = report.json();
     for key in [
         "\"verdict\":\"DIAGNOSTIC_RAN\"",
@@ -129,14 +140,26 @@ fn json_carries_every_field() {
         assert!(json.contains(key), "missing {key} in {json}");
     }
     // No tree line at all must serialise as null, not an empty string.
-    let bare = Report::classify(b"Linux version 6.1.172-nexus-diagnostic\nNEXUS_DIAG: PID=1 machine=x\n", None);
+    let bare = Report::classify(
+        b"Linux version 6.1.172-nexus-diagnostic\nNEXUS_DIAG: PID=1 machine=x\n",
+        None,
+    );
     assert!(bare.json().contains("\"tree\":null"));
 }
 
 #[test]
 fn arguments_are_parsed_strictly() {
-    let args = parse_args(["--console".into(), "c".into(), "--pmsg".into(), "p".into(), "--json".into()].into_iter())
-        .expect("valid");
+    let args = parse_args(
+        [
+            "--console".into(),
+            "c".into(),
+            "--pmsg".into(),
+            "p".into(),
+            "--json".into(),
+        ]
+        .into_iter(),
+    )
+    .expect("valid");
     assert_eq!(args.console, PathBuf::from("c"));
     assert_eq!(args.pmsg, Some(PathBuf::from("p")));
     assert!(args.json);
@@ -147,6 +170,9 @@ fn arguments_are_parsed_strictly() {
         vec!["--console".into(), "c".into(), "--unknown".into()],
         vec![],
     ] {
-        assert!(parse_args(bad.clone().into_iter()).is_err(), "accepted {bad:?}");
+        assert!(
+            parse_args(bad.clone().into_iter()).is_err(),
+            "accepted {bad:?}"
+        );
     }
 }

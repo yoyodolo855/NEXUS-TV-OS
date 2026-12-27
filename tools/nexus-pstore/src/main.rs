@@ -174,7 +174,10 @@ impl Report {
             format!("proof block complete: {}", yes(self.proof_block)),
             format!(
                 "tree: {}",
-                self.tree.as_ref().map(|t| t.to_string()).unwrap_or_else(|| "not logged".into())
+                self.tree
+                    .as_ref()
+                    .map(|t| t.to_string())
+                    .unwrap_or_else(|| "not logged".into())
             ),
             format!(
                 "panic: {}{}",

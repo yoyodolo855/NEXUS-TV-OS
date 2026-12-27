@@ -531,3 +531,12 @@ reproducibility remains unverified.
   was right.
 - **Decision D22:** new userspace components in Rust; vendor kernel drivers stay
   C; firmware rewrite out of scope as disproportionate.
+- **CI caught a third gate I had not run locally.** The Rust step runs
+  `cargo fmt --check`, `cargo test`, `cargo clippy` and `cargo build`; the
+  user-space toolchain was installed with the minimal profile, which has no
+  `rustfmt`, so the first push passed tests and clippy but failed formatting.
+  `rustfmt` and `clippy` components were added, `cargo fmt` applied, and the full
+  sequence re-run on the build host before pushing: `FMT_OK`, 12 tests passed,
+  clippy clean, release build. The lesson is the same one this project keeps
+  relearning: run the exact command set the gate runs, not the parts that happen
+  to be installed.
