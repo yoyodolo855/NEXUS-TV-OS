@@ -577,3 +577,39 @@ reproducibility remains unverified.
   been seen at runtime because the virt tree carries no lab marker. The console
   token and the positive marker cases are verified statically only. Both are
   first-boot questions.
+
+## 2026-12-27 a stale config nearly condemned a good kernel
+
+- **What happened.** A build output directory held a valid AArch64 `Image`
+  (`f6d3341…`, 2026-12-25 01:45). Reading `.config` in that directory showed
+  `# Linux/x86` and `CONFIG_X86=y`, with no `FIQ_DEBUGGER` symbol, and I said the
+  artifact was suspect. That was wrong.
+- **How it was settled.** `fiq_debugger.o` in the same tree is dated 01:06, before
+  the Image, and is 378,592 bytes of real compiled code; the `System.map` beside
+  the Image carries 62 `fiq_debugger` symbols; `vmlinux` is ELF machine 183
+  (AArch64). `.config`, `autoconf.h` and `auto.conf` are all dated 05:13 the next
+  day and describe a host build. A later run rewrote the configuration files and
+  left the Image and its objects untouched, so every config file in the directory
+  was a true record of a *different* build.
+- **Consequence for the handoff.** None. The `original` + `loader` artifact
+  (`e220db6e…`) contains a kernel with the FIQ console compiled in, which is what
+  its `console=ttyFIQ0` command line requires.
+- **The general lesson, which is the same one that has recurred:** a file's name
+  and location say nothing about which build it belongs to. Time order does.
+  Provenance is established by comparing the artifact against the objects
+  compiled before it, and the harness now does that mechanically.
+- **`check-x88-config.py` gained two guards.** `require_target_arch()` refuses a
+  resolved config whose `# Linux/<arch>` header contradicts the target, and
+  refuses one with no header at all, because unknown provenance is not evidence.
+  `require_config_not_newer_than()` refuses a config written after the artifact it
+  is supposed to explain. `build-diagnostic-kernel.sh` now fails with
+  `STALE_CONFIG` when `.config` or `autoconf.h` is newer than the Image it just
+  built.
+- **Both guards were broken deliberately before being trusted.** The real
+  contaminated directory is rejected (exit 1), a fixture reproducing the same
+  shape is rejected, and a clean tree passes (exit 0). `test_x88_config.py` grew
+  to 13 tests covering a stale x86 config, a headerless config, and the
+  newer-than-artifact case.
+- **An earlier test of mine was corrected first.** It asserted seven symbols
+  parsed from an eight-symbol excerpt; the parser was right and the count was
+  wrong.

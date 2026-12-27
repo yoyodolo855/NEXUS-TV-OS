@@ -23,5 +23,16 @@ nice -n 15 make -C "$kernel" O="$out" LOCALVERSION=-diagnostic -j2 CC='ccache cl
 [[ -s $out/arch/arm64/boot/Image ]] || { echo 'Missing diagnostic Image' >&2; exit 1; }
 grep -Fx '6.1.172-nexus-diagnostic' "$out/include/config/kernel.release"
 check
+# The config must describe the build that produced this Image. A later run in the
+# same directory can overwrite .config and autoconf.h with an unrelated build,
+# leaving an Image that no configuration in the tree explains.
+image=$out/arch/arm64/boot/Image
+for config in "$out/.config" "$out/include/generated/autoconf.h"; do
+  [[ -e $config ]] || continue
+  if [[ $config -nt $image ]]; then
+    echo "STALE_CONFIG: $config is newer than $image; it describes a later build" >&2
+    exit 1
+  fi
+done
 sha256sum "$out/.config" "$out/arch/arm64/boot/Image"
 echo DIAGNOSTIC_KERNEL_DONE

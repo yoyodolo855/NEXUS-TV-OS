@@ -27,6 +27,65 @@ def collect(paths):
     return values
 
 
+# `make olddefconfig` writes a header naming the architecture, for example
+# `# Linux/arm64 6.1.172 Kernel Configuration`. A `.config` left behind by an
+# unrelated run (a host-tool build, an older tree) carries a different name and
+# is not evidence about the arm64 Image beside it. This was measured: a tree
+# directory held `# Linux/x86 ...` with `CONFIG_X86=y` next to a valid AArch64
+# `Image` and `vmlinux`, and reading only the stale file made the Image look
+# wrong. Refuse the file instead of drawing a conclusion from it.
+ARCH_HEADER = re.compile(r'# Linux/(arm64|x86|riscv|mips|powerpc) \S+ Kernel Configuration')
+TARGET_ARCH = 'arm64'
+
+
+def target_arch(path):
+    """Return the architecture a resolved `.config` was generated for.
+
+    Raises ValueError when the file has no recognisable header, so a caller that
+    needs the architecture can never silently accept a file of unknown origin.
+    """
+    header = path.read_text().splitlines()[:4]
+    for line in header:
+        if match := ARCH_HEADER.fullmatch(line.strip()):
+            return match[1]
+    raise ValueError(f'{path.name}: no "# Linux/<arch> ... Kernel Configuration" header')
+
+
+def require_target_arch(path, expected=TARGET_ARCH):
+    """Fail unless `path` is a resolved config generated for `expected`."""
+    found = target_arch(path)
+    if found != expected:
+        raise ValueError(f'{path.name}: resolved for {found}, target is {expected}')
+    return found
+
+
+# Measured failure, 2026-12-27. In one output directory the `Image` (01:45) was
+# a valid AArch64 build that contained the FIQ console, while `.config`,
+# `autoconf.h` and `auto.conf` (05:13 the next day) described an x86 host build
+# that had overwritten them. Every config file in that directory was a true
+# record of a *different* build. Reading any of them and concluding the Image was
+# wrong was my error, and the directory structure offered no clue.
+#
+# What remained trustworthy was the compiled object: `fiq_debugger.o` at 01:06,
+# before the Image and carrying real code. So provenance is established by
+# time order, not by trusting a filename.
+def require_config_not_newer_than(config, image):
+    """Fail when `config` was written after `image`.
+
+    A config newer than the artifact it supposedly produced cannot have produced
+    it: kbuild writes the config before it compiles, and the artifact after. The
+    check is one-directional and deliberately loose about equal times, because
+    touching files after a successful build is a legitimate, harmless action.
+    """
+    config_time = config.stat().st_mtime
+    image_time = image.stat().st_mtime
+    if config_time > image_time:
+        raise ValueError(
+            f'{config.name}: written after the artifact ({config_time:.0f} > '
+            f'{image_time:.0f}); it describes a later build and is not evidence about '
+            f'{image.name}')
+
+
 def check(config, fragments):
     actual = collect([config])
     expected = collect(fragments)
@@ -50,6 +109,10 @@ def check(config, fragments):
 def diagnostic(config, fragments):
     """Resolved 6.1 diagnostic profile: console, pstore, kexec, netconsole."""
     actual = collect([config])
+    # The fragment sets CONFIG_ARM64, so this build is arm64 by definition. A
+    # resolved config generated for another architecture cannot describe it.
+    if 'CONFIG_ARM64' in actual and actual.get('CONFIG_ARCH_ROCKCHIP') == 'y':
+        require_target_arch(config)
     policy = collect(fragments)
     required = '''ARCH_ROCKCHIP ARM64 ROCKCHIP_FIQ_DEBUGGER
         FIQ_DEBUGGER FIQ_DEBUGGER_NO_SLEEP FIQ_DEBUGGER_CONSOLE

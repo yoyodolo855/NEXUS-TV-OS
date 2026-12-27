@@ -69,6 +69,86 @@ class ConfigTests(unittest.TestCase):
             self.assertTrue(x88.isolated(self.config))
 
 
+class ResolvedConfigShapeTests(unittest.TestCase):
+    """A real `.config` does not look like a fragment, and the checker must cope.
+
+    The diagnostic tests below build their "resolved config" by concatenating the
+    fragments, so every symbol the fragments set is present by construction. A
+    real `make olddefconfig` output instead carries hundreds of inherited `=y|m`
+    lines and `# ... is not set` lines that no fragment mentions. Those were
+    rejected as malformed until this test existed, which means the real build
+    path (`build-diagnostic-kernel.sh`, which runs the checker before and after
+    `make`) could not have passed. The fixture is a verbatim excerpt.
+    """
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.config = Path(directory.name) / '.config'
+        self.fragments = [ROOT / 'kernel/configs' / (name + '.config')
+                          for name in ('nexus_x88pro', 'diagnostic')]
+
+    def test_inherited_lines_and_not_set_lines_parse(self):
+        real = (
+            '#\n# Automatically generated file; DO NOT EDIT.\n'
+            '# Linux/arm64 6.1.172 Kernel Configuration\n#\n'
+            'CONFIG_CC_VERSION_TEXT="clang version 17.0.6"\n'
+            'CONFIG_CC_IS_CLANG=y\n'
+            'CONFIG_ARCH_MMAP_RND_BITS=18\n'
+            '# CONFIG_LOCALVERSION_AUTO is not set\n'
+            'CONFIG_HAVE_KERNEL_GZIP=y\n'
+            'CONFIG_GCC_VERSION=0\n'
+            '# CONFIG_DEFAULT_HOSTNAME is not set\n'
+            'CONFIG_WERROR=y\n'
+        )
+        probe = self.config.parent / 'excerpt.config'
+        probe.write_text(real)
+        values = dict(x88.parse(probe))
+        self.assertEqual(values['CONFIG_CC_IS_CLANG'], 'y')
+        self.assertEqual(values['CONFIG_LOCALVERSION_AUTO'], 'n')
+        self.assertEqual(values['CONFIG_GCC_VERSION'], '0')
+        self.assertEqual(values['CONFIG_ARCH_MMAP_RND_BITS'], '18')
+        self.assertEqual(values['CONFIG_CC_VERSION_TEXT'], '"clang version 17.0.6"')
+        self.assertEqual(len(values), 8)
+
+    def test_stale_config_of_another_arch_is_refused(self):
+        # The measured failure: a directory held an x86 `.config` beside a valid
+        # AArch64 Image. Reading only that file suggested the Image was wrong.
+        arm = x88.collect(self.fragments)
+        body = '\n'.join(f'{k}={v}' if v != 'n' else f'# {k} is not set'
+                         for k, v in arm.items())
+        for arch, accepted in (('arm64', True), ('x86', False)):
+            with self.subTest(arch=arch):
+                self.config.write_text(
+                    f'#\n# Automatically generated file; DO NOT EDIT.\n'
+                    f'# Linux/{arch} 6.1.172 Kernel Configuration\n#\n{body}\n')
+                if accepted:
+                    self.assertEqual(x88.require_target_arch(self.config), 'arm64')
+                else:
+                    with self.assertRaisesRegex(ValueError, f'resolved for {arch}, target is arm64'):
+                        x88.require_target_arch(self.config)
+
+    def test_a_config_without_a_header_is_refused(self):
+        # Unknown provenance is not evidence, so it must not pass silently.
+        self.config.write_text('CONFIG_ARM64=y\nCONFIG_ARCH_ROCKCHIP=y\n')
+        with self.assertRaisesRegex(ValueError, 'no "# Linux/<arch>'):
+            x88.require_target_arch(self.config)
+
+    def test_a_config_written_after_the_artifact_is_not_evidence(self):
+        # Reproduces the measured tree: an Image built first, a later run then
+        # overwriting .config with an unrelated x86 configuration.
+        import os
+        image = self.config.parent / 'Image'
+        image.write_text('not really a kernel')
+        self.config.write_text('CONFIG_ARM64=y\n')
+        os.utime(self.config, (1_000_000, 1_000_000))
+        os.utime(image, (1_100_000, 1_100_000))
+        self.assertEqual(x88.require_config_not_newer_than(self.config, image), None)
+        os.utime(self.config, (1_200_000, 1_200_000))
+        with self.assertRaisesRegex(ValueError, 'written after the artifact'):
+            x88.require_config_not_newer_than(self.config, image)
+
+
 class DiagnosticTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -88,7 +168,11 @@ class DiagnosticTests(unittest.TestCase):
                   if 'CONFIG_' + key not in policy]
         lines += [f'# CONFIG_{key} is not set' for key in inherited_n
                   if 'CONFIG_' + key not in policy]
-        self.good = '\n'.join(lines) + '\n'
+        # A real resolved config carries this header; the checker refuses a file
+        # that has none, precisely so a stale config cannot be read as evidence.
+        self.good = ('#\n# Automatically generated file; DO NOT EDIT.\n'
+                     '# Linux/arm64 6.1.172 Kernel Configuration\n#\n'
+                     + '\n'.join(lines) + '\n')
 
     def errors(self, text):
         self.config.write_text(text)
