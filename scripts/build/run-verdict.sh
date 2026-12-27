@@ -20,6 +20,12 @@
 #
 # The command's own output is kept in the log, never mixed into the verdict, so
 # the verdict is the only thing a caller has to read.
+#
+# SCOPE: --forbid inspects only the command's own stdout and stderr. A command
+# that writes its evidence to another file is outside this check, and --forbid
+# gives no protection there. `smoke-qemu.sh` is that case: it sends the guest
+# serial stream to its own log and prints one line, so crash detection for the
+# guest lives inside that script, not here. Do not rely on --forbid for it.
 set -uo pipefail
 
 pass_tokens=()

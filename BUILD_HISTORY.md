@@ -464,3 +464,21 @@ reproducibility remains unverified.
   by appending an extra echo and by removing `set -e` (each fails) and restoring
   (passes). `run-verdict.sh` is exempt: it publishes no token and must capture the
   command's exit status.
+
+- **The full verification chain now runs through the verdict wrapper, and it
+  exposed the wrapper's own blind spot.** Ramdisk build, packing and the packed
+  QEMU smoke each reported a single verdict —
+  `VERDICT PASS: RAMDISK_DONE`, `LAYOUT_ONLY_DONE`, `PACKED_PAYLOADS_DONE` — with
+  the artifact reproducing `e9c04e99…`.
+  A `--forbid 'Kernel panic …'` guard was included in that run and did **not**
+  fire, which was investigated rather than assumed benign: `smoke-qemu.sh` sends
+  the guest serial stream to its own log and prints one line, so the wrapper never
+  sees the panic text. `--forbid` protects only the wrapped command's stream. The
+  limit is now documented in the script header, in the policy, and pinned by a
+  test that writes a forbidden token to a file and expects the wrapper to pass;
+  crash detection for the guest stays inside `smoke-qemu.sh`, where it belongs.
+- **Two honesty records corrected.** K8 and R24 described the stock MemTotal
+  discrepancy without its cause. Our live evidence fixes it exactly: MemTotal
+  7,887,496 kB exceeds the managed total by 2,097,152 kB, the size of the >4 GiB
+  bank, so that bank is counted twice. Values remain wrong; the cause is no
+  longer unknown.

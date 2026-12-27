@@ -190,3 +190,8 @@ Rules:
 3. A wrapper that cannot fail is worthless: `tests/build/test_run_verdict.sh`
    covers pass, absent, repeated, forbidden, non-zero-exit and usage paths, and
    the cases are checked by breaking the rule as well as obeying it.
+4. `--forbid` sees only the wrapped command's own stdout and stderr. When a script
+   writes its evidence to another file, `--forbid` protects nothing there. For
+   the QEMU smoke that file is the guest serial log, and crash detection belongs
+   to `smoke-qemu.sh`; a test pins that limitation rather than leaving it
+   implied.

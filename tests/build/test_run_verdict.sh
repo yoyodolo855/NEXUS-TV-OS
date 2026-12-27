@@ -38,6 +38,12 @@ case_ "no-pass-token"   'needs at least one --pass TOKEN' 2 bash "$rv" -- true
 both() { printf 'ALPHA\nBETA\n'; }
 case_ "two-tokens"      'VERDICT PASS: ALPHA' 0 bash "$rv" --pass ALPHA --pass BETA -- bash -c "$(declare -f both); both"
 
+# Documented scope: --forbid sees only the command's own stream. A token written
+# to another file is invisible, which is why smoke-qemu keeps its own detector.
+elsewhere() { printf 'BUILD_OK\n'; printf 'Kernel panic\n' > "$PWD/nested.log"; }
+case_ "forbid-ignores-nested-files" 'VERDICT PASS: BUILD_OK' 0 \
+  bash "$rv" --pass BUILD_OK --forbid 'Kernel panic' -- bash -c "$(declare -f elsewhere); elsewhere"
+
 # The verdict must be the only thing a caller needs to read.
 out=$(bash "$rv" --pass BUILD_OK -- bash -c "$(declare -f ok); ok")
 if [[ $out == *"noise"* ]]; then
