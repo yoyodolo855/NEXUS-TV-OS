@@ -66,6 +66,18 @@ class GuardTests(unittest.TestCase):
     def test_missing_file_is_invalid(self):
         self.assertEqual(self.run_guard(self.dir / 'absent.img'), 2)
 
+    def test_missing_document_names_the_workaround(self):
+        missing = self.dir / 'absent.md'
+        with self.assertRaisesRegex(ValueError, 'pass --doc'):
+            handoff.recorded(missing)
+
+    def test_doc_option_points_at_an_external_checkout(self):
+        self.assertEqual(
+            handoff.main(['prog', str(self.payload), '--doc', str(self.doc)]), 0)
+
+    def test_doc_option_without_a_value_is_invalid(self):
+        self.assertEqual(handoff.main(['prog', str(self.payload), '--doc']), 2)
+
     def test_missing_argument_is_invalid(self):
         self.assertEqual(handoff.main(['prog']), 2)
 

@@ -140,6 +140,19 @@ payloads and reaches PID 1 in QEMU. Decoded with `unpack_bootimg`: kernel
 `0x00a00000` / ramdisk `0x0a200000` / second `0x01900000` / tags `0x00a00100` /
 dtb `0x0a100000`.
 
+**Rebuild and confirm the recorded values before any attempt.** On a build host
+that has only `scripts/` and `device/`, point the guard at the document:
+
+```bash
+python3 scripts/build/check_handoff_artifact.py <layout.img> \
+  --doc <checkout>/docs/recovery/HARDWARE_HANDOFF_STEPS.md
+```
+
+It exits 0 only when the size and SHA-256 match the record above, 1 on any
+mismatch, and 2 when the document or file cannot be read. A rebuild that does not
+reproduce `a0af536d…` means either this page or the build is wrong; do not proceed
+until that is resolved.
+
 Superseded artifacts from earlier in the same day (do not use): the
 36,411,392-byte packs before the `dtb_offset` fix, and any pack built from the
 pre-marker init.

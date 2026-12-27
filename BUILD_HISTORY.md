@@ -337,3 +337,16 @@ reproducibility remains unverified.
   Verified the argument names of the collector (`-Serial`, `-Out`), the shell
   collector (`--serial`, `--out`) and `summarize-inventory.py` against the
   scripts themselves.
+
+- **The handoff artifact reproduces from the current tree.** A fresh export of
+  `scripts/` and `device/` at `d78a524`, built on the pinned kernel, produced
+  `layout.img` `a0af536dd8d8d55b1ea62ccd404c848f319d04a8d85a663224830ffa491193e4`
+  and ramdisk `933e6276…`, matching the recorded values exactly. The artifact the
+  handoff document names is therefore reproducible today.
+- **The guard could not run from an export.** `check_handoff_artifact.py`
+  resolved the document relative to its own location, so an export containing
+  only `scripts/` and `device/` failed with "document not found" — the exact
+  shape of a build host. It now takes `--doc` and names that workaround in the
+  error, with three tests covering the option, its missing value and the
+  guidance. It is also now part of the documented verification sequence rather
+  than an uninvoked script.
