@@ -176,6 +176,23 @@ a ramoops backend shows `NEXUS_DIAG_PMSG node-created dev=253:0` then
 `NEXUS_DIAG_PMSG marker-written`. None of this proves the loader honoured any
 address.
 
+### What the QEMU smoke cannot verify
+
+`smoke-packed.sh` extracts the payloads and boots them, but QEMU is given its own
+`-append` command line and its own `virt` device tree. Two consequences:
+
+- **The packed command line is not exercised.** The guest registers
+  `console [ttyAMA0]`, `console [pl11]` and `console [netcon0]`, not
+  `console=ttyFIQ0`, because QEMU supplies the arguments. That the artifact's
+  `console=` token matches its own tree is checked statically by
+  `verify-boot-layout.py`, and nothing more.
+- **`NEXUS_DIAG_TREE` can only read `present=absent`.** The `virt` tree carries no
+  lab marker, so the positive cases (`present=head`, `present=second`) have never
+  been observed at runtime. They are verified statically only, by
+  `verify-boot-layout.py --second-dtb` proving the two embedded copies differ.
+
+Both are first-boot evidence questions. Do not read a QEMU pass as proof of either.
+
 ### Wired logging limits (6.1)
 
 The resolved diagnostic config includes STMMAC_ETH, STMMAC_PLATFORM,

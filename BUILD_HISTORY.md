@@ -563,3 +563,17 @@ reproducibility remains unverified.
   `std::fs` and `ExitCode` that only the binary uses (clippy failed), and an
   exit-code check that piped through `tail` reported `tail`'s status rather than
   the tool's — re-measured without a pipeline.
+
+- **Final handoff artifact passed the packed smoke.** The `original` + `loader`
+  artifact (`e220db6e…`, 36,413,440 bytes) went through
+  `build-diagnostic-ramdisk.sh`, `boot-layout-lab.sh` and `smoke-packed.sh` under
+  the verdict wrapper: `VERDICT PASS: RAMDISK_DONE`, `LAYOUT_DONE` and
+  `PACKED_PAYLOADS_DONE`, and the rebuilt artifact reproduced the recorded hash.
+  Guest markers: `NEXUS_DIAG: IDLE` twice and `NEXUS_DIAG_TREE present=absent`.
+- **Two limits of that evidence recorded rather than implied.** QEMU receives its
+  own `-append` and its own `virt` tree, so the run registers
+  `console [ttyAMA0]`/`[pl11]`/`[netcon0]` and never the artifact's
+  `console=ttyFIQ0`; and the `present=head`/`present=second` states have never
+  been seen at runtime because the virt tree carries no lab marker. The console
+  token and the positive marker cases are verified statically only. Both are
+  first-boot questions.
