@@ -148,10 +148,10 @@ concluding anything.
 With the box running Android and on your Wi-Fi:
 
 ```cmd
-adb connect 192.168.1.173:5555
+adb connect 192.0.2.10:5555
 adb devices
 ```
-- If it prints `192.168.1.173:5555   device`, good.
+- If it prints `192.0.2.10:5555   device`, good.
 - If the IP is different, find it: on the box, **Settings → Network → your Wi-Fi
   → IP address**. Use that instead of the address above.
 
@@ -178,9 +178,11 @@ The command line itself needs root, which Part 5 covers.
    fastboot devices
    ```
    - Expected: a line like `1234567890abcdef   fastboot`.
-   - **For this box the serial is `3GV9IVWMTQ`** (read from the running system on
-     2026-12-28). If you see a serial and it is *not* that value, the PC is
-     talking to a different device — stop and tell me before going further.
+   - **Write down your box's serial first.** Get it with
+     `adb shell getprop ro.serialno` while the box is in Android, or read the
+     `serialno` line of `fastboot getvar all`. If a tool later reports a serial
+     and it is not that value, the PC is talking to a different device — stop
+     before going further.
    - **If nothing appears**: the box may be in a different mode, or the cable is
      charge-only. Unplug, hold the power button 10 seconds, power on normally,
      and try again with a different cable. Do not continue to Part 3.
@@ -280,7 +282,7 @@ already known from the loader's own code and were recorded on 2026-12-26.
 Back in Android (power-cycle if needed), reconnect:
 
 ```cmd
-adb connect 192.168.1.173:5555
+adb connect 192.0.2.10:5555
 adb devices
 ```
 
@@ -291,7 +293,7 @@ reconnect **before** running anything else:
 ```cmd
 adb root
 timeout /t 5 /nobreak >nul
-adb connect 192.168.1.173:5555
+adb connect 192.0.2.10:5555
 adb wait-for-device
 adb shell "getprop ro.boot.bootreason"
 ```
@@ -371,7 +373,7 @@ Use that name wherever `REPO` appears below.
 
 Run the collector:
 ```cmd
-powershell -ExecutionPolicy Bypass -File "C:\nexus-repo\REPO\scripts\host\collect-inventory.ps1" -Serial 192.168.1.173:5555 -Out C:\nexus-evidence\inventory
+powershell -ExecutionPolicy Bypass -File "C:\nexus-repo\REPO\scripts\host\collect-inventory.ps1" -Serial 192.0.2.10:5555 -Out C:\nexus-evidence\inventory
 ```
 It prints a folder name when it finishes. Note it; it looks like
 `C:\nexus-evidence\inventory\2026-12-27-xxxx`.
@@ -403,7 +405,7 @@ adb reboot
 ```
 Wait ~30 seconds, then:
 ```cmd
-adb connect 192.168.1.173:5555
+adb connect 192.0.2.10:5555
 adb root
 adb shell ls -la /sys/fs/pstore/
 adb pull /sys/fs/pstore/console-ramoops-0 C:\nexus-evidence\

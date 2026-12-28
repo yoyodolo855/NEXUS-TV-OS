@@ -322,12 +322,13 @@ Class: CONFIRMED as host/QEMU artifacts; NOT TESTED on hardware.
 ## 2026-12-28 — live reads over a Termux SSH session
 
 Class: **CONFIRMED** for everything below; it was read from the running stock
-system at `192.168.100.8:8022` as an app UID (`u0_a27`), not inferred.
+system at `<box-lan-address>:8022` as an app UID, not inferred. The exact
+address and app UID are omitted: they identify one household.
 
 | Reading | Value |
 |---|---|
 | `uname -a` | `Linux localhost 4.19.172 #87 SMP PREEMPT Mon Aug 2 17:41:41 CST 2021 aarch64 Android` |
-| `androidboot.serialno` | `3GV9IVWMTQ` |
+| `androidboot.serialno` | present, unit-specific; **value deliberately not published** |
 | `ro.build.version.release` / `ro.product.device` | `11` / `rk356x_box` |
 | `ro.debuggable` / `ro.secure` / `ro.adb.secure` | `1` / `1` / `0` |
 | `getenforce` | `Permissive` |

@@ -609,10 +609,12 @@ the PC's USB device list. On Linux that is `lsusb`; on Windows, Device Manager
 or `rkdeveloptool ld`.
 
 **The serial to expect.** The live kernel was started with
-`androidboot.serialno=3GV9IVWMTQ` (measured 2026-12-28 from the running
-system). Any tool that reports a serial number should show this value. If a
-serial is reported and it is **not** `3GV9IVWMTQ`, the tool is talking to
-something else, and that must be established before any further step.
+an `androidboot.serialno` value (measured 2026-12-28 from the running
+system). Read your unit's own value from `/proc/cmdline` or from the `serialno`
+line of `fastboot getvar all` **before** starting, and write it down. Any tool
+that reports a serial number must show that value; if it shows a different one,
+the tool is talking to something else, and that must be established before any
+further step. The reference unit's serial is deliberately not published here.
 
 **The attempts, in order.** After each one, record what the PC reported and stop
 if the row says so.
@@ -632,7 +634,7 @@ is **INFERRED** for this board:
 | nothing appears | no enumeration: wrong port, wrong cable, or the key was not sampled | try the next attempt; if all four fail, stop |
 | `2207:350a` | BootROM (MaskROM) reached | run a **read-only** check: `rkdeveloptool rfi` in Linux, or **Read Flash Info** in RKDevTool |
 | `2207:<other>` | a Loader endpoint, not MaskROM | the board booted something from eMMC; do not proceed |
-| `fastboot devices` shows `3GV9IVWMTQ` | U-Boot fastboot is live | this is the in-RAM path, not MaskROM; see §7.3 |
+| `fastboot devices` shows your unit's serial | U-Boot fastboot is live | this is the in-RAM path, not MaskROM; see §7.3 |
 
 **The one result that changes the plan.** If MaskROM is reached and a read-only
 query returns flash information, then the OTG port demonstrably works as a USB

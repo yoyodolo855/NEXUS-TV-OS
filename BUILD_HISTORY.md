@@ -638,7 +638,7 @@ reproducibility remains unverified.
 
 ## 2026-12-28 the OTG port runs as a host, measured
 
-- **Read from the running unit** over a Termux SSH session (`192.168.100.8:8022`),
+- **Read from the running unit** over a Termux SSH session (`<box-lan-address>:8022`),
   not from a console and not from a guess:
   `extcon1/state` reports `USB=0 USB-HOST=1 USB_VBUS_EN=1`; `dmesg` carries
   `dwc3 fcc00000.dwc3: failed to enable ep0out` and
@@ -757,12 +757,41 @@ reproducibility remains unverified.
   and an explicit statement that entering MaskROM still does not authorise a
   write. Nothing in it has been executed; it says so.
 - **A measured cross-check that did not exist before.** The live kernel was
-  started with `androidboot.serialno=3GV9IVWMTQ`. That value was recorded nowhere
+  started with a unit-specific `androidboot.serialno` (value kept out of this
+  repository; see the note below). That value was recorded nowhere
   in the repository, so no tool output could be tied to this unit. It is now in
   `EVIDENCE_LOG.md` and in the operator guide: if a tool reports a serial and it
-  is not `3GV9IVWMTQ`, the PC is talking to something else.
+  is not the value your unit reports, the PC is talking to something else.
 - **A new dated evidence entry** collects the 2026-12-28 SSH session readings in
   one table (kernel, serial, build identity, SELinux, ramoops region, FIQ console,
   memory, pstore and block permissions, `su`, OTG PHY state, the `ep0out` failure,
   the host-bus device), so the measurements are citable without re-reading the
   narrative documents.
+
+## 2026-12-28 removing this unit's identifiers before the work ships to everyone
+
+- **Prompted by an instruction from the owner**: merging is now my call, on the
+  condition that no credentials or sensitive information are exposed, because
+  this is an operating system for every unit rather than for one household.
+- **What was actually in the repository.** The 2026-12-28 measurement entries
+  added the reference unit's `androidboot.serialno` value and its LAN address to
+  four tracked files. Neither is a credential, but both identify one owner's
+  hardware and network, which is exactly what a public image must not carry.
+  They are now placeholders, and the procedure tells a reader to read their own
+  value from `/proc/cmdline` or `fastboot getvar all` before starting — which is
+  better for every reader, not only a redaction.
+- **Pre-existing examples were also real addresses.** `WINDOWS_OPERATOR_GUIDE.md`
+  and `HOW_TO_RUN_INVENTORY.md` used `192.168.1.173` (this unit) and
+  `192.168.1.50` in instructions. Both now use the documentation-reserved range
+  from RFC 5737 (`192.0.2.10`, `192.0.2.50`), so the examples are never a real
+  host and never collide with a reader's own network.
+- **A guard was added, and broken before it was trusted.** The static checks now
+  fail on a captured `androidboot.serialno` value or a private IPv4 address in a
+  tracked file. Verified three ways: clean tree passes; appending
+  `androidboot.serialno=… 192.168.1.50` to a document fails with the file and line
+  named; reverting passes again. Test fixtures were excluded deliberately, since
+  one of them contains sample identifiers precisely to prove that the inventory
+  summariser redacts them.
+- **Checked and found benign:** the only `PRIVATE KEY` matches are the secret
+  scanner's own regex and a detached-signing test asserting that throwaway keys
+  are encrypted; the only `password` matches are policy statements.
