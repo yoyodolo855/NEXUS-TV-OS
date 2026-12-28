@@ -945,3 +945,20 @@ reproducibility remains unverified.
   and whether that U-Boot has the `boot` handler compiled in remains unknown.
 - All of it is in `EVIDENCE_LOG.md` with the tables, the arithmetic and the
   inference classes kept separate from the measured values.
+
+- **The recovery procedure described reaching MaskROM; the operator reached Loader.**
+  That is a correction worth making precisely, because the two are easy to conflate
+  and only one of them is needed. Attempt 1 (hold reset, connect USB to the port
+  next to the reset hole) yields a **Loader** device: measured, with working reads
+  and `DirectLBA: Enable`. Loader is enough for a restore and needs no key on a
+  later visit; MaskROM is not required for the restore path. What Loader cannot do
+  is hand a kernel to Linux, so the RAM boot still needs U-Boot fastboot.
+  `FAILED_HANDOFF_RECOVERY.md` § 7.3.1 now says all of that at the row it applies
+  to, and attempts 2–4 stay NOT TESTED because nothing needs them yet.
+- **The Recovery gate's prerequisites were rewritten to match.** It had listed
+  "resolve OTG port, power isolation, DRAM compatibility". The port is now
+  CONFIRMED, Loader reachability is CONFIRMED, arbitrary-sector access is
+  CONFIRMED, and DRAM compatibility no longer applies because the loader selects
+  the type at run time. A full restore has still never been performed and the
+  secure-boot fuse state is still UNKNOWN, so the gate stays **OPEN** — its
+  remaining risk is now "never exercised", not "unknown prerequisites".

@@ -621,10 +621,29 @@ if the row says so.
 
 | # | Attempt | What it does |
 |---|---|---|
-| 1 | Hold the reset button, then apply USB power while it is held | Some boards sample the key during power-on reset |
+| 1 | Hold the reset button, then apply USB power while it is held | Some boards sample the key during power-on reset. **Measured 2026-12-28: this yields a Loader device, not MaskROM.** See the note below |
 | 2 | Apply power while holding the small recessed button near the USB/LAN ports | The common Rockchip "recovery/maskrom" key |
 | 3 | Press and hold a pin in the socket behind the **AV jack** while powering on | Several boxes of this family hide the key inside the AV or a pinhole, [SOURCES.md](../research/SOURCES.md) **REPORTED**, not confirmed for this unit |
 | 4 | `rkdeveloptool reboot-maskrom` or the tool's MaskROM button, if the board is already visible as a Loader device | A Loader that is reachable can usually re-enter MaskROM without the key |
+
+**Measured result of attempt 1 (2026-12-28).** An operator at the unit held the
+reset button, connected USB to the port next to the reset hole, and RKDevTool 3.37
+reported a **Loader** device. Reads then succeeded: `Test Device`,
+`Get FlashInfo`, `Get ChipInfo` and the live partition table, with capability
+`DirectLBA: Enable`. So the method works, the port is confirmed, and what it
+produces is Loader rather than MaskROM.
+
+That distinction matters in both directions:
+
+- **Loader is enough for recovery.** It has arbitrary-sector access, which is what
+  a restore needs, and it needs no key on a later visit. MaskROM is not required
+  for the restore path.
+- **Loader cannot RAM-boot a kernel.** RockUSB stages a loader and reads or writes
+  storage; it has no way to hand an arbitrary kernel to Linux. The diagnostic RAM
+  boot still needs U-Boot fastboot.
+
+Whether attempts 2–4 produce MaskROM proper is now less pressing, but still
+**NOT TESTED**. If a later step needs the BootROM itself, try them then.
 
 **Interpreting the result.** The vendor ID is `2207`. What the product ID means
 is **INFERRED** for this board:
