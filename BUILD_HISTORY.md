@@ -736,8 +736,8 @@ reproducibility remains unverified.
   `raw_syscalls`. That is a layout shift, which corrects my previous entry where
   I had left the cause open and implied debug information might be the whole
   story.
-- **Why the pipeline stopped at "layout shift".** Pinning the cause exactly would
-  need a rebuild into the same directory or a build with
+- **Why the investigation stopped at "layout shift".** Pinning the cause exactly
+  would need a rebuild into the same directory or a build with
   `-fdebug-compilation-dir` and `-ffile-prefix-map` pinned, which is another hour
   of build time for a question that no longer affects the handoff: the shipped
   `f6d3341…` is intact, its FIQ symbols and version banner are correct, and it
