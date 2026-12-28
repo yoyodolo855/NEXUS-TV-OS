@@ -962,3 +962,9 @@ reproducibility remains unverified.
   the type at run time. A full restore has still never been performed and the
   secure-boot fuse state is still UNKNOWN, so the gate stays **OPEN** — its
   remaining risk is now "never exercised", not "unknown prerequisites".
+- **An old inference became a measurement.** `DEVICE_TREE_ANALYSIS.md` had said
+  the reset button is the recovery key and that "Rockchip U-Boot enters loader
+  mode when it is held at power-on", marked INFERRED. That is exactly what the
+  operator observed, so it is now CONFIRMED with the observation attached. The
+  tree still cannot say which ADC channel the button sits on, and that part is
+  left INFERRED rather than quietly upgraded along with the rest.

@@ -64,7 +64,7 @@ GPIO notation: `GPIOn_Xm` with active high (H) or active low (L).
 | Front display | vendor `skykirin-ht1628`, bit-banged on GPIO3_B3 (data), GPIO3_B4 (cs), GPIO3_A2 (clk) | Needs a vendor driver or a small new driver |
 | LEDs | `gpio-leds`: ir-led GPIO4_C5, work-led GPIO0_C3 | |
 | I2C | i2c3 with `hym8563@51` (not responding, K7); demo camera nodes present but disabled | Remove the camera nodes |
-| Keys | `adc-keys` on saradc: vol-up (KEY_VOLUMEUP, ≈0 V) and vol-down; no gpio-keys | The reset button is probably the ADC vol-up/recovery key (INFERRED; Rockchip U-Boot enters loader mode when it is held at power-on) |
+| Keys | `adc-keys` on saradc: vol-up (KEY_VOLUMEUP, ≈0 V) and vol-down; no gpio-keys | The reset button is the recovery key and holding it at power-on enters loader mode — **CONFIRMED** 2026-12-28: an operator held reset, connected USB to the port next to it, and RKDevTool reported a Loader device with working reads. This tree still cannot say which ADC channel the button is on; that part stays INFERRED |
 | Debug UART | `fiq-debugger` on uart2, 1,500,000 baud | Matches the UART plan |
 | Video | `mpp-srv`, `rkvdec` (rkvdec2), `vdpu` v2, `rkvenc`, `jpegd`, `iep` v2, `rga2` all okay | |
 | NPU | `npu@` okay but its memory region is disabled | Disable the NPU in NEXUS (unused; its 512 MiB reservation is already disabled) |
