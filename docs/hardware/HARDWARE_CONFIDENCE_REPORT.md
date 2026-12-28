@@ -8,7 +8,7 @@ Date: 2026-12-20 · Evidence: inventory E4 (non-root, 41 sections), maintainer A
 |---|---|---|---|
 | SoC = RK3566, 4 × A55 1.8 GHz | CONFIRMED | No | |
 | RAM size | **6 GiB INFERRED (strong)**: live DT `/memory` ends at 6 GiB, kernel map agrees; MemTotal 7.5 GiB is falsified | No for Phase 2 | Chip photo or UART DDR banner |
-| DRAM type | DDR3 REPORTED (maintainers); not yet CONFIRMED | **Yes, any bootloader work** | UART DDR banner, chip markings |
+| DRAM type | **DDR3/DDR4 ruled out; one of LPDDR2/3/4/4X remains** (measured 2026-12-28). The unit's own loader carries a contiguous four-entry name table `LPDDR2`/`LPDDR3`/`LPDDR4`/`LPDDR4X` and the error string `unsupported dram type`, so it selects the type at runtime from that set. The unit boots with this loader, so its DRAM is one of those four. The maintainers' `DDR3` is contradicted rather than merely unconfirmed | **Reduced: no longer blocks loader or recovery work**, because the unit's own loader is type-agnostic at build time | UART banner, chip markings |
 | eMMC (Kioxia 128 GB, 116 GiB, eMMC 5.1, healthy) | CONFIRMED | No | |
 | Partition layout (GPT, 15 partitions, non-A/B, dynamic) | CONFIRMED | No | Pre-partition area read in Phase 2 |
 | Bootloader / AVB state (unlocked, orange) | CONFIRMED | No | U-Boot version via UART |

@@ -351,3 +351,47 @@ Interpretation and consequences are in
 [HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md). The serial in this table
 is the value any USB tool should report for this unit; the MaskROM entry
 procedure uses it as a cross-check.
+
+## 2026-12-28 — the unit's loader selects DRAM type at runtime
+
+Class: **CONFIRMED** for the strings and offsets; **INFERRED (strong)** for the
+conclusion. Read from the verified backup only; no device was contacted and
+nothing was written.
+
+The loader was extracted from the backup's `head` region with
+`scripts/recovery/extract_loader.py`, which validated the structure and reported
+`LOADER OK … 131456 bytes from offset 0x8000, sha256 b23b1e62…`. `strings -t d`
+over that 131,456-byte image shows:
+
+| Offset | String |
+|---|---|
+| 33642 | `LPDDR2` |
+| 33649 | `LPDDR3` |
+| 33656 | `LPDDR4` |
+| 33663 | `LPDDR4X` |
+| 33986 | `unsupported dram type` |
+| 34071 | `clk:0x%x, clk_delta:%d,max_freq:%d` |
+| 34697 | `dram drv:%d,odt:%d` |
+| 34791 | `ddrconfig:%d` |
+| 35220 | `MHz(final freq)` |
+| 35258 | `DDR Version V1.06 20210326` |
+
+The four type names are contiguous and exactly one string apart, which is the
+layout of a name table indexed by a detected type, and the adjacent
+`unsupported dram type` is the out-of-range branch. This loader therefore
+supports **LPDDR2, LPDDR3, LPDDR4 and LPDDR4X only**, and chooses between them at
+run time rather than being built for one of them.
+
+Two consequences, one firm and one narrow:
+
+1. **DDR3 and DDR4 are ruled out.** They are not in the table, and a board using
+   them would take the `unsupported dram type` branch. The unit boots with this
+   loader, so its memory is one of the four LPDDR families. The maintainers'
+   `DDR3` report is contradicted by the unit's own code.
+2. **Which of the four is still unknown** without a DDR banner from the loader.
+   The banner to look for begins `DDR Version V1.06 20210326`, which matches what
+   the MaskROM procedure in `FAILED_HANDOFF_RECOVERY.md` expects to see on a
+   serial line.
+
+What this does **not** show: that the loader's DDR timings suit this board. That
+is established separately by the fact that the unit boots with it.

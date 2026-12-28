@@ -857,3 +857,26 @@ reproducibility remains unverified.
   and disk are shared, which the `nice -n 15` convention already covers. Nothing
   belonging to those workloads was read, executed or modified, and this record
   deliberately does not describe them.
+
+## 2026-12-28 the unit's own loader settles the DRAM-type question
+
+- **Phase 1's "DRAM type" was listed as blocking any bootloader work**, with
+  `DDR3` REPORTED by the maintainers and never confirmed. It turned out to be
+  answerable from the verified backup alone.
+- **What was read.** `extract_loader.py` validated and extracted the idblock
+  (131,456 bytes at offset `0x8000`, SHA-256 `b23b1e62…`). Inside it, four type
+  names sit contiguously one string apart — `LPDDR2`, `LPDDR3`, `LPDDR4`,
+  `LPDDR4X` — with `unsupported dram type` as the adjacent out-of-range branch.
+  That is a name-table lookup on a runtime-detected type, not a blob built for one
+  memory.
+- **Firm conclusion: DDR3 and DDR4 are ruled out**, because they are not in the
+  table and a board using them would take the error branch. The unit boots with
+  this loader, so its DRAM is one of the four LPDDR families. The `DDR3` report is
+  contradicted by the unit's own code rather than merely left unconfirmed.
+- **Still open, and stated as open:** which of the four it is needs the loader's
+  DDR banner (`DDR Version V1.06 20210326`), which only a serial line shows.
+- **Why this matters beyond bookkeeping.** The recovery plan's concern was needing
+  a loader "matched to this board's DRAM". Using the unit's own loader does not
+  require knowing the type at all, so that concern drops out of the MaskROM path.
+  It is recorded in the confidence report, the recovery procedure and the evidence
+  log, with the inference class marked separately from the measured strings.

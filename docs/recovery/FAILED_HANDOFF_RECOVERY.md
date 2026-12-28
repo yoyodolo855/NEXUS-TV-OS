@@ -541,7 +541,7 @@ thing that can tell you what loader is correct.
 
 | Item | What it must be | Status |
 |---|---|---|
-| A loader package that matches **this board's DRAM** | The unit's own loader is in the verified backup: an `RKNS` idblock at sector 64, 131,456 bytes, SHA-256 `b23b1e62…`, carrying DDR `V1.06 20210326`. Extract and verify it with `python3 scripts/recovery/extract_loader.py --backup <backup> --out <path>` | **recoverable, never used.** The blob is the one this unit runs, which is stronger than a type match, but it has not been exercised and a rkbin substitute is not warranted |
+| A loader package that matches **this board's DRAM** | The unit's own loader is in the verified backup: an `RKNS` idblock at sector 64, 131,456 bytes, SHA-256 `b23b1e62…`, carrying DDR `V1.06 20210326`. Extract and verify it with `python3 scripts/recovery/extract_loader.py --backup <backup> --out <path>` | **recoverable, never used.** The blob is the one this unit runs, which is stronger than a type match: it carries a four-entry DRAM-type table (`LPDDR2`/`LPDDR3`/`LPDDR4`/`LPDDR4X`) and picks at runtime, so no type has to be named in advance (measured 2026-12-28, EVIDENCE_LOG). It has still not been exercised and a rkbin substitute is not warranted |
 | `rkdeveloptool` on a host with the board on USB | Pinned `304f073752fd25c854e1bcf05d8e7f925b1f4e14`, GPL-2.0 ([SOURCES.md](../research/SOURCES.md)) | pinned; presence on the run host not recorded |
 | The verified backup, present on the run host | `FILES.sha256` plus archives, validated with `validate_stock.py` | CONFIRMED as a verified copy; presence on the run host is checklist item 7 |
 | The sector map for the partitions that would be written | [PARTITION_ANALYSIS.md](../hardware/PARTITION_ANALYSIS.md) | CONFIRMED |
