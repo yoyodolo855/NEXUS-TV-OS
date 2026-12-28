@@ -557,6 +557,30 @@ on this unit**:
   conditional reservation conflict; neither the active pool address nor the DT
   selected at a future handoff is established.
 
+## Removable storage as a write channel (measured 2026-12-28)
+
+The operator asked whether the SD slot could carry the diagnostic boot, since
+USB cannot. The answer from the running system is **not on this unit as
+configured**:
+
+| Measurement | Value |
+|---|---|
+| MMC controllers in the DT | `dwmmc@fe2b0000`, `dwmmc@fe2c0000`, `sdhci@fe310000`, `dwmmc@fe000000` |
+| `androidboot.boot_devices` | `fe310000.sdhci,fe330000.nandc` |
+| `mmc0` binds to | `fe2b0000.dwmmc` — a data controller, **not** the SD slot |
+| Block devices present | only `mmcblk2` (eMMC); no `mmcblk0`/`mmcblk1` |
+| `sdhci@fe310000` DT | `status = okay`, but **`cd-gpios` is empty** and no `non-removable` or `broken-cd` |
+
+The slot the SoC lists first for booting has no card-detect GPIO in this tree,
+and nothing is bound as a card host behind it. A card inserted today would not
+be seen by Android. Whether the *bootrom* probes it before Android is a separate
+question, answerable only by a power-on attempt with a card in place and is
+**NOT TESTED**.
+
+Consequence: SD is not a route to write the diagnostic kernel on this stock
+system. It remains a candidate only for a bootrom-level test, which tells us
+nothing if it fails.
+
 ## Proven versus unproven
 
 **Proven (CONFIRMED).**

@@ -674,3 +674,15 @@ reproducibility remains unverified.
   is `550 system:log`, so those commands remain valid; `BOOT_LOG_CAPTURE.md`
   already said so and was validated live on 2026-12-25. I checked before rewriting
   and did not change working instructions.
+
+- **SD is not a write route on this unit, measured.** The operator asked whether
+  the SD slot could carry the diagnostic kernel once USB proved unusable. Read
+  from the running system: the DT exposes four MMC controllers, but `mmc0` binds
+  to `fe2b0000.dwmmc` (a data controller) rather than the `sdhci@fe310000` slot,
+  only `mmcblk2` exists as a block device, and `sdhci@fe310000` has an empty
+  `cd-gpios` with neither `non-removable` nor `broken-cd`. A card inserted today
+  would not be enumerated by Android. Recorded in `RAM_BOOT_READINESS.md` with
+  the bootrom question kept explicitly NOT TESTED rather than assumed either way.
+- **The device went offline mid-session** (`No route to host` on 8022, with the
+  build host's own interface still up), so the last two queries were not
+  completed. Everything recorded above came from reads that did complete.
