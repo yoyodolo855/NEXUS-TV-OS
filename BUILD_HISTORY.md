@@ -781,17 +781,21 @@ reproducibility remains unverified.
   value from `/proc/cmdline` or `fastboot getvar all` before starting — which is
   better for every reader, not only a redaction.
 - **Pre-existing examples were also real addresses.** `WINDOWS_OPERATOR_GUIDE.md`
-  and `HOW_TO_RUN_INVENTORY.md` used `192.168.1.173` (this unit) and
-  `192.168.1.50` in instructions. Both now use the documentation-reserved range
-  from RFC 5737 (`192.0.2.10`, `192.0.2.50`), so the examples are never a real
-  host and never collide with a reader's own network.
+  and `HOW_TO_RUN_INVENTORY.md` carried this unit's own address and a
+  plausible-looking private address in their instructions. Both now use the
+  documentation-reserved range from RFC 5737, so an example is never a real host
+  and never collides with a reader's own network.
 - **A guard was added, and broken before it was trusted.** The static checks now
   fail on a captured `androidboot.serialno` value or a private IPv4 address in a
-  tracked file. Verified three ways: clean tree passes; appending
-  `androidboot.serialno=… 192.168.1.50` to a document fails with the file and line
-  named; reverting passes again. Test fixtures were excluded deliberately, since
-  one of them contains sample identifiers precisely to prove that the inventory
+  tracked file. Verified three ways: the clean tree passes; appending a synthetic
+  serial and a private address to a document fails with the file and line named;
+  reverting passes again. Test fixtures were excluded deliberately, since one of
+  them contains sample identifiers precisely to prove that the inventory
   summariser redacts them.
+- **The guard immediately caught this very entry**, whose first version quoted the
+  addresses it was describing. The entry was rewritten to describe them instead of
+  restating them. That is the intended behaviour: the rule applies to the record
+  of the rule.
 - **Checked and found benign:** the only `PRIVATE KEY` matches are the secret
   scanner's own regex and a detached-signing test asserting that throwaway keys
   are encrypted; the only `password` matches are policy statements.
