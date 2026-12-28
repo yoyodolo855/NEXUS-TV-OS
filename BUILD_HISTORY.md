@@ -799,3 +799,36 @@ reproducibility remains unverified.
 - **Checked and found benign:** the only `PRIVATE KEY` matches are the secret
   scanner's own regex and a detached-signing test asserting that throwaway keys
   are encrypted; the only `password` matches are policy statements.
+
+## 2026-12-28 hardening the identifier guard, and stating its gap
+
+- **The guard had a hole I found by testing it, not by reading it.** The first
+  version matched `androidboot.serialno=…` and a `serialno` table row, but a
+  value pasted as `fastboot -s …` or `adb -s …` went straight through. Those are
+  the realistic ways an operator pastes a serial into a document, and the project
+  already writes `adb -s "$DEVICE_ADB"` in its own instructions.
+- **What it matches now**: the kernel parameter, `getprop`-style `[ro.serialno]`
+  output, a `serialno` table row, `fastboot`/`adb -s`, and private IPv4 ranges.
+- **Two false positives the first attempt produced, and how they were fixed.**
+  `-s SERIAL` in a usage line and `-s serial` in a test fixture both matched. The
+  rule now requires a serial-shaped token — at least one digit with uppercase
+  characters — which drops both while still catching real values.
+- **A residual gap, stated rather than hidden.** A serial quoted bare inside
+  prose is not matched. A pattern loose enough to find it would also match model
+  names such as an `X88PRO20`-style token, and a guard that cries wolf gets
+  switched off. The risk is bounded by the procedure now telling each reader to
+  read their own value, so there is no reason to write one down.
+- **The pattern is now covered by tests rather than by my memory.** A new
+  `tests/security/test_identifier_guard.py` reads the expression out of
+  `run_static_checks.sh` (so the two cannot drift), translates its POSIX
+  `[[:space:]]` class into Python's spelling with an assertion that the
+  translation happened, and checks 7 forms that must match and 4 that must not,
+  including the RFC 5737 reserved ranges and a model name. 12 tests.
+- **Verified end to end after each change**: appending a synthetic serial as a
+  `-s` argument to a document fails the static checks with the file and line
+  named; reverting passes again. Full suites: build 156, host 14, product 15,
+  recovery 33, security 12 — 230 tests, all passing.
+- **The guard caught this entry twice.** Both drafts quoted the very forms the
+  rule forbids, in the act of describing them. Each time the check failed on this
+  file and named the line, which is the intended behaviour: the record of the rule
+  is subject to the rule.

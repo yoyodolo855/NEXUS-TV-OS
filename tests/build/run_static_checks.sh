@@ -40,8 +40,15 @@ step "no unit identifiers or private addresses"
 # sample identifiers in order to prove that redaction works, and flagging them
 # would only push the fixtures elsewhere. Documentation and shipped content are
 # what must never carry a real one.
+#
+# The forms covered are the ones a value actually gets pasted in as: the kernel
+# parameter, a `getprop`-style `ro.serialno` line, a `serialno` table row, and a
+# `fastboot -s` / `adb -s` argument. A serial quoted bare inside prose is not
+# matched, because a pattern loose enough to find it would also match model names
+# such as a `X88PRO20`-style token. That residual gap is accepted and recorded in
+# BUILD_HISTORY.md rather than papered over with a noisy rule.
 hits=$(git ls-files -z 2>/dev/null | xargs -0 grep -nE -- \
-  'androidboot\.serialno=[A-Za-z0-9]{6,}|serialno[^|]{0,20}\|[^|]*`[A-Za-z0-9]{8,}`|\b(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}\b' \
+  'androidboot\.serialno=[A-Za-z0-9]{6,}|ro\.serialno[^A-Za-z0-9]{1,12}[A-Z]*[0-9][A-Z0-9]{4,}|serialno[^|]{0,20}\|[^|]*`[A-Z]*[0-9][A-Z0-9]{4,}`|(fastboot|adb)[^|]{0,12}-s[[:space:]]+["@]?[A-Z]*[0-9][A-Z0-9]{4,}|\b(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}\b' \
   2>/dev/null | grep -vE '^(tests/build/run_static_checks\.sh|tests/security/.*):' \
   | grep -vE '^tests/.*:\s*[0-9]+:\s*(secret|sample|[a-z_]+ *=)' || true)
 if [ -n "$hits" ]; then
