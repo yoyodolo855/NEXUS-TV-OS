@@ -12,8 +12,8 @@ TMP=$(mktemp -d) || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
 mkdir -p "$TMP/bin"
-cat > "$TMP/bin/adb" <<'EOF'
-#!/usr/bin/env bash
+printf '#!%s\n' "$(command -v bash)" > "$TMP/bin/adb"
+cat >> "$TMP/bin/adb" <<'EOF'
 [ "${1:-}" = "-s" ] && shift 2
 case "${1:-}" in
   get-state) echo device ;;
@@ -36,6 +36,9 @@ expected=$(awk '/^### /{n=$2; r=0; for(i=3;i<=NF;i++) if($i=="root") r=1; if(!r)
   "$ROOT/scripts/device/inventory-sections.txt" | sort -u)
 outdir=$(find "$TMP/out" -mindepth 1 -maxdepth 1 -type d | head -1)
 missing=0
+cmp "$ROOT/scripts/device/inventory-sections.txt" "$outdir/inventory-sections.txt" || exit 1
+actual=$(awk '{print $1}' "$outdir/section-status.txt" | sort)
+if [ "$actual" != "$expected" ]; then echo 'FAIL: unexpected or duplicate sections'; exit 1; fi
 for n in $expected; do
   if [ ! -e "$outdir/sections/$n.txt" ] && [ ! -e "$outdir/sections/$n.bin" ]; then
     echo "FAIL: no output for section $n"; missing=1

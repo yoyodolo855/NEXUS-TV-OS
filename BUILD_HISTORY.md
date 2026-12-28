@@ -1,7 +1,834 @@
 # Build history
 
-| Date | Build ID | Commit | Manifest | Result | Notes |
-|---|---|---|---|---|---|
-| 2026-12-21 | kernel-toolchain-1 | Rockchip `develop-6.1` `77168c8d` | `rockchip_defconfig` | PASS (compile only) | Linux 6.1.172, clang/LLVM, 33:42 wall, 1.8 GB peak RSS. Toolchain check, not a product build. Boot NOT TESTED |
-| 2026-12-21 | kernel-android14-1 | Hardkernel `rk35_14.0.0_master` `3d9a2eac` | `rockchip_defconfig` + `android-14.config` | PASS (compile only) | Linux 6.1.172, clang 18.1.3, 39:46 wall, 2.36 GB peak RSS, `Image` 36,827,144 bytes, 4 modules. Boot NOT TESTED |
-| 2026-12-22 | kernel-nexus-1 | Hardkernel `rk35_14.0.0_master` `3d9a2eac` | `rockchip_defconfig` + `android-14.config` + `nexus_x88pro.config` | PASS (compile only) | `6.1.172-nexus`, `Image` 35,956,744 bytes, peak RSS 2.29 GB. Plus rtw88 SDIO modules (`lwfinger/rtw88` `f1dd7c3a`): 4 modules, 0 warnings. Boot NOT TESTED |
+Summary page. The chronological record of every build, measurement and host
+experiment lives in the [build ledger](docs/kernel/BUILD_LEDGER.md); this page
+keeps the current state and the artifact tables.
+
+| What | Where |
+|---|---|
+| Chronological build and measurement entries (47 bullets, 14 table rows at split time) | [docs/kernel/BUILD_LEDGER.md](docs/kernel/BUILD_LEDGER.md) |
+| Dated recovery measurements (device reads, ramoops, USB, DTB) | [docs/recovery/EVIDENCE_LOG.md](docs/recovery/EVIDENCE_LOG.md) |
+| RAM-boot gate status and loader facts | [docs/recovery/RAM_BOOT_READINESS.md](docs/recovery/RAM_BOOT_READINESS.md) |
+| Product build profiles | [Build scripts](scripts/build/README.md), [kernel configs](kernel/README.md) |
+
+## Current state
+
+- **Latest product profile:** `kernel-nexus-2` — Hardkernel `3d9a2eac`, rtw88
+  `f1dd7c3a`, NPU off, Android 14 plus the repository fragment, PASS (compile
+  only). Boot and Wi-Fi loading NOT TESTED. Artifact table below.
+- **Latest diagnostic profile:** `6.1.172-nexus-diagnostic` at pinned Hardkernel
+  `3d9a2eac47af7496d54715c33045d89e9a27213b`. Resolved config 210,685 bytes
+  SHA-256 `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`;
+  Image 35,823,624 bytes SHA-256
+  `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee`. The
+  `--diagnostic` checker passed before and after compilation and QEMU reached
+  PID 1/IDLE. Hardware boot NOT TESTED.
+- **Latest board DTB:** 158,427 bytes SHA-256
+  `96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568`, compiled
+  from board DTS SHA-256
+  `a80e9e85667514f97326b90138be7cba498c9c5ed8761b68a9fc4f52910dddf3`. Compiled
+  only; see [LIVE_DT_RECONCILIATION.md](docs/recovery/LIVE_DT_RECONCILIATION.md).
+- **Latest shipped hardened kernel:** `6.1.172-nexus-x88-test`, config SHA-256
+  `cc71e27d5bd1629da97c87b0fe0c16c2ad1dffb8385341821940396a18636690`, Image
+  SHA-256 `fb06710b059267e06ac121214e755dd5b4aa7eda78f33cd54108223942078d32`.
+- **Diagnostic layout:** still **BLOCKED** on placement under the stock-address
+  hypothesis. The loader ignores the v2 header addresses and `fastboot boot`
+  arms a reboot, so no packed layout is cleared to run. See
+  [RAM_BOOT_READINESS.md](docs/recovery/RAM_BOOT_READINESS.md).
+
+## kernel-nexus-2 artifacts
+
+Fresh output directory, Clang 18.1.3, exit 0. The build started before the final
+wrapper safeguards landed. The fragment and Kbuild matched `cd10801` byte for
+byte. The compile log had three `cyttsp5` touchscreen Kconfig warnings. `Image`
+has the same size as `kernel-nexus-1` but a different digest. Bit-for-bit
+reproducibility remains unverified.
+
+| Artifact | SHA-256 |
+|---|---|
+| Resolved `.config` | `333f8e98d3492168805d64cf5a900fb8e5b1b2b3358db2a12a75ef0a64457a9e` |
+| `Image` (35,956,744 bytes) | `90663c32f54c888e2fff9058eaa72c3b1672fe2496f0e1621806a0d91a35e014` |
+| `rtw_core.ko` | `acda41b03a0acd47a9a3601bc371acfb08c2b2612ddf8af4aa5df4d5ce6f0a4b` |
+| `rtw_sdio.ko` | `21d6ac2c76ead1407a68eb39d8395afb1f616f12d476c0a6571ac3ebb8e2e6db` |
+| `rtw_8821c.ko` | `629b50147008e699e9865120342de4041c78c89877c878f737bcdee052b2cfe6` |
+| `rtw_8821cs.ko` | `efba3901418fc0a39ae60b58c161e293a4521c34b5910dd47709224cef6587ca` |
+
+## Notes that are not entries
+
+- The ledger preserves entries as written, including their original evidence
+  classes. Where a later measurement superseded an entry's conclusion (the
+  loader address question in particular), the replacement is recorded in
+  [RAM_BOOT_READINESS.md](docs/recovery/RAM_BOOT_READINESS.md) rather than by
+  rewriting history.
+- The ledger carries its own entry inventory so later additions can be counted.
+
+## 2026-12-26 control-flow integrity assessment
+
+- **ThinLTO + CFI_CLANG evaluated: feasible, not enabled.** With clang 18.1.3 the
+  tree accepts `CONFIG_LTO_CLANG_THIN=y` and `CONFIG_CFI_CLANG=y` and drops
+  neither, and a 613-object subset compiles with `-fsanitize=kcfi` (0 errors,
+  269 MB peak RSS, 408 MB disk). **Correction to an earlier note: CFI_CLANG does
+  not depend on LTO in this tree**, so the stated cause was wrong.
+- **Why it is not enabled.** A non-CFI module loads onto a CFI kernel without any
+  vermagic or taint gate, because arm64 does not set `ARCH_USES_CFI_TRAPS`; the
+  first indirect call into it raises `die("Oops - CFI")`. Every module therefore
+  has to be rebuilt against the CFI kernel, including the out-of-tree rtw88 set
+  and Mali. Cost is roughly 1.3-1.5x a normal build because ThinLTO defers
+  codegen to a memory-heavy link, and a full Image on this 4-vCPU host projects
+  to about 9.7 h of compile. The change is refused until the module rebuild path
+  is proven end to end.
+
+## 2026-12-25 launcher and signing rehearsal
+
+- **Launcher focus model PASS (208,313 checks).** `FocusModel` provides a
+  deterministic D-pad grid with explicit `CLAMP`/`WRAP` policies, RTL mirroring
+  of Left/Right, remembered-column focus memory and an accessibility label
+  contract (`TileLabelPolicy`, never empty, 120 code points, control characters
+  stripped). The plain-Java runner executes 15 suites against an independent
+  reference oracle and exits non-zero on failure; `HomeActivity` compiles under
+  `--release 17 -Xlint:all -Werror` with no AndroidX. Reproduced independently
+  through the workstation JDK (OpenJDK 21). Device behaviour, TalkBack and
+  frame timing remain untested.
+- **Launcher APK built with the new model.** `build-launcher-grid.sh` now
+  compiles all six core classes; output `grid-unsigned.apk` 11,483 bytes
+  SHA-256 `27e9b226d820ea882c28d4dfa3b6390511b842c203ebf6bf083a660b492fa573`,
+  badging confirms `org.nexustv.launcher` with a Leanback launcher activity and
+  no requested permissions.
+- **APK signing rehearsal PASS (throw-away RSA-4096).** Signed with `apksigner`
+  v3 (`--min-sdk-version 30`), `verify` reported the disposable certificate, and
+  a one-byte edit inside the DEX was rejected. This closes the APK-signing gap
+  previously listed in ADR-006 as untested; no release key exists and nothing
+  was installed on a device.
+- **Platform build capacity measured.** The shared builder has 7.75 GiB RAM,
+  312 GiB free disk and 4 vCPU against AOSP's 64 GB / 400 GB floor. Also
+  established that `lunch aosp_arm64 && m` is not cheaper than `m droid`
+  (Soong resolves the full graph), so there is no small-tree Android build.
+  Recorded in [PLATFORM_BRINGUP.md](docs/android/PLATFORM_BRINGUP.md#31-a-smaller-build-target-does-not-reduce-the-tree).
+
+- **Loader address question answered from the live partition (no console).** The
+  `uboot` partition was read over root ADB; the first payload hashes to
+  `18481342…333c6f`, identical to the audited copy. Disassembling the compiled
+  `boot_android` handler (`0xa08580`, reached from the command table row at
+  `0xb1ce20`) shows it reads **`kernel_addr_r`**, not `android_addr_r`, and
+  rounds the value **down to a 2 MiB boundary** (`and x20, x0,
+  #0xfffffffffff80000`), falling back to `0x00c00800` when unset. So
+  `kernel_addr_r=0x00a80000` places the kernel at `0x00a00000`.
+- **Placement screen result changes.** The diagnostic kernel at `0x00a00000`
+  spans `0x00a00000-0x02c2a008`, inside bank 1, clear of the staging buffers,
+  CMA, logo/LUT and the bank holes; the ramdisk and DTB land in their own
+  staging slots by design. `check-boot-memory.py` with the real values returns
+  **ENV PLACEMENT CLEAN** (exit 0). The previous BLOCKED result came from
+  screening the header address `0x10008000`, which this code path never reads.
+- **What remains unproven:** whether the loader accepts an image of this size at
+  that base, and whether the board returns to Android after a failed run. Both
+  need a hardware attempt, not more static analysis.
+
+## 2026-12-26 self-recovering diagnostic boot
+
+- **Problem found while writing the failed-handoff procedure.** If the diagnostic
+  boot hangs, the operator's only options are a cold power cycle, which loses the
+  ramoops record because cold persistence is unverified, or leaving the board
+  stuck. Neither returns evidence.
+- **Mechanism verified in the pinned tree.** `panic()` calls
+  `kmsg_dump(KMSG_DUMP_PANIC)` *before* the `panic_timeout` delay and
+  `emergency_restart()` (`kernel/panic.c`), and `fs/pstore/platform.c` handles
+  `KMSG_DUMP_PANIC`. A deliberate panic therefore writes the record first and
+  then performs a warm reset back to the normal boot path.
+- **Init change.** After the marker block the diagnostic init now logs
+  `NEXUS_DIAG_PANIC_AFTER_IDLE`, idles 60 s and raises a panic, so a failed run
+  returns to Android on its own with the evidence intact. A
+  `-DNEXUS_DIAG_HOLD=1` build keeps the board up for a serial session.
+  `CONFIG_PANIC_TIMEOUT=5` is now pinned in `diagnostic.config` so the warm reset
+  cannot be lost to a config change.
+- **QEMU evidence.** Fresh VM build: ramdisk SHA-256
+  `fe4687c11bb8daa829e1c4b3c1b43da29fc2a276acf1a2c6abc750c7741b3116`. Serial log
+  shows the marker block, then `NEXUS_DIAG_TRIGGERING_PANIC` at 63.4 s,
+  `Kernel panic - not syncing: Attempted to kill init!`, and
+  `Rebooting in 5 seconds..`. This path is emulation-only; the board has not run
+  it.
+
+- **DTB provenance marker (host + QEMU).** The packed image embeds the DTB twice,
+  and the copies were byte-identical, so a boot could not say which tree the
+  loader passed. Each copy is now tagged in
+  `/reserved-memory/nexus-ramboot-marker/nexus,present` as `head` or `second`,
+  and the diagnostic init logs `NEXUS_DIAG_TREE present=<tag>`. The node is
+  inert: `of_fdt_device_is_available()` skips it because it is
+  `status="disabled"`, so `__reserved_mem_reserve_reg()` is never reached, and
+  it carries no `reg` or `size`. Verified in the pinned `drivers/of/fdt.c`.
+  Marking is opt-in (`NEXUS_LAB_TREE_MARKER=1`); a default pack is byte-unchanged.
+- **Proc mount disclosure.** The marker is readable only through
+  `/proc/device-tree`, so the init now makes exactly one read-only procfs mount
+  (`MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC`) and can be built out with
+  `-DNEXUS_DIAG_NO_MOUNT`. The init previously mounted nothing; this is a
+  documented policy change, not an oversight.
+- **QEMU evidence.** Fresh VM build, two independent rebuilds byte-identical:
+  `init` `15bdfe940bcec520a01aa115b7637870186bfc35efbc35d04b6fe40065780da8`,
+  `ramdisk.cpio.gz`
+  `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. Boot on an
+  unmarked tree prints `NEXUS_DIAG_TREE present=absent` with PID 1 and IDLE, so
+  the mount works and an absent marker is never read as "second".
+
+- **Kernel Image reproducibility re-tested (resolves a clean-room report).** A
+  clean-room run reported that the diagnostic Image hash depended on the
+  build-output path length. That is not reproducible here: copying the same
+  output tree to `work/p1` (short) and `work/pathlength-different-xyz` (long)
+  and rebuilding with the pinned clang/ccache produced the identical
+  `f6d334173dd6ab4bf758cdcbf52476ee6704dcc41c746e86f59cafe98910e4ee` in both
+  cases and in the stored tree. The kernel does pass only
+  `-fmacro-prefix-map=$(srctree)/=` (Makefile:1123) and `CONFIG_DEBUG_INFO=y`,
+  so debug paths are present, but they do not change the Image digest for this
+  configuration. The earlier report's Image difference came from a build that
+  did not complete, not from the path.
+- **Final handoff artifact rebuilt with the current init.** `layout.img`
+  36,413,440 bytes, SHA-256
+  `38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7`, from the
+  diagnostic Image `f6d33417…` and the marker-bearing ramdisk `933e6276…`.
+  `boot-layout-lab.sh` reports `LAYOUT_ONLY_DONE`, `check-boot-memory.py` exits 0
+  with the real loader addresses, and `smoke-packed.sh` round-trips all four
+  payloads and reaches PID 1 in QEMU. Earlier same-day packs are marked
+  superseded in the handoff document.
+
+- **Handoff artifact reproduced from the committed tree.** A fresh `git`-equivalent
+  export of `scripts/` and `device/` at `62d8a0a`, built on the pinned kernel
+  checkout, reproduced the recorded artifact bit for bit: `layout.img`
+  `38b428089d08acd4b5a3181214c01c8f16b0a1c7f01ebe4b9abccea6e840b7e7` and
+  `ramdisk.cpio.gz`
+  `933e627656109b4f7141df1809ffa00dc7ba66ffb35e787362c35403a704363c`. Both the
+  ramdisk and packing scripts exited 0 and the packer printed
+  `LAYOUT_ONLY_DONE`. The artifact recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) is
+  therefore reproducible from the repository, not just from one working
+  directory.
+
+- **Final artifact QEMU smoke PASS.** The 36,413,440-byte handoff layout booted
+  under QEMU from the freshly built ramdisk. Serial markers present:
+  `NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC`, `NEXUS_DIAG: PID=1 ...` (twice,
+  console and printk), `NEXUS_DIAG: IDLE` (twice), `NEXUS_DIAG_PROOF_BEGIN`/
+  `_END`, `NEXUS_DIAG_RELEASE`, `NEXUS_DIAG_TREE`, `NEXUS_DIAG_PANIC_AFTER_IDLE`,
+  then the designed panic. This exercises the complete artifact, not an
+  intermediate build.
+- **Handoff artifact guard added.** `scripts/build/check_handoff_artifact.py`
+  compares the size and SHA-256 recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) against a
+  supplied file, so a stale or mistyped record fails instead of sending an
+  operator to the wrong image. Seven unit tests cover match, wrong size, same
+  size with a different digest, a missing file and a malformed document.
+
+## 2026-12-26 identity baseline for the handoff attempt
+
+- **Gap closed: no pre-run identity baseline.** `scripts/device/identity_baseline.py
+  capture` records the five boot properties, `/proc/version`, the SHA-256 of the
+  six partitions that a handoff could touch, and the 512-byte BCB sector;
+  `compare` reports any difference afterwards. `misc` is listed separately
+  because a mode entry may legitimately rewrite it, while a non-zero BCB after a
+  run is always a problem. The BCB is read with `head`/`tail` over the block
+  device rather than `dd`, so no write-capable tool appears in device-side code;
+  the read-only audit now also skips `__pycache__` bytecode.
+- **Baseline captured on the reference unit** (root ADB, 2026-12-26). BCB sector
+  all zero. `boot`, `uboot`, `recovery`, `vbmeta` and `dtbo` match the recorded
+  backup exactly. `misc` differs from the backup because the 2026-12-22 restore
+  test wrote it; the BCB sector itself is clean, which is the value that matters
+  for a handoff. The capture file is kept with the private evidence, not in the
+  repository.
+- Also corrected the Phase 4 row in `ROADMAP.md`, which still described the RAM
+  boot as blocked after the loader destination was established.
+
+## 2026-12-26 loader package located in the backup
+
+- **The unit's own loader is in the verified backup.** The `head` region holds an
+  MBR at sector 0, GPT at sector 1, and a Rockchip `RKNS` idblock at sector 64
+  (`0x8000`). The idblock declares one entry of **131,456 bytes (`0x20180`)**
+  spanning `0x8000-0x28180`, with no padding inside that span and nothing after
+  it, so the image is complete and not truncated. Verified twice on the build VM
+  from `head.img.gz` (SHA-256 of the gzip stream `83886cc2…`, of the extracted
+  loader `b23b1e62263cd0cd39eb36fbfe2927a766af7277b61be689083263b09fca3234`).
+- Contents: the `DDR Version V1.06 20210326` banner and `LPDDR4`/`LPDDR4X`
+  strings. The strings do **not** name RK3568 (no `rockchip_rk3568_otp_read`), so
+  the silicon target is not established from them alone; the board does run this
+  loader, which is stronger evidence than the strings.
+- What this changes: the last-resort MaskROM recovery described in
+  [FAILED_HANDOFF_RECOVERY.md](docs/recovery/FAILED_HANDOFF_RECOVERY.md) no longer
+  has "no loader package" as a gap. What remains is that the blob has never been
+  used, and writing it is a persistent operation outside that procedure's scope.
+
+- **Loader extraction is now a reproducible, verified step.**
+  `scripts/recovery/extract_loader.py` reads the verified backup, checks the
+  decompressed `head` region against the digest its manifest records
+  (`83886cc2…`), validates the `RKNS` idblock at sector 64 (one entry, span
+  inside `4096..4194304`, span inside the region, no trailing zeros, no second
+  header), then writes the loader only when the extracted digest equals the
+  recorded value. Run against the real backup on the build VM it produced
+  131,456 bytes at `0x8000`, SHA-256
+  `b23b1e62263cd0cd39eb36fbfe2927a766af7277b61be689083263b09fca3234`, exit 0.
+  Eleven unit tests cover the structure rules and both refusal paths.
+- The first version of the tool hashed the `.gz` container rather than the
+  decompressed region and therefore refused the real backup; the run caught it
+  and the check now matches the manifest's definition.
+
+- **Self-recovery design flaw found and corrected.** The diagnostic init panics
+  after a bounded idle so a failed boot returns on its own. Checking how that
+  reset is issued showed a gap: on arm64 `psci_sys_reset` calls the *cold*
+  `SYSTEM_RESET` unless `reboot_mode` is warm or soft, and `panic_reboot_mode`
+  defaults to `REBOOT_UNDEFINED`. A cold reset would discard the ramoops record —
+  exactly the evidence the panic was meant to preserve. The kernel does provide
+  the control: `reboot=panic_warm` sets `panic_reboot_mode`, which `panic.c`
+  applies to `reboot_mode` before `emergency_restart()`
+  (`kernel/reboot.c`, `kernel/panic.c`).
+- **QEMU check.** With `panic=5 reboot=panic_warm` the current artifact prints
+  `NEXUS_DIAG_TREE present=absent` at 2.4 s, panics at 62.9 s and logs
+  `Rebooting in 5 seconds..`; ramdisk `933e6276…` unchanged. QEMU's `virt`
+  machine does not exercise the PSCI reset path this board uses, so the boot
+  argument is accepted and the sequence is right, but whether this SoC honours
+  `SYSTEM_RESET2(SYSTEM_WARM_RESET)` remains **NOT TESTED**.
+
+- **The artifact's command line was missing the settings the new behaviour needs.**
+  The packed layout carried only `rdinit=/init`. A panic reset is cold without
+  `reboot=panic_warm`, and the diagnostic init relies on a bounded `panic=`, so
+  the artifact now carries
+  `console=ttyFIQ0,1500000n8 earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm`.
+  The value is a named constant in `boot-layout-lab.sh` (overridable with
+  `NEXUS_DIAG_CMDLINE`) rather than an inline string.
+- **The verifier now rejects an artifact without it.** `verify-boot-layout.py`
+  reads the stored command line and requires `rdinit=/init`, `panic=` and
+  `reboot=panic_warm`; a new regression test proves each missing token fails.
+  The existing fixtures had to be updated, which is the guard doing its job.
+- Rebuilt artifact: `layout.img` 36,413,440 bytes, SHA-256
+  `a0af536dd8d8d55b1ea62ccd404c848f319d04a8d85a663224830ffa491193e4`, ramdisk
+  unchanged at `933e6276…`, `LAYOUT_ONLY_DONE`, and `check-boot-memory.py`
+  reports `ENV PLACEMENT CLEAN` for the loader addresses.
+
+## 2026-12-26 the loader merges the header command line
+
+- **Question answered by measurement, not inference.** Does this board's loader
+  honour the v2 header command line, or replace it? The stock `boot.img` header
+  carries 14 tokens; the live `/proc/cmdline` contains **all 14** plus nine the
+  loader adds (`storagemedia`, `androidboot.mode`, `androidboot.dtb_idx`,
+  `androidboot.serialno`, `earlycon=…`, `androidboot.boot_devices`, …). **Zero
+  header tokens were dropped**, so the packed diagnostic command line is
+  honoured and merged.
+- **Duplicates are harmless.** The loader supplies `earlycon=uart8250,mmio32,0xfe660000`
+  itself, which is byte-identical to the token in the artifact. On a duplicate,
+  `setup_earlycon()` returns `-EALREADY` because `early_con.flags & CON_ENABLED`
+  is already set (`drivers/tty/serial/earlycon.c`), so the first registration
+  wins and the second is ignored. The same token in both places therefore
+  selects the same console either way.
+- **What this changes for the attempt.** The command line recorded in
+  [HARDWARE_HANDOFF_STEPS.md](docs/recovery/HARDWARE_HANDOFF_STEPS.md) is the one
+  the kernel will receive, subject only to the loader's additions. Reading
+  `/proc/cmdline` afterwards remains the confirmation, not the discovery.
+
+- **Operator guide for a Windows host added.** `docs/recovery/WINDOWS_OPERATOR_GUIDE.md`
+  collects the evidence path into one page written for someone who does not use
+  a command line: platform-tools setup, entering the bootloader over the OTG
+  port, a read-only `getvar` set, the bootloader-console branch, the ADB fact
+  set with the recorded baseline to compare against, the BCB check, the
+  inventory collector, and a deliberately narrow recovery test (a warm reboot
+  only). It states which commands write and which are read-only, and lists the
+  five ways an attempt can look broken without being broken.
+
+- **Three defects found in the operator guide by checking it rather than rereading
+  it.** (1) `adb -s %adb%` used an undefined Windows variable. (2) `adb root`
+  restarts the daemon, so the device is absent for a few seconds and the next
+  command fails; the guide now waits and reconnects. (3) The BCB read piped
+  binary through `cmd` redirection, and PowerShell 5.1 rewrites native command
+  output, so the 512-byte sector would have arrived altered and looked corrupt.
+  It now uses `exec-out` captured into a byte array and written with
+  `[System.IO.File]::WriteAllBytes`, which is byte-exact on a stock Windows 11.
+  Verified the argument names of the collector (`-Serial`, `-Out`), the shell
+  collector (`--serial`, `--out`) and `summarize-inventory.py` against the
+  scripts themselves.
+
+- **The handoff artifact reproduces from the current tree.** A fresh export of
+  `scripts/` and `device/` at `d78a524`, built on the pinned kernel, produced
+  `layout.img` `a0af536dd8d8d55b1ea62ccd404c848f319d04a8d85a663224830ffa491193e4`
+  and ramdisk `933e6276…`, matching the recorded values exactly. The artifact the
+  handoff document names is therefore reproducible today.
+- **The guard could not run from an export.** `check_handoff_artifact.py`
+  resolved the document relative to its own location, so an export containing
+  only `scripts/` and `device/` failed with "document not found" — the exact
+  shape of a build host. It now takes `--doc` and names that workaround in the
+  error, with three tests covering the option, its missing value and the
+  guidance. It is also now part of the documented verification sequence rather
+  than an uninvoked script.
+
+- **Three more guide defects found by reading it as the operator would.** The
+  Windows guide assumed tools that a stock Windows 11 does not provide.
+  (1) `adb` was only reachable while inside `C:\\platform-tools`, because the
+  guide changed directory rather than the PATH — and `collect-inventory.ps1`
+  resolves `adb` with `Get-Command`, so the inventory step would have failed in
+  any fresh terminal. A one-time `setx PATH` step was added, with the
+  Environment Variables dialog as a fallback.
+  (2) The guide used a `<repo>` placeholder without saying how to obtain the
+  repository. A Download-ZIP route was added so Git is not required.
+  (3) It invoked `python` without noting that Windows does not ship it. A
+  `winget install` step and an explicit "skip this part, do not send raw files"
+  fallback were added, because the raw inventory contains the unit's serial.
+  The collector also accepts a copy at `tools\\platform-tools\\adb.exe`; the guide
+  now sets up both paths. Section numbering was corrected after the insertions.
+
+- **Documentation drift audit found three stale claims and closed them with a
+  guard.**
+  (1) `HARDWARE_HANDOFF_STEPS.md` said `smoke-packed.sh` "pins the old ramdisk
+  hash and therefore accepts only that pair" — false since the pin was updated to
+  `933e6276…`; it also described the ramdisk without the tree marker, the bounded
+  idle or the procfs mount.
+  (2) `LOADER_DECISION_TREE.md` stated "`/proc` and `/sys` are not mounted by this
+  init" — false for `/proc` since the marker work — and its marker table omitted
+  `NEXUS_DIAG_TREE`, `NEXUS_DIAG_PANIC_AFTER_IDLE` and
+  `NEXUS_DIAG_TRIGGERING_PANIC`, the three markers that decide what the attempt
+  actually did.
+  (3) `EVIDENCE_LOG.md` carried a dated statement that the init mounts nothing;
+  it is correct for that date and is now marked superseded rather than rewritten.
+- **New guard `tests/build/test_marker_docs.py`** extracts every marker from the
+  string literals in `diagnostic/init.c` and requires both recovery pages to list
+  each one. The first extraction attempt used a regex and silently lost every
+  literal after the first string containing `\n`, which is why it reported three
+  markers missing that were present; it now scans C strings character by
+  character and honours escapes. Verified in both directions: deleting a marker
+  row fails the test, restoring it passes.
+- `BOOT_LOG_CAPTURE.md` gained the two panic markers and spells out
+  `NEXUS_DIAG_PROOF_END` instead of abbreviating it as `..._END`.
+
+## 2026-12-27 two defects that made the diagnostic markers unreadable
+
+- **`/proc/device-tree` never resolved.** The kernel creates it as a symlink to
+  `/sys/firmware/devicetree/base` (`drivers/of/base.c`). The init mounted procfs
+  only, so the link dangled and every device-tree line read as absent even when
+  the property was present. The tree-provenance marker therefore could not do its
+  job: `present=absent` conflated "no marker" with "could not read". The init now
+  also mounts sysfs read-only (`MS_RDONLY|MS_NOSUID|MS_NODEV|MS_NOEXEC`).
+  Verified in QEMU: the log now carries
+  `NEXUS_DIAG_FDT /sys/firmware/fdt size=1048576` and
+  `NEXUS_DIAG_DT /proc/device-tree/compatible str=linux,dummy-virt`, which were
+  absent before.
+- **`/dev/pmsg0` could never exist.** It has a dynamic major and no static node
+  is possible, and the kernel does not automount devtmpfs for an initramfs boot
+  (`drivers/base/Kconfig`: "does not affect initramfs based booting"). The pmsg
+  marker was unreachable on hardware. The init now reads
+  `/sys/class/pmsg/pmsg0/dev`, creates the node with `mknod`, and logs the
+  outcome. Verified in QEMU against a ramoops backend passed on the command line:
+  `NEXUS_DIAG_PMSG node-created dev=253:0` then `NEXUS_DIAG_PMSG marker-written`.
+- Seven `NEXUS_DIAG_PMSG` state markers make that path visible; both recovery
+  marker tables list them and the guard enforces it.
+- Rebuilt artifacts: ramdisk
+  `f9e4aaa640dac63a59e4b11ccb9461f78477cf9972d0ce491ca18df18f1e4df8`, layout
+  `e9c04e99f76866f120d081daaac50c15f715b080ff64539f399dccb5d1b8b68d`
+  (36,413,440 bytes), `LAYOUT_ONLY_DONE`, `ENV PLACEMENT CLEAN`.
+
+- **The QEMU smoke gate had been failing since the panic-idle change, and it was
+  reported as passing.** `smoke-qemu.sh` treats any `Kernel panic` as fatal, but
+  the init now panics by design after a 60-second idle. With a 75-second host
+  timeout the panic lands inside the capture window, so every subsequent run
+  failed while the output was read only far enough to see the markers. Two fixes:
+  the guest now boots with `panic=0` so the designed panic halts and the host
+  timeout still yields the expected `124`; and a panic is accepted **only** when
+  `NEXUS_DIAG_TRIGGERING_PANIC` was logged first. Any other panic, oops or BUG
+  stays fatal. Three harness cases cover it, and breaking the rule makes
+  `designed-panic` fail, so the cases detect a regression rather than merely
+  passing. `smoke-packed.sh` now reports `PACKED_PAYLOADS_DONE` with rc 0.
+- **Config dependencies of the init re-checked against the resolved diagnostic
+  config:** `PRINTK`, `PROC_FS`, `SYSFS`, `OF`, `PSTORE`/`RAM`/`PMSG`/`CONSOLE`,
+  `TMPFS`, `PANIC_TIMEOUT=5` are all set; `/sys/firmware/fdt` is created by
+  `of_fdt_raw_init()` under `CONFIG_SYSFS`, which QEMU confirms by reporting its
+  size. `MAGIC_SYSRQ` stays off as intended.
+
+## 2026-12-27 Blood language evaluated; its mechanism adopted
+
+- **Blood (`anomalyco/blood`, MIT, v0.0.25) was installed and exercised on the build
+  VM**, not judged from its README. The VM meets every documented requirement
+  (x86-64, glibc 2.39, clang 18.1.3, Xeon 8160 with AVX2). `blood new`, `blood
+  test` and `blood build` worked: 2.0 s for the first build-and-test cycle and
+  0.016 s for the incremental re-run with `cached=1`.
+- **Not adopted.** It is pre-alpha with no back-compatibility and unaudited
+  cryptography, while this project's artifact guard is security-relevant; CI runs
+  on a GitHub runner with no Blood toolchain, so every job would gain an install
+  step; and the genuinely slow paths here are kernel compiles and VM round-trips,
+  which no compiler accelerates. Recorded as decision D21 so the evaluation is
+  not repeated.
+- **What was adopted is the mechanism that matters.** Two failed gates were
+  reported as passing because output was read only far enough to see the expected
+  markers. `scripts/build/run-verdict.sh` now runs a verification and prints one
+  line, failing when the pass token is absent, repeated, forbidden or accompanied
+  by a non-zero exit. Verified on the real build host:
+  `VERDICT PASS: RAMDISK_DONE`, `VERDICT PASS: LAYOUT_ONLY_DONE`,
+  `VERDICT PASS: ENV PLACEMENT CLEAN`, with the artifact reproducing
+  `e9c04e99…`. Nine harness cases cover it, and the policy now requires it for
+  any verification that takes more than a few seconds.
+
+- **Success-token invariant audited and pinned.** Every build script echoes its
+  token last and runs under `set -euo pipefail`, so `run-verdict.sh` can trust it.
+  `tests/build/test_verdict_tokens.py` now enforces the invariant: one token per
+  script, no `set -e` missing, and the token must be the final statement. The
+  first version of the guard accepted a trailing `echo something_else` because it
+  only checked that the last line began with `echo`; verified in both directions
+  by appending an extra echo and by removing `set -e` (each fails) and restoring
+  (passes). `run-verdict.sh` is exempt: it publishes no token and must capture the
+  command's exit status.
+
+- **The full verification chain now runs through the verdict wrapper, and it
+  exposed the wrapper's own blind spot.** Ramdisk build, packing and the packed
+  QEMU smoke each reported a single verdict —
+  `VERDICT PASS: RAMDISK_DONE`, `LAYOUT_ONLY_DONE`, `PACKED_PAYLOADS_DONE` — with
+  the artifact reproducing `e9c04e99…`.
+  A `--forbid 'Kernel panic …'` guard was included in that run and did **not**
+  fire, which was investigated rather than assumed benign: `smoke-qemu.sh` sends
+  the guest serial stream to its own log and prints one line, so the wrapper never
+  sees the panic text. `--forbid` protects only the wrapped command's stream. The
+  limit is now documented in the script header, in the policy, and pinned by a
+  test that writes a forbidden token to a file and expects the wrapper to pass;
+  crash detection for the guest stays inside `smoke-qemu.sh`, where it belongs.
+- **Two honesty records corrected.** K8 and R24 described the stock MemTotal
+  discrepancy without its cause. Our live evidence fixes it exactly: MemTotal
+  7,887,496 kB exceeds the managed total by 2,097,152 kB, the size of the >4 GiB
+  bank, so that bank is counted twice. Values remain wrong; the cause is no
+  longer unknown.
+
+## 2026-12-27 the handoff artifact had contradictory console settings
+
+- **Found by checking the artifact against the tree it carries.** The recorded
+  handoff artifact was packed with the `uart2` console profile, which disables
+  `fiq-debugger` and enables `/serial@fe660000`, yet its command line named
+  `console=ttyFIQ0`. With the FIQ debugger disabled, that name refers to a device
+  the tree removes, so printk had no live console at all. Only the pstore console
+  would have captured anything.
+- **Which profile is correct.** The unit's live `/chosen` bootargs use
+  `console=ttyFIQ0` and its tree has `fiq-debugger` `okay`, and the diagnostic
+  kernel enables `CONFIG_FIQ_DEBUGGER`. The `original` profile therefore matches
+  the hardware; `uart2` is the fallback for a board whose FIQ path fails.
+- **Fix.** `boot-layout-lab.sh` now derives the `console=` token from the chosen
+  profile (`ttyFIQ0` for `original`, `ttyS2,1500000n8` for `uart2`), and
+  `verify-boot-layout.py` requires a `console=` token to be present.
+- **Rebuilt.** `layout.img` 36,413,440 bytes, SHA-256
+  `e220db6eb8f807df5e27982a20f87188eaf5e799dc5627690a5f9625ffaa35be`, packed
+  `original` + `loader`; `unpack_bootimg` shows
+  `console=ttyFIQ0,1500000n8 … panic=5 reboot=panic_warm` and `fdtget` shows
+  `fiq-debugger` `okay`, so command line and tree now agree.
+
+## 2026-12-27 first userspace component in Rust
+
+- **Toolchain.** The VM's apt is already broken by a pre-existing systemd
+  dependency conflict, and `--fix-broken` was not run because it would modify
+  system packages on a shared host. A user-space Rust 1.75.0 was installed
+  instead via rustup in `~/.cargo` and `~/.rustup`, with the `clippy` component.
+  Nothing system-wide changed.
+- **Kernel Rust assessed.** The pinned 6.1 tree does support it — `rust/` exists
+  and the resolved diagnostic config has `CONFIG_HAVE_RUST=y` — but `CONFIG_RUST`
+  is unset, no kernel Rust toolchain or bindgen is pinned, and the Mali, MPP and
+  RGA drivers are vendor C that reference kernel internals. Kernel Rust is
+  therefore deferred, not rejected.
+- **`tools/nexus-pstore`** is the first userspace component written in Rust. It
+  reads a pstore capture and prints one verdict: `DIAGNOSTIC_RAN`, `STOCK_RAN` or
+  `UNDETERMINED`, with exit codes 0/1/3, plus the tree tag, proof-block
+  completeness, panic state and pmsg state. A banner without the `PID=1` line is
+  `UNDETERMINED`, because the banner only shows how the tree was built; an empty
+  capture is `UNDETERMINED`, because absence is not evidence.
+- **Verified on the build host:** `cargo test --locked` 12 passed, `cargo clippy
+  --locked --all-targets -- -D warnings` clean, release binary 2,366,072 bytes
+  SHA-256 `4c00415cf1d96cb795d816155e62eeb806087ea14598c6e9617a8af6677193d6`.
+  End-to-end on a synthetic capture it printed `VERDICT: DIAGNOSTIC_RAN` exit 0,
+  and on an empty file `VERDICT: UNDETERMINED` exit 3. One test expectation was
+  wrong first (pmsg marker length 28 instead of 27) and was corrected; the code
+  was right.
+- **Decision D22:** new userspace components in Rust; vendor kernel drivers stay
+  C; firmware rewrite out of scope as disproportionate.
+- **CI caught a third gate I had not run locally.** The Rust step runs
+  `cargo fmt --check`, `cargo test`, `cargo clippy` and `cargo build`; the
+  user-space toolchain was installed with the minimal profile, which has no
+  `rustfmt`, so the first push passed tests and clippy but failed formatting.
+  `rustfmt` and `clippy` components were added, `cargo fmt` applied, and the full
+  sequence re-run on the build host before pushing: `FMT_OK`, 12 tests passed,
+  clippy clean, release build. The lesson is the same one this project keeps
+  relearning: run the exact command set the gate runs, not the parts that happen
+  to be installed.
+
+## 2026-12-27 Rust component cross-built and run on the ARM64 device
+
+- **Structure split for reuse.** `tools/nexus-pstore` is now `src/lib.rs` (the
+  classifier) plus a thin `src/main.rs` (CLI), so an Android service can link the
+  library instead of spawning a process. `Cargo.toml` declares both targets and
+  `Android.bp` adds Soong `rust_library` and `rust_binary` candidates following
+  Comprehensive Rust's module list. The Soong modules are not built here: this
+  repository has no AOSP tree.
+- **Static ARM64 build, no NDK.** With `aarch64-unknown-linux-musl`, `rust-lld`
+  and self-contained linking, the tool builds without any C toolchain:
+  2,638,480 bytes, ELF aarch64, static, no `INTERP` or `DYNAMIC`, SHA-256
+  `bf34a5f4ffb5070051813d9e60792833b086d0f815fbb409a7d65ffc251b92b2`.
+- **It runs on the unit.** Executed on the reference phone (aarch64, Android
+  kernel): a diagnostic capture returns `VERDICT: DIAGNOSTIC_RAN` exit 0 with
+  `tree: second` and `pmsg marker: yes`; a stock capture `STOCK_RAN` exit 1; an
+  empty capture `UNDETERMINED` exit 3; bad arguments exit 2; a missing file exit
+  2; `--json` carries every field. This is the first project component written in
+  Rust, cross-compiled for aarch64, exercised on ARM64 hardware.
+- Two mistakes of mine were caught in the process: the library still imported
+  `std::fs` and `ExitCode` that only the binary uses (clippy failed), and an
+  exit-code check that piped through `tail` reported `tail`'s status rather than
+  the tool's — re-measured without a pipeline.
+
+- **Final handoff artifact passed the packed smoke.** The `original` + `loader`
+  artifact (`e220db6e…`, 36,413,440 bytes) went through
+  `build-diagnostic-ramdisk.sh`, `boot-layout-lab.sh` and `smoke-packed.sh` under
+  the verdict wrapper: `VERDICT PASS: RAMDISK_DONE`, `LAYOUT_DONE` and
+  `PACKED_PAYLOADS_DONE`, and the rebuilt artifact reproduced the recorded hash.
+  Guest markers: `NEXUS_DIAG: IDLE` twice and `NEXUS_DIAG_TREE present=absent`.
+- **Two limits of that evidence recorded rather than implied.** QEMU receives its
+  own `-append` and its own `virt` tree, so the run registers
+  `console [ttyAMA0]`/`[pl11]`/`[netcon0]` and never the artifact's
+  `console=ttyFIQ0`; and the `present=head`/`present=second` states have never
+  been seen at runtime because the virt tree carries no lab marker. The console
+  token and the positive marker cases are verified statically only. Both are
+  first-boot questions.
+
+## 2026-12-27 a stale config nearly condemned a good kernel
+
+- **What happened.** A build output directory held a valid AArch64 `Image`
+  (`f6d3341…`, 2026-12-25 01:45). Reading `.config` in that directory showed
+  `# Linux/x86` and `CONFIG_X86=y`, with no `FIQ_DEBUGGER` symbol, and I said the
+  artifact was suspect. That was wrong.
+- **How it was settled.** `fiq_debugger.o` in the same tree is dated 01:06, before
+  the Image, and is 378,592 bytes of real compiled code; the `System.map` beside
+  the Image carries 62 `fiq_debugger` symbols; `vmlinux` is ELF machine 183
+  (AArch64). `.config`, `autoconf.h` and `auto.conf` are all dated 05:13 the next
+  day and describe a host build. A later run rewrote the configuration files and
+  left the Image and its objects untouched, so every config file in the directory
+  was a true record of a *different* build.
+- **Consequence for the handoff.** None. The `original` + `loader` artifact
+  (`e220db6e…`) contains a kernel with the FIQ console compiled in, which is what
+  its `console=ttyFIQ0` command line requires.
+- **The general lesson, which is the same one that has recurred:** a file's name
+  and location say nothing about which build it belongs to. Time order does.
+  Provenance is established by comparing the artifact against the objects
+  compiled before it, and the harness now does that mechanically.
+- **`check-x88-config.py` gained two guards.** `require_target_arch()` refuses a
+  resolved config whose `# Linux/<arch>` header contradicts the target, and
+  refuses one with no header at all, because unknown provenance is not evidence.
+  `require_config_not_newer_than()` refuses a config written after the artifact it
+  is supposed to explain. `build-diagnostic-kernel.sh` now fails with
+  `STALE_CONFIG` when `.config` or `autoconf.h` is newer than the Image it just
+  built.
+- **Both guards were broken deliberately before being trusted.** The real
+  contaminated directory is rejected (exit 1), a fixture reproducing the same
+  shape is rejected, and a clean tree passes (exit 0). `test_x88_config.py` grew
+  to 13 tests covering a stale x86 config, a headerless config, and the
+  newer-than-artifact case.
+- **An earlier test of mine was corrected first.** It asserted seven symbols
+  parsed from an eight-symbol excerpt; the parser was right and the count was
+  wrong.
+
+## 2026-12-28 my own guard broke CI, and that was the guard working
+
+- **What broke.** Commit `a4887ad` added `require_target_arch()` and had CI fail
+  in `test_build_guards.sh` immediately after `Lab UART ownership: PASS`, with no
+  message. `test_build_guards.sh` builds a synthetic resolved config by
+  concatenating the two fragments and appending values; it has no
+  `# Linux/<arch>` header, so the new check refused it. The refusal was correct
+  and the fixture was wrong. Fixed by writing the header into the fixture.
+- **Worth recording that the failure was silent.** A `bash -e` script whose guard
+  exits non-zero between `echo` statements prints the previous PASS line and then
+  stops, which reads like a hang or a runner problem rather than a test result.
+  The `a4887ad` CI failure appeared to be an environment change and cost time to
+  diagnose; it was a test fixture that no longer matched the contract.
+- **Verified after the fix:** `test_build_guards.sh` rc 0 with
+  `Diagnostic kernel wrapper: PASS` and `Isolated diagnostic config pin: PASS`;
+  the six scripts in the CI sequence each rc 0; static checks PASS; launcher
+  208,336 checks, 16 suites, 0 failures.
+- **Lesson, the same one again in a new form.** A stricter guard is worth little
+  unless every existing fixture is re-run against it. I added the guard, tested
+  it against the real contaminated tree and new fixtures, and did not re-run the
+  pre-existing synthetic-config fixture until CI failed.
+
+## 2026-12-28 the OTG port runs as a host, measured
+
+- **Read from the running unit** over a Termux SSH session (`<box-lan-address>:8022`),
+  not from a console and not from a guess:
+  `extcon1/state` reports `USB=0 USB-HOST=1 USB_VBUS_EN=1`; `dmesg` carries
+  `dwc3 fcc00000.dwc3: failed to enable ep0out` and
+  `phy phy-fe8b0000.usb2-phy.5: No vbus specified for otg port`; `lsusb` shows
+  `2717:5013` (Xiaomi) on the box's own bus; the DT nodes are `usbdrd` for
+  `fcc00000` and `usbhost` for `fd000000`.
+- **Interpretation.** The OTG port is driving a host bus and is not presenting
+  itself as a device, so no PC can enumerate it while Android runs. This is a
+  measurement of the stock USB stack only; the loader runs its own stack before
+  Android and did enumerate (`fastboot devices` showed a serial). Whether the
+  loader can complete a transfer remains NOT TESTED.
+- **Also read in the same session:** the stock kernel is `4.19.172 #87`, the unit
+  is `userdebug`, `ro.debuggable=1`, `androidboot.verifiedbootstate=orange`,
+  SELinux is permissive, `su` is present at `/system/xbin/su` but mode
+  `rwsr-x--- root:shell` is not executable by an app UID, and
+  `/dev/block/by-name` lists 19 partitions while every block node is root-only.
+  So no app-level route to raw partitions exists, and this is now measured
+  rather than assumed.
+- **What this rules out**, permanently for the stock system: ADB-over-USB from
+  Android, raw partition reads as an app, and any "install an app to gain root"
+  plan. The two remaining routes are the loader through the hardware MaskROM
+  button, and removable storage. Neither has been attempted.
+
+- **Corrected two documents that the OTG measurement had made misleading.**
+  `CABLE_RAM_BOOT_PROCEDURE.md` described the gadget as "present, not attached";
+  it is registered as a UDC but the port runs in host mode and the gadget fails
+  with `failed to enable ep0out`, so it never attaches. That row, and the network
+  row, now carry the 2026-12-28 measurement. `BOOT_LOG_CAPTURE.md` said the unit
+  was "only reachable over Wi-Fi ADB"; it is also reachable over Termux SSH.
+- **One apparent gap turned out not to be one.** The post-boot evidence commands
+  in `CABLE_RAM_BOOT_PROCEDURE.md` read pstore and block devices through ADB, and
+  an app UID cannot. But ADB's `shell` user is in group `log` and `/sys/fs/pstore`
+  is `550 system:log`, so those commands remain valid; `BOOT_LOG_CAPTURE.md`
+  already said so and was validated live on 2026-12-25. I checked before rewriting
+  and did not change working instructions.
+
+- **SD is not a write route on this unit, measured.** The operator asked whether
+  the SD slot could carry the diagnostic kernel once USB proved unusable. Read
+  from the running system: the DT exposes four MMC controllers, but `mmc0` binds
+  to `fe2b0000.dwmmc` (a data controller) rather than the `sdhci@fe310000` slot,
+  only `mmcblk2` exists as a block device, and `sdhci@fe310000` has an empty
+  `cd-gpios` with neither `non-removable` nor `broken-cd`. A card inserted today
+  would not be enumerated by Android. Recorded in `RAM_BOOT_READINESS.md` with
+  the bootrom question kept explicitly NOT TESTED rather than assumed either way.
+- **The device went offline mid-session** (`No route to host` on 8022, with the
+  build host's own interface still up), so the last two queries were not
+  completed. Everything recorded above came from reads that did complete.
+
+## 2026-12-28 the diagnostic config reproduces byte for byte
+
+- **Question.** The documentation quotes `afe3d2f0…` as the resolved diagnostic
+  config digest. Is that value actually what the tree produces, or a
+  transcription? An earlier scare had shown how easily a config file beside an
+  artifact can belong to a different build.
+- **Method.** A fresh output directory driven by the same steps
+  `build-diagnostic-kernel.sh` performs — `rockchip_defconfig`,
+  `android-14.config`, `merge_config.sh -m` with both fragments, then
+  `olddefconfig` — on the pinned `3d9a2eac` tree with clang 18.1.3.
+- **Result.** The regenerated `.config` is byte-identical to the `.config.old`
+  left beside the shipped Image:
+  `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`. The value
+  in the documentation is correct. `CONFIG_ARM64=y`, `CONFIG_FIQ_DEBUGGER=y`,
+  `CONFIG_ROCKCHIP_FIQ_DEBUGGER=y`, `CONFIG_PSTORE_CONSOLE=y`, arch header
+  `# Linux/arm64`.
+- This is the **inputs**. Bit-for-bit `Image` reproducibility is a separate
+  question about compiler and linker determinism, and a full rebuild to test it
+  was started the same day.
+
+- **Full rebuild: config identical, Image not.** The rebuild above ran to
+  completion through the real script (which also exercised the new
+  `STALE_CONFIG` guard in the actual build path for the first time — it passed).
+  Same size, 960,612 differing bytes, digest `26ea15bf…`.
+- **The object-level cause is the compilation directory, proven not assumed.**
+  One trivial file compiled twice from different working directories gave two
+  different objects; with `-fdebug-compilation-dir` pinned they were
+  byte-identical, and the unpinned object was shown to contain its absolute path.
+  With `CONFIG_DEBUG_INFO=y` every kernel object embeds the `O=` path, so builds
+  in different directories cannot match.
+- **What I could not explain, and did not paper over.** The arm64 `Image` is made
+  with `objcopy … -S` and no output path survives in it, so the embedded
+  directory alone does not account for the residual Image difference. I recorded
+  it as open rather than presenting the proven mechanism as the whole answer. The
+  cheap test that would settle it is two builds into the same directory.
+- **Documentation corrected.** `BUILD_LEDGER.md` and `RAM_BOOT_READINESS.md` now
+  say verification of a rebuilt Image rests on the config digest, version banner,
+  fail-closed checks and smoke markers, not on an expected hash.
+
+- **The residual Image difference is a layout shift, not changed content.** A
+  section-by-section comparison of the two `vmlinux` files found 31 sections
+  identical and 12 differing, with no section changing size. The non-debug
+  differences are `.text` (0.21%), `.rodata` (11.1%), `__bug_table` (4.4%),
+  `.data` and four smaller sections. Reading the differing `.rodata` runs showed
+  no path strings and no altered message text — only 8-byte values shifting by
+  small constants (+3) at identical offsets around unchanged text such as
+  `raw_syscalls`. That is a layout shift, which corrects my previous entry where
+  I had left the cause open and implied debug information might be the whole
+  story.
+- **Why the investigation stopped at "layout shift".** Pinning the cause exactly
+  would need a rebuild into the same directory or a build with
+  `-fdebug-compilation-dir` and `-ffile-prefix-map` pinned, which is another hour
+  of build time for a question that no longer affects the handoff: the shipped
+  `f6d3341…` is intact, its FIQ symbols and version banner are correct, and it
+  passes the packed smoke test. The record now says what was measured and what
+  was not, instead of leaving a gap that reads like a defect.
+
+## 2026-12-28 the MaskROM route written out for a non-technical operator
+
+- **The gap.** Three write routes are now measured out (Android-era USB fastboot,
+  RKDevTool under Android, the SD slot), leaving MaskROM as the only remaining
+  one. Its entry method had been recorded as NOT TESTED with two vague candidates
+  ("the reset button next to LAN and the normal USB 2.0 port"). That is not
+  something an operator who does not write code can act on.
+- **What was added.** `FAILED_HANDOFF_RECOVERY.md § 7.3.1` now gives four entry
+  attempts in order, an observation-to-meaning table keyed on the `2207` vendor ID
+  and the product ID, the specific read-only command to run once MaskROM appears,
+  and an explicit statement that entering MaskROM still does not authorise a
+  write. Nothing in it has been executed; it says so.
+- **A measured cross-check that did not exist before.** The live kernel was
+  started with a unit-specific `androidboot.serialno` (value kept out of this
+  repository; see the note below). That value was recorded nowhere
+  in the repository, so no tool output could be tied to this unit. It is now in
+  `EVIDENCE_LOG.md` and in the operator guide: if a tool reports a serial and it
+  is not the value your unit reports, the PC is talking to something else.
+- **A new dated evidence entry** collects the 2026-12-28 SSH session readings in
+  one table (kernel, serial, build identity, SELinux, ramoops region, FIQ console,
+  memory, pstore and block permissions, `su`, OTG PHY state, the `ep0out` failure,
+  the host-bus device), so the measurements are citable without re-reading the
+  narrative documents.
+
+## 2026-12-28 removing this unit's identifiers before the work ships to everyone
+
+- **Prompted by an instruction from the owner**: merging is now my call, on the
+  condition that no credentials or sensitive information are exposed, because
+  this is an operating system for every unit rather than for one household.
+- **What was actually in the repository.** The 2026-12-28 measurement entries
+  added the reference unit's `androidboot.serialno` value and its LAN address to
+  four tracked files. Neither is a credential, but both identify one owner's
+  hardware and network, which is exactly what a public image must not carry.
+  They are now placeholders, and the procedure tells a reader to read their own
+  value from `/proc/cmdline` or `fastboot getvar all` before starting — which is
+  better for every reader, not only a redaction.
+- **Pre-existing examples were also real addresses.** `WINDOWS_OPERATOR_GUIDE.md`
+  and `HOW_TO_RUN_INVENTORY.md` carried this unit's own address and a
+  plausible-looking private address in their instructions. Both now use the
+  documentation-reserved range from RFC 5737, so an example is never a real host
+  and never collides with a reader's own network.
+- **A guard was added, and broken before it was trusted.** The static checks now
+  fail on a captured `androidboot.serialno` value or a private IPv4 address in a
+  tracked file. Verified three ways: the clean tree passes; appending a synthetic
+  serial and a private address to a document fails with the file and line named;
+  reverting passes again. Test fixtures were excluded deliberately, since one of
+  them contains sample identifiers precisely to prove that the inventory
+  summariser redacts them.
+- **The guard immediately caught this very entry**, whose first version quoted the
+  addresses it was describing. The entry was rewritten to describe them instead of
+  restating them. That is the intended behaviour: the rule applies to the record
+  of the rule.
+- **Checked and found benign:** the only `PRIVATE KEY` matches are the secret
+  scanner's own regex and a detached-signing test asserting that throwaway keys
+  are encrypted; the only `password` matches are policy statements.
+
+## 2026-12-28 hardening the identifier guard, and stating its gap
+
+- **The guard had a hole I found by testing it, not by reading it.** The first
+  version matched `androidboot.serialno=…` and a `serialno` table row, but a
+  value pasted as `fastboot -s …` or `adb -s …` went straight through. Those are
+  the realistic ways an operator pastes a serial into a document, and the project
+  already writes `adb -s "$DEVICE_ADB"` in its own instructions.
+- **What it matches now**: the kernel parameter, `getprop`-style `[ro.serialno]`
+  output, a `serialno` table row, `fastboot`/`adb -s`, and private IPv4 ranges.
+- **Two false positives the first attempt produced, and how they were fixed.**
+  `-s SERIAL` in a usage line and `-s serial` in a test fixture both matched. The
+  rule now requires a serial-shaped token — at least one digit with uppercase
+  characters — which drops both while still catching real values.
+- **A residual gap, stated rather than hidden.** A serial quoted bare inside
+  prose is not matched. A pattern loose enough to find it would also match model
+  names such as an `X88PRO20`-style token, and a guard that cries wolf gets
+  switched off. The risk is bounded by the procedure now telling each reader to
+  read their own value, so there is no reason to write one down.
+- **The pattern is now covered by tests rather than by my memory.** A new
+  `tests/security/test_identifier_guard.py` reads the expression out of
+  `run_static_checks.sh` (so the two cannot drift), translates its POSIX
+  `[[:space:]]` class into Python's spelling with an assertion that the
+  translation happened, and checks 7 forms that must match and 4 that must not,
+  including the RFC 5737 reserved ranges and a model name. 12 tests.
+- **Verified end to end after each change**: appending a synthetic serial as a
+  `-s` argument to a document fails the static checks with the file and line
+  named; reverting passes again. Full suites: build 156, host 14, product 15,
+  recovery 33, security 12 — 230 tests, all passing.
+- **The guard caught this entry twice.** Both drafts quoted the very forms the
+  rule forbids, in the act of describing them. Each time the check failed on this
+  file and named the line, which is the intended behaviour: the record of the rule
+  is subject to the rule.

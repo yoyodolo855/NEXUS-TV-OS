@@ -2,7 +2,7 @@
 
 Date: 2026-12-22 (UTC). Method A from `BACKUP_PLAN.md`: `adb root` on the running stock system, then read-only `dd` streamed over network ADB to a workstation. Maintainer approval: 2026-12-21. Script: `scripts/backup/backup-emmc-adb.sh` (super was read in 128 MiB pieces with the same check). Root was dropped again with `adb unroot` (shell uid 2000 afterwards). Nothing was written to the box.
 
-## Result: PASS (backup taken and verified). Restore: NOT TESTED.
+## Result: PASS (backup taken and verified). Restore: PASS on `misc` only; full restore NOT TESTED.
 
 Checks for every item:
 1. The SHA-256 computed on the box equals the SHA-256 of the copy on the host.
@@ -10,6 +10,8 @@ Checks for every item:
 3. Re-read: head, tail, uboot, trust, security, boot, vbmeta, dtbo, misc and recovery were hashed again on the box later. All matched.
 4. super (3,263,168,512 bytes): the joined pieces hash to the same value as `sha256sum /dev/block/by-name/super` on the box, checked on the workstation and again on the build server.
 5. On the build server, `sha256sum -c` over all 39 compressed files gave 0 failures.
+
+2026-12-24 offline recheck: PASS. All 39 compressed archives matched `FILES.sha256`. Streaming decompression on the server reproduced all 18 sizes and SHA-256 values below, including `super` assembled in memory from 22 contiguous pieces in offset order. No device access or restore was performed.
 
 ## Where the copy is
 

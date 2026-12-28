@@ -1,8 +1,11 @@
 # Google Play Store and GMS
 
-- Play Store and Google Mobile Services are proprietary Google software. They are not part of AOSP.
-- Legal distribution on a device requires a Google GMS licence (MADA) and passing the Compatibility Test Suite and other required test suites for the Compatibility Definition Document (https://source.android.com/docs/compatibility/cdd). Android TV has its own additional requirements.
-- An individual project cannot realistically obtain this. NEXUS TV OS therefore **ships without Google apps**.
-- The project will not redistribute Google APKs and will not bypass Play Integrity, SafetyNet or attestation.
-- The OS keeps standard AOSP behaviour so that apps from other sources (APK installs, user-chosen stores) work, and so that a licensed partner could add GMS.
-- Installing Play Store by hand on an uncertified build may fail Play Integrity, and many apps (streaming, banking) may refuse to run. We will document this honestly. We will not hide it.
+**Default: `minimal`, without Google apps or Google Mobile Services (GMS).** Google Play Store and GMS are proprietary and outside the Android Open Source Project (AOSP). There is no certified NEXUS build or documented distribution grant here. The project does not bundle or publish Google APKs. Preserve Android's standard, user-approved app installation and permission checks.
+
+**`licensed-play`: BLOCKED pending partner evidence.** Only a licensed partner may integrate Play for the approved device, territory and build. Require documented distribution rights, the applicable Android and TV compatibility requirements, passing required suites (including the Compatibility Test Suite), and Google approval before release. Compatibility testing alone grants no licence. Keep restricted materials outside this repository.
+
+The sole Google integration goal is Play installation and updates. The Store relies on services for accounts, authentication, delivery, verification and updates. The [audit floor](../../config/product/play-core.txt) checks Store, Play services and Google Services Framework IDs as a project policy assumption. It cannot establish the correct dependency set for Android 17 TV. Obtain that set, including required setup, security, account and update components, from the approved partner specification. Review signatures, permissions, configuration, update channels and each additional package. Test sign-in, install, update, removal, recovery and security scanning on the approved build. If required terms or dependencies conflict with the [minimal product policy](PRODUCT_PROFILE.md), block that variant and retain `minimal`. Never strip required services or substitute sideloaded APKs to meet a package count.
+
+**No guarantee that every app will appear, install or run.** TV catalog filters, remote input support, CPU architecture, hardware features, region, developer restrictions, Play Integrity verdicts, digital rights management and streaming-provider certification can all matter. Test specific app versions and playback modes separately. Do not spoof identity, attestation or integrity results.
+
+References: [Google GMS licensing](https://www.android.com/gms/), [Android compatibility overview](https://source.android.com/docs/compatibility/overview), [Play filters](https://developer.android.com/google/play/filters), [Play Integrity](https://developer.android.com/google/play/integrity/overview).
