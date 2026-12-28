@@ -824,7 +824,11 @@ reproducibility remains unverified.
   `[[:space:]]` class into Python's spelling with an assertion that the
   translation happened, and checks 7 forms that must match and 4 that must not,
   including the RFC 5737 reserved ranges and a model name. 12 tests.
-- **Verified end to end after each change**: injecting `adb -s ABC1234567` into a
-  document fails the static checks with the file and line named; reverting passes
-  again. Full suites: build 156, host 14, product 15, recovery 33, security 12 —
-  230 tests, all passing.
+- **Verified end to end after each change**: appending a synthetic serial as a
+  `-s` argument to a document fails the static checks with the file and line
+  named; reverting passes again. Full suites: build 156, host 14, product 15,
+  recovery 33, security 12 — 230 tests, all passing.
+- **The guard caught this entry twice.** Both drafts quoted the very forms the
+  rule forbids, in the act of describing them. Each time the check failed on this
+  file and named the line, which is the intended behaviour: the record of the rule
+  is subject to the rule.
