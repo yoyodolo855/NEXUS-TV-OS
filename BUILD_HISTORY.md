@@ -915,3 +915,33 @@ reproducibility remains unverified.
   `LPDDR2`/`LPDDR3`/`LPDDR4`/`LPDDR4X` table, so no type needs to be named first.
   That is the same 2026-12-28 measurement, used here for a decision rather than
   recorded as trivia.
+
+## 2026-12-28 the operator reached the unit in Loader mode over RockUSB
+
+- **This is the project's largest de-risk so far.** Holding the reset button and
+  connecting USB put the unit into **Loader** mode, and RKDevTool 3.37 completed
+  real bulk transfers: `Test Device`, `Get FlashInfo`, `Get ChipInfo` and the live
+  partition table. The same port, cable and PC failed every fastboot transfer
+  earlier the same day, which is the direct proof that the earlier failure was the
+  Android-era OTG driver running as a host, not the cable or the PC.
+- **The unit is provably the one that was backed up.** The live GPT agrees with
+  `PARTITION_ANALYSIS.md` exactly — `super` start 2,027,520, `userdata` start
+  8,400,896, `userdata` size 235,876,319, total sectors 244,277,248, and
+  `userdata` ending at sector 244,277,215 with exactly 33 sectors left for the
+  backup GPT. `Flash Size: 119276MB` is MiB, i.e. 116.5 GiB.
+- **The capability flags are truthful, which makes them useful.** `ReadComLog:
+  Disable` predicted the `Export com log failed` the operator then hit, and
+  `ReadSecureMode: Disable` predicted that `Detect Secure` would start and return
+  nothing. Since `DirectLBA: Enable` comes from the same dump, the arbitrary-sector
+  access a restore would need is credible. Secure-boot fuse state stays UNKNOWN,
+  honestly.
+- **A discrepancy recorded rather than explained away.** The loader reports chip
+  tag `3568` and image chip flag `RK3568`; the board device tree and kernel say
+  RK3566. Same family, shared loader blob, so probably the shared flag — marked
+  INFERRED and left open for a chip photo.
+- **The limit of this route, stated plainly.** Loader mode is recovery, not a RAM
+  boot: RockUSB can stage a loader and read or write storage, but cannot hand an
+  arbitrary kernel to Linux. The diagnostic RAM boot still needs U-Boot fastboot,
+  and whether that U-Boot has the `boot` handler compiled in remains unknown.
+- All of it is in `EVIDENCE_LOG.md` with the tables, the arithmetic and the
+  inference classes kept separate from the measured values.

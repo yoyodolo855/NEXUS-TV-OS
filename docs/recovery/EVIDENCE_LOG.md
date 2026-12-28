@@ -395,3 +395,85 @@ Two consequences, one firm and one narrow:
 
 What this does **not** show: that the loader's DDR timings suit this board. That
 is established separately by the fact that the unit boots with it.
+
+## 2026-12-28 — live partition table and loader capability, read over RockUSB
+
+Class: **CONFIRMED**. Read from the unit in **Loader** mode with RKDevTool 3.37
+over the USB port next to the reset hole; no partition was written and no
+erase was performed.
+
+### Why this matters
+
+The Android-era USB stack was measured earlier the same day to run in host mode
+(`USB-HOST=1`, `failed to enable ep0out`), which is why fastboot never completed
+a transfer. In Loader mode the same port, cable and PC completed real bulk
+transfers — `Test Device`, `Get FlashInfo`, `Get ChipInfo` and the partition
+table all succeeded. **The port is sound; the earlier failure was the Android
+driver, not the hardware.**
+
+### eMMC as reported by the loader
+
+| Field | Value |
+|---|---|
+| Flash size | `119276MB` — RKDevTool means MiB, i.e. 119,276 MiB = 116.5 GiB = 125,069,950,976 B |
+| Total sectors | `0xE8F6000` = 244,277,248 (× 512 B = 125,069,950,976 B) |
+| Block / page | 512 KiB / 2 KiB |
+| Flash ID | `45 4D 4D 43 20` = `EMMC ` — no manufacturer reported |
+
+### Chip identity
+
+| Field | Value |
+|---|---|
+| Chip tag | `33 35 36 38` = ASCII `3568` |
+| Image chip flag | `RK3568` |
+
+The board device tree and the running kernel both identify **RK3566**. RK3566
+and RK3568 are the same family and share Rockchip's loader blob, so this is
+probably the shared-loader flag rather than different silicon — but that is
+**INFERRED**, not measured. It does not endanger a boot attempt (same family,
+same kernel support) and is worth settling with a chip photo.
+
+### Capability (`15 01 00 00 00 00 00 00`)
+
+`DirectLBA: Enable`, `First4M: Enable`, `NewIDB: Enable`; `VendorStorage`,
+`ReadLBA`, `ReadComLog`, `ReadIDBConfig`, `ReadSecureMode`, `SwitchStorage`,
+`LBAparity`, `ReadOTPchip`, `SwitchUsb3`: Disable.
+
+`DirectLBA: Enable` means arbitrary-sector access is permitted, which is the
+mechanism a full restore would use. `ReadComLog: Disable` **predicted** that
+`Export com log` would fail, and it did — the capability flags are truthful.
+`Detect Secure Mode` started and returned no result, consistent with
+`ReadSecureMode: Disable`; secure-boot fuse state therefore stays **UNKNOWN**.
+
+### Partition table (live, GPT, 15 entries, non-A/B)
+
+| # | Name | Start LBA | Sectors | Size |
+|---|---|---|---|---|
+| 1 | uboot | 0x4000 | 0x2000 | 4 MiB |
+| 2 | trust | 0x6000 | 0x2000 | 4 MiB |
+| 3 | misc | 0x8000 | 0x2000 | 4 MiB |
+| 4 | dtbo | 0xa000 | 0x2000 | 4 MiB |
+| 5 | vbmeta | 0xc000 | 0x800 | 1 MiB |
+| 6 | boot | 0xc800 | 0x20000 | 64 MiB |
+| 7 | security | 0x2c800 | 0x2000 | 4 MiB |
+| 8 | recovery | 0x2e800 | 0x30000 | 96 MiB |
+| 9 | backup | 0x5e800 | 0xc0000 | 384 MiB |
+| 10 | cache | 0x11e800 | 0xc0000 | 384 MiB |
+| 11 | metadata | 0x1de800 | 0x8000 | 16 MiB |
+| 12 | baseparameter | 0x1e6800 | 0x800 | 1 MiB |
+| 13 | logo | 0x1e7000 | 0x8000 | 16 MiB |
+| 14 | super | 0x1ef000 | 0x614000 | 3112 MiB |
+| 15 | userdata | 0x803000 | 0xe0f2fdf | 115,174 MiB |
+
+Cross-checked against `PARTITION_ANALYSIS.md`, which was derived from the saved
+GPTs and the backup: `super` start 2,027,520, `userdata` start 8,400,896,
+`userdata` size 235,876,319 and total sectors 244,277,248 all agree exactly.
+`userdata` ends at sector 244,277,215, leaving **33 sectors** for the backup GPT,
+also as recorded. Partitions are contiguous and the first 8 MiB (sector 0 to
+`0x4000`) is left for the `RKNS` idblock at sector 64.
+
+### Limit of this session
+
+Loader mode provides recovery, not a RAM boot: RockUSB can stage a loader and
+read or write storage, but it cannot hand an arbitrary kernel to Linux. The
+diagnostic RAM boot still requires U-Boot fastboot.
