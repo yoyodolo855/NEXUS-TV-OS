@@ -99,6 +99,9 @@ done
 echo "== vm"
 for f in swappiness min_free_kbytes extra_free_kbytes watermark_scale_factor; do echo "$f: $(cat /proc/sys/vm/$f 2>&1)"; done
 
+### memory_zones
+getconf PAGE_SIZE && grep -E '^(Node [0-9]+, zone|[[:space:]]+(present|managed)[[:space:]])' /proc/zoneinfo
+
 ### devfreq
 for d in /sys/class/devfreq/*; do
   [ -e "$d" ] || continue

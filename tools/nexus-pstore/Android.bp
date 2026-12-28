@@ -1,0 +1,33 @@
+// Soong definitions for the pstore classifier, following the module types in
+// Comprehensive Rust "Rust Binaries" and "Rust Libraries".
+//
+// These are candidates for a platform checkout; this repository has no AOSP tree,
+// so nothing here is built today. `rust_library` exists so a service can link the
+// classifier instead of shelling out to the binary, which is the point of writing
+// it as a library with a thin `main`.
+//
+// Wire in with `include $(LOCAL_PATH)/Android.bp` from the product, or move next
+// to the module that consumes it. `crate_name` must be unique in the tree.
+
+rust_library {
+    name: "libnexus_pstore",
+    crate_name: "nexus_pstore",
+    srcs: ["src/lib.rs"],
+    edition: "2021",
+    // No dependencies: the classifier parses bytes with the standard library
+    // only, so it adds nothing to the platform's Rust graph.
+    min_sdk_version: "30",
+}
+
+rust_binary {
+    name: "nexus_pstore",
+    crate_name: "nexus_pstore_cli",
+    srcs: ["src/main.rs"],
+    edition: "2021",
+    rustlibs: ["libnexus_pstore"],
+    min_sdk_version: "30",
+}
+
+// The host-side tests are run by `cargo test` in CI. A `rust_test` module would
+// need the platform's test harness and a device to run on; it is deliberately not
+// declared here so nothing appears buildable that has not been proven.

@@ -1,6 +1,6 @@
 # ADR-003: NEXUS Maintenance app (performance, security check, cleanup)
 
-- Status: **Proposed, 2026-12-20.** Desk study. No code exists yet and nothing is tested.
+- Status: **Proposed, 2026-12-20.** Desk study. The mature SD Maid SE option remains evaluated; a smaller Rust-first policy core is proposed in [ADR-008](ADR-008-rust-maintenance-service.md). No maintenance app is integrated or device-tested.
 - Deciders: NEXUS TV OS maintainers.
 - Requirement (2026-12-20): one custom app for this OS covering performance optimisation, security check, RAM cleanup, cache cleanup, storage cleanup and temp folder cleanup. Base it on the best open-source app on GitHub, adapted to this hardware and OS.
 
@@ -57,6 +57,10 @@ Android keeps cached processes in RAM on purpose. LMKD frees them when memory is
 - Alternative: write a small Apache-2.0 app from scratch. Cost: rebuilding filter databases and edge cases that SD Maid SE already handles. Rejected for now. Revisit if rebasing the fork becomes too costly.
 
 ## Open questions
+
+- Q0: [ADR-008](ADR-008-rust-maintenance-service.md) defines the Rust-first
+  policy/report core and a Kotlin/Java Android adapter. Compare its measured
+  scope and maintenance cost with a fork before selecting the shipped design.
 
 - Q1: Which SD Maid SE modules to keep (smaller is easier to maintain). Proposed: AppCleaner, CorpseFinder, SystemCleaner, StorageAnalyzer, Scheduler. Drop Media Squeeze and Swiper.
 - Q2: Fork timing. It needs the Android build to exist (Phase 6 with the launcher). Until then this ADR is the plan only.

@@ -1,0 +1,4 @@
+# Minimum identity checks for licensed-play; not a distribution manifest.
+com.android.vending
+com.google.android.gms
+com.google.android.gsf

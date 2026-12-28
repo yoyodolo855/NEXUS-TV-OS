@@ -4,6 +4,19 @@ Source file: `device/nexus/rk3566_x88pro/dts/rk3566-nexus-x88pro.dts`.
 
 **Status: DRAFT. Compiled: PASS. Booted: NOT TESTED. Must not be flashed.**
 
+2026-12-25: the compiled DTB (`96838dc9f11fa99d1511eea7db5f912b7bb97282ae60dc2471e8761283a00568`,
+158,427 bytes) adds the live three-bank `/memory`, drm-logo/LUT reserved
+ranges and `supports-emmc`, and checks inherited console, alias, ramoops/CMA
+and OTG quirk values. See
+[LIVE_DT_RECONCILIATION.md](../recovery/LIVE_DT_RECONCILIATION.md).
+
+2026-12-24: the compiled DTB (`bfc3942e81a016516a1f720d59fb8ec9233ae8ba86ae1c767933188904322144`)
+passed the E6 serial1, GPIO2, Bluetooth and Wi-Fi checks. The E6 live tree
+maps Wi-Fi host wake to GPIO2 offset 10 flags 0 and SDIO reset to offset 9
+flags 1. The host tests reject altered reset polarity, wake line or UART alias.
+These checks use the existing dtc/fdtget tools and fixed-size shell comparisons;
+there is no new target dependency. Resolve electrical behavior independently.
+
 ## How it was written
 
 - It is written for NEXUS. It is not a copy of the stock DTB and not a copy of the Rockchip box-demo board files.

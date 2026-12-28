@@ -37,7 +37,8 @@ audit_device_file() {
 
 while IFS= read -r -d '' f; do
   audit_device_file "$f"; count=$((count+1))
-done < <(find "$ROOT/scripts/device" "$ROOT/scripts/diagnostics" -type f -print0 2>/dev/null)
+done < <(find "$ROOT/scripts/device" "$ROOT/scripts/diagnostics" -type f \
+           -not -path '*/__pycache__/*' -not -name '*.pyc' -print0 2>/dev/null)
 
 # Host collectors: forbid adb subcommands that change the device.
 for f in "$ROOT/scripts/host/collect-inventory.sh" "$ROOT/scripts/host/collect-inventory.ps1"; do

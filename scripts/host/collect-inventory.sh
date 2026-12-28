@@ -28,7 +28,7 @@ set -u
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
 SECTIONS="$REPO_ROOT/scripts/device/inventory-sections.txt"
-TOOL_VERSION="0.1.2"
+TOOL_VERSION="0.1.3"
 
 SERIAL=""
 OUT_PARENT="./inventory-output"
@@ -91,7 +91,12 @@ info "root mode: $ROOT_MODE"
 dev_serial=$("${ADB[@]}" get-serialno 2>/dev/null | tr -d '\r\n' | tr -c 'A-Za-z0-9._-' '_')
 stamp=$(date -u '+%Y%m%dT%H%M%SZ')
 OUT="$OUT_PARENT/inventory-${dev_serial:-unknown}-$stamp"
-mkdir -p "$OUT/sections" || die "cannot create $OUT" 1
+umask 077
+mkdir -p "$OUT_PARENT" || die "cannot create output parent" 1
+mkdir "$OUT" "$OUT/sections" || die "cannot create fresh output" 1
+# Freeze the exact input used for both metadata and execution across long runs.
+cp "$SECTIONS" "$OUT/inventory-sections.txt" || die "cannot snapshot sections" 1
+SECTIONS="$OUT/inventory-sections.txt"
 info "output: $OUT"
 
 {
@@ -154,9 +159,9 @@ while IFS= read -r line <&3 || [ -n "$line" ]; do
   case "$line" in
     '### '*)
       flush
-      set -- ${line#'### '}
-      name="$1"; shift; needs_root=0; binary=0; body=""
-      for flag in "$@"; do
+      read -r -a parts <<< "${line#'### '}"
+      name=${parts[0]}; needs_root=0; binary=0; body=""
+      for flag in "${parts[@]:1}"; do
         case "$flag" in root) needs_root=1 ;; binary) binary=1 ;; esac
       done
       ;;

@@ -1,6 +1,19 @@
-# ADR-006: Release signing without a desktop workstation
+# ADR-006: Automated VM release signing
 
-- Status: **Accepted, 2026-12-22.** Design. Nothing is implemented yet; no keys exist.
+**Revised 2026-12-24 (D20).** The VM is the intended release-signing client without a phone. Only the synthetic AVB rehearsal is implemented. Production is blocked. [ADR-007](ADR-007-rust-artifact-guard.md) adds a planned Rust input-integrity guard; it does not provide key custody or authorization.
+
+The shared builder has privileged administration paths, no usable TPM was found, and `main` lacked branch protection at review. A compromised administrator can replace local policy, read process memory or request signatures. A second Unix user, disk encryption and systemd isolation alone cannot protect release authority here.
+
+## Production acceptance gates
+
+1. Protect release refs and workflow changes with independent review. Require successful checks on the exact commit and matching independently rebuilt artifacts. Keep untrusted pull requests away from release credentials and runners.
+2. An independent policy service must authenticate short-lived workload identity, issuer, audience, repository, protected ref and pinned workflow. Bind a single-use, expiring authorization to the exact commit, device, variant, artifact hashes, key roles and increasing rollback index. Reject replay, mismatched or stale inputs and unavailable policy. The builder cannot authorize its own output.
+3. Use an isolated signing worker and non-exportable HSM or managed signing keys outside the shared host. The VM submits immutable artifacts. The worker recomputes hashes, validates partition layout and AVB flags, constructs the signing inputs with pinned tools and verifies each output against pinned public keys. No arbitrary digest endpoint. Test device-specific recovery OTA signatures, APK and APEX signing separately; this unit is non-A/B.
+4. Record authorization, input and output digests, key versions and verification results in an independent append-only log. Rehearse revocation, recovery and key rotation before provisioning trust on a device. Publishing is a separate gate.
+
+See [VM rehearsal](../../scripts/signing/README.md). No external provider, paid resource, production trust root or persistent signing daemon was provisioned.
+
+## Historical phone proposal (superseded in full; do not execute)
 - Deciders: NEXUS TV OS maintainers.
 - Related: ADR-002 (update channel), `docs/security/KEY_MANAGEMENT.md`, RISKS.md R18.
 
@@ -35,7 +48,7 @@ The first two decide what the box will boot and install. The APK keys mostly mat
 2. **Hash-only signing.** The build server produces unsigned images and payloads, then sends only the **digests that need signatures** to the phone. The phone signs them and sends back signatures:
    - AVB: `avbtool` supports `--signing_helper` / `--signing_helper_with_files`. The helper receives the data to sign and returns the signature. On the build server the helper is a small script that forwards the data over SSH to the phone and waits for the signature.
    - OTA: `ota_from_target_files` supports `--payload_signer` and `--payload_signer_args`. That works the same way for update_engine payloads.
-   - APKs: `apksigner` works on the APK file. The APKs are small, so they are signed on the phone directly (`apksigner` runs on Android), or the APK signing step is done with a remote signer through the same helper.
+   - APKs: `apksigner` works on the APK file. The APK signing step can run through the same remote-signer helper, or locally against the APK. A disposable-key rehearsal on 2026-12-25 signed and verified the launcher APK and rejected a one-byte tampered copy (see `scripts/signing/README.md`).
    - The phone runs a **signing helper script** that shows what it is about to sign (image name, digest, build ID) and asks for the passphrase each time.
 3. **Direction of connections.** The phone connects to the build server (the existing SSH link). The build server cannot log in to the phone. Signing requests are pulled by the phone, never pushed.
 4. **Public keys in the repository.** The AVB public key and the OTA certificate are committed and baked into the image. That lets anyone verify a release.
