@@ -706,3 +706,22 @@ reproducibility remains unverified.
 - This is the **inputs**. Bit-for-bit `Image` reproducibility is a separate
   question about compiler and linker determinism, and a full rebuild to test it
   was started the same day.
+
+- **Full rebuild: config identical, Image not.** The rebuild above ran to
+  completion through the real script (which also exercised the new
+  `STALE_CONFIG` guard in the actual build path for the first time — it passed).
+  Same size, 960,612 differing bytes, digest `26ea15bf…`.
+- **The object-level cause is the compilation directory, proven not assumed.**
+  One trivial file compiled twice from different working directories gave two
+  different objects; with `-fdebug-compilation-dir` pinned they were
+  byte-identical, and the unpinned object was shown to contain its absolute path.
+  With `CONFIG_DEBUG_INFO=y` every kernel object embeds the `O=` path, so builds
+  in different directories cannot match.
+- **What I could not explain, and did not paper over.** The arm64 `Image` is made
+  with `objcopy … -S` and no output path survives in it, so the embedded
+  directory alone does not account for the residual Image difference. I recorded
+  it as open rather than presenting the proven mechanism as the whole answer. The
+  cheap test that would settle it is two builds into the same directory.
+- **Documentation corrected.** `BUILD_LEDGER.md` and `RAM_BOOT_READINESS.md` now
+  say verification of a rebuilt Image rests on the config digest, version banner,
+  fail-closed checks and smoke markers, not on an expected hash.

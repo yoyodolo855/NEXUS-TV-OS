@@ -363,3 +363,13 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   This settles the **inputs**. It does not settle bit-for-bit `Image`
   reproducibility, which depends on compiler and linker determinism and is
   tracked separately.
+
+- **Bit-for-bit `Image` reproduction FAILS across output directories, and the cause of the object difference is proven (2026-12-28).** A full rebuild was run through the real `build-diagnostic-kernel.sh` in a fresh output directory on the pinned `3d9a2eac` tree: exit 0, all fail-closed checks passed, `.config` byte-identical at `afe3d2f0…`, kernel release string identical, embedded version banner identical (`Thu Dec 24 00:00:00 UTC 2026`, clang 18.1.3, LLD 18.1.3). The resulting `Image` is **35,823,624 bytes — the same size as the shipped `f6d3341…`** — but differs in **960,612 bytes (2.68%) across 1,102 regions**, and the digest is `26ea15bf5652c8e61a840b0d4573f31f57e5c3d3983b22a382098f89904b3d5f`.
+
+  The difference originates at compile time, not at link time: `fiq_debugger.o`, `8250_dw.o`, `kernel/sched/core.o` and `init/main.o` all differ between the two builds while `vmlinux` has the same size (440,540,528 bytes).
+
+  **Mechanism isolated by direct experiment.** Compiling one trivial source file twice with identical flags from two different working directories produced two different objects (`a1818f…` vs `6b8684…`); repeating with `-fdebug-compilation-dir=/tmp/fixed` produced byte-identical objects (`c2dc09…` both), and the unpinned object was shown to contain its absolute directory as a string. With `CONFIG_DEBUG_INFO=y` and no pinned compilation directory, every object embeds the `O=` path, so two builds in different directories can never match.
+
+  **What is still unexplained.** `arch/arm64/Makefile` creates the Image with `objcopy -O binary -R .note -R .note.gnu.build-id -R .comment -S`, which strips debug and symbol information and removes the build-id, and `strings` finds no output path inside either Image. So the embedded directory explains the object hashes but not, on its own, the residual Image difference, which remains open. The test that would settle it is two builds into the **same** output directory; that has not been run.
+
+  **Practical consequence.** The documented build command reproduces the *configuration* exactly but does **not** reproduce the shipped `f6d3341…` bytes from a different directory. Verification of a rebuilt Image must therefore rest on the config digest, the version banner, the fail-closed checks and the QEMU/packed smoke markers, not on an expected hash. Pinning `-fdebug-compilation-dir` (or reusing a fixed `O=` path) is the obvious candidate for making cross-directory comparison meaningful, and it is unvalidated.

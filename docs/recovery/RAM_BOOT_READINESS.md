@@ -615,7 +615,12 @@ nothing if it fails.
   steps that are NOT TESTED there, which is why the item stays open.
 - Whether the diagnostic kernel would produce console output on this board
   (QEMU uses PL011 and its own tree; UART2 was never exercised).
-- Bit-for-bit kernel reproducibility, and every driver-behaviour claim derived
+- Bit-for-bit kernel reproducibility from a different output directory: measured
+  to fail on 2026-12-28 (`BUILD_LEDGER.md`). The config reproduces exactly; the
+  `Image` differs in 2.68% of its bytes at the same size, and the object-level
+  cause is the embedded compilation directory, proven by experiment. The
+  residual `Image` difference is unexplained and needs a same-directory rebuild.
+  Every driver-behaviour claim derived
   from symbol presence alone (`llvm-nm` found `dw8250_probe` and `pl011_probe`
   and no definitions for the sampled `mmc_blk_probe`, `mmc_add_host`,
   `register_blkdev`, `usb_register_driver`, `sock_register`, `pstore_register` or
