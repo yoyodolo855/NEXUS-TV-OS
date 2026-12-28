@@ -635,3 +635,29 @@ reproducibility remains unverified.
   unless every existing fixture is re-run against it. I added the guard, tested
   it against the real contaminated tree and new fixtures, and did not re-run the
   pre-existing synthetic-config fixture until CI failed.
+
+## 2026-12-28 the OTG port runs as a host, measured
+
+- **Read from the running unit** over a Termux SSH session (`192.168.100.8:8022`),
+  not from a console and not from a guess:
+  `extcon1/state` reports `USB=0 USB-HOST=1 USB_VBUS_EN=1`; `dmesg` carries
+  `dwc3 fcc00000.dwc3: failed to enable ep0out` and
+  `phy phy-fe8b0000.usb2-phy.5: No vbus specified for otg port`; `lsusb` shows
+  `2717:5013` (Xiaomi) on the box's own bus; the DT nodes are `usbdrd` for
+  `fcc00000` and `usbhost` for `fd000000`.
+- **Interpretation.** The OTG port is driving a host bus and is not presenting
+  itself as a device, so no PC can enumerate it while Android runs. This is a
+  measurement of the stock USB stack only; the loader runs its own stack before
+  Android and did enumerate (`fastboot devices` showed a serial). Whether the
+  loader can complete a transfer remains NOT TESTED.
+- **Also read in the same session:** the stock kernel is `4.19.172 #87`, the unit
+  is `userdebug`, `ro.debuggable=1`, `androidboot.verifiedbootstate=orange`,
+  SELinux is permissive, `su` is present at `/system/xbin/su` but mode
+  `rwsr-x--- root:shell` is not executable by an app UID, and
+  `/dev/block/by-name` lists 19 partitions while every block node is root-only.
+  So no app-level route to raw partitions exists, and this is now measured
+  rather than assumed.
+- **What this rules out**, permanently for the stock system: ADB-over-USB from
+  Android, raw partition reads as an app, and any "install an app to gain root"
+  plan. The two remaining routes are the loader through the hardware MaskROM
+  button, and removable storage. Neither has been attempted.

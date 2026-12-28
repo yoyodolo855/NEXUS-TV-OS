@@ -244,3 +244,31 @@ Unchanged from [CABLE_RAM_BOOT_PROCEDURE.md §5](CABLE_RAM_BOOT_PROCEDURE.md#5-d
 In particular: no `fastboot flash`, no `fastboot erase`, no `fastboot oem`, no
 `fastboot flashing`, no `saveenv`, and do not treat `fastboot boot` as proof this
 project's kernel ran.
+
+## Measured OTG behaviour (2026-12-28, read from the running stock system)
+
+These values came from the unit over a Termux SSH session, not from a console.
+
+| Source | Value |
+|---|---|
+| `dmesg` | `dwc3 fcc00000.dwc3: failed to enable ep0out` |
+| `dmesg` | `phy phy-fe8b0000.usb2-phy.5: No vbus specified for otg port` |
+| `extcon1/state` | `USB=0  USB-HOST=1  USB_VBUS_EN=1  SDP=0` |
+| `/sys/class/udc/` | `fcc00000.dwc3` (a device controller exists) |
+| `lsusb` | `Bus 005 Device 002: ID 2717:5013` — a Xiaomi device on the *box's own* host bus |
+| DT | `usbdrd/dwc3@fcc00000` and `usbhost/dwc3@fd000000`; both PHYs expose an `otg-port` |
+
+`USB-HOST=1` with `USB=0` means the OTG port is driving a host bus and is not
+presenting itself as a USB device. A host controller cannot be seen by a PC,
+which is why `fastboot devices` never enumerated from Android and why every
+write failed. `failed to enable ep0out` is the gadget failing to bring up its
+control endpoint for the same reason.
+
+This is a measurement of the stock Android USB stack. It does not describe the
+loader, which runs its own USB stack before Android starts; the operator saw a
+serial number in `fastboot devices`, so the loader does enumerate. Whether the
+loader's fastboot can complete a transfer is still NOT TESTED.
+
+Consequence: no Android-era route to USB fastboot exists on this unit, and no
+app-level privilege changes that. The remaining routes are the loader (MaskROM
+via the hardware button) and removable storage. Neither has been attempted.

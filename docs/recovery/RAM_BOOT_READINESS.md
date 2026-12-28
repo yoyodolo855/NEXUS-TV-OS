@@ -44,9 +44,14 @@ Findings, in order of weight:
 3. **`fastboot boot` is not the primitive.** On this board it writes a boot-mode
    marker and resets; it does not run the transferred buffer (**CONFIRMED**).
    A handoff must go through the normal boot path or an explicit loader command.
-4. **No physical channel yet.** The unit is reachable only over Wi-Fi ADB, which
-   a mode change drops, and no host USB fastboot bridge or serial console has
-   been available (**CONFIRMED**).
+4. **No physical write channel.** The unit is reachable over Wi-Fi, and on
+   2026-12-28 a Termux SSH session on port 8022 read `dmesg`, `lsusb` and the
+   DT (`HARDWARE_HANDOFF_STEPS.md`, measured OTG behaviour). That session
+   established **CONFIRMED** that the stock OTG port runs in host mode
+   (`USB-HOST=1`, `USB=0`) and that the gadget fails with
+   `failed to enable ep0out`, so Android-side USB fastboot is not available and
+   no app-level privilege changes it. Uploading a file over SSH is possible;
+   writing a partition is not.
 5. **No in-kernel fallback.** Stock 4.19.172 has `# CONFIG_KEXEC is not set`
    (**CONFIRMED** from the live `/proc/config.gz`).
 
