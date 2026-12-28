@@ -968,3 +968,30 @@ reproducibility remains unverified.
   operator observed, so it is now CONFIRMED with the observation attached. The
   tree still cannot say which ADC channel the button sits on, and that part is
   left INFERRED rather than quietly upgraded along with the rest.
+
+## 2026-12-28 the first real `fastboot boot` — transfer works, kernel does not start
+
+- **The transfer problem is dead.** `fastboot boot handoff/layout.img` sent
+  35,560 KiB in 1.186 s and the loader answered `Sending OKAY` and `Booting OKAY`
+  on the same cable and PC that failed every earlier attempt. Three questions
+  closed at once: the `boot` handler exists, the download buffer takes 36 MB, and
+  the old failure was Android-only.
+- **The kernel did not reach userspace.** The board froze on the boot logo and
+  never reset itself; there was no `console-ramoops-0`. Because the diagnostic
+  init panics by design after about 60 s and the command line carries
+  `panic=5 reboot=panic_warm`, a warm reset with a ramoops record would have
+  followed had PID 1 run. It did not, so the hang is before init.
+- **Malformed artifact is ruled out.** The header parses as a valid v2 image with
+  page size 2048 and every component present and aligned; the addresses differ
+  from stock only because this packer writes the loader's environment values,
+  which the live `/chosen` already confirmed is what the loader actually uses.
+- **What I did not do: invent a cause.** A hang is not a panic, and with no console
+  and no ramoops record the stopping point is unknown. Three candidates remain —
+  a DT the kernel rejects, an early-console deadlock on the FIQ UART, or a loader
+  that arms a reboot without handing over the buffer — and none can be separated
+  without a serial line or a control boot.
+- **The control is prepared, not run.** Booting the stock `boot` image from the
+  backup would say whether the loader's RAM-boot path works at all. The stock
+  image is decompressed and its header read; it still needs trimming to its real
+  content, because the saved dump is the whole 64 MiB partition including AVB
+  padding.

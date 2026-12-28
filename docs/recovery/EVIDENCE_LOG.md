@@ -477,3 +477,73 @@ also as recorded. Partitions are contiguous and the first 8 MiB (sector 0 to
 Loader mode provides recovery, not a RAM boot: RockUSB can stage a loader and
 read or write storage, but it cannot hand an arbitrary kernel to Linux. The
 diagnostic RAM boot still requires U-Boot fastboot.
+
+## 2026-12-28 — the first successful `fastboot boot` transfer, and a hang
+
+Class: **CONFIRMED** for what the tools reported and the operator saw;
+**UNKNOWN** for why the kernel did not start.
+
+### What happened
+
+With the board in U-Boot fastboot, the operator ran
+`fastboot boot handoff/layout.img`. The tool reported:
+
+```
+Sending 'boot.img' (35560 KB)  OKAY   total time 1.186 s
+Booting                        OKAY
+```
+
+35,560 KiB is 36,413,440 bytes, so the whole artifact transferred. The board then
+**stayed frozen on the `x88 pro 20` logo** and did not reboot; the operator had to
+remove power, twice, before Android came back. There was **no
+`/sys/fs/pstore/console-ramoops-0`**.
+
+### What this settles
+
+| Question | Answer |
+|---|---|
+| Does this U-Boot have a `boot` handler? | **Yes** — it accepted and reported `Booting` |
+| Is its download buffer ≥ 36 MB? | **Yes** — 35,560 KiB transferred in 1.19 s |
+| Was the old fastboot failure the cable or PC? | **No** — same cable now completes a bulk transfer |
+| Did our kernel reach PID 1? | **No** — see below |
+
+The last row is the important one. The diagnostic init logs for about 60 s and
+then panics on purpose, and the command line carries `panic=5 reboot=panic_warm`.
+Had PID 1 run, the board would have warm-reset and left a ramoops record. It did
+neither, so **the kernel hung before init**.
+
+### The artifact header is not obviously wrong
+
+Parsed from the same file that was transferred:
+
+| Field | `layout.img` (ours) | Stock `boot` (from the backup) |
+|---|---|---|
+| kernel_size | 35,823,624 | 31,318,024 |
+| kernel_addr | `0x00a00000` | `0x10008000` |
+| ramdisk_addr | `0x0a200000` | `0x11000000` |
+| second (DTB) | 159,744 | 5,641,728 |
+| tags_addr | `0x00a00100` | `0x10000100` |
+| page_size | 2048 | 2048 |
+| header_version | 2 | 2 |
+
+Malformed-image causes are therefore ruled out: the header is a valid v2 image,
+the page size matches, and every component is present and page-aligned. The
+addresses differ from stock because this packer writes the loader's own
+environment values, which is the layout the live `/chosen` confirmed
+(`linux,initrd-start = 0x0a200000` matches `ramdisk_addr_r`, not the stock
+header's `0x11000000`).
+
+**A hang is not a panic.** With no console and no ramoops record there is no
+evidence of *where* it stopped, only that it stopped before userspace. The
+remaining candidates — a DT the kernel rejects, an early console deadlock on the
+FIQ UART, or a loader that arms a reboot without handing over the buffer — cannot
+be separated without either a serial line or a control boot.
+
+### The control boot that would separate them
+
+`fastboot boot` the **stock** `boot` image from the backup. If stock reaches
+Android, the loader's RAM-boot path works and the fault is in our artifact; if
+stock also hangs, the path itself does not work and no artifact would have. The
+stock image has been decompressed and its header read
+(`23819e21…`, 67,108,864 bytes as saved), and needs trimming to its real content
+before transfer because that dump includes the AVB padding.
