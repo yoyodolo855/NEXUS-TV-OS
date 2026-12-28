@@ -5,7 +5,7 @@ Each phase has a gate. The next phase does not start until the gate is met.
 | Phase | Goal | Gate to leave the phase | Status |
 |---|---|---|---|
 | 0 Foundation | Repository, rules, checks | Structure reviewed and pushed | **Done** |
-| 1 Hardware research | Evidence-backed hardware spec | SoC, DRAM type, eMMC, PCB, Wi-Fi/BT, partition layout CONFIRMED | In progress: most hardware CONFIRMED (SoC, eMMC, partition layout, Wi-Fi/BT); DRAM type REPORTED; PCB UNKNOWN |
+| 1 Hardware research | Evidence-backed hardware spec | SoC, DRAM type, eMMC, PCB, Wi-Fi/BT, partition layout CONFIRMED | In progress: most hardware CONFIRMED (SoC, eMMC, partition layout, Wi-Fi/BT); DRAM is LPDDR and DDR3/DDR4 are excluded by the unit's own loader (which of LPDDR2/3/4/4X not yet known); PCB UNKNOWN |
 | 2 Stock backup | Verified backup + restore procedure | Every partition backed up, SHA-256 verified by re-read, restore guide reviewed | [Backup scope](docs/recovery/BACKUP_RECORD.md) excludes userdata and RPMB; `misc` restore PASS, full recovery NOT TESTED |
 | 3 Feasibility | Kernel / GPU / VPU / Wi-Fi / Android target decision | Decision report approved by maintainers | Desk study done; ADR-001 accepted (Rockchip BSP 6.1) |
 | 4 Boot + kernel | Board kernel + DT, RAM-boot tests | Boots via non-persistent method; recovery proven | Baseline and separate G52 kernels compile/link; diagnostic reaches PID 1 on QEMU virt with the full marker set. The loader destination is now known (`boot_android` uses `kernel_addr_r` rounded to 2 MiB, so `0x00a00000`) and the artifact screens CLEAN there. Physical boot and independent recovery remain unproven; see [RAM boot readiness](docs/recovery/RAM_BOOT_READINESS.md) |

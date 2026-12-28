@@ -893,3 +893,8 @@ reproducibility remains unverified.
   documents is worse than no evidence until the documents agree: a reader who
   hit the ADR-004 paragraph would have concluded the question was settled and
   built on it.
+- **`ROADMAP.md` and `STATUS_BASELINE.md` still listed "DRAM type" as open.** Both
+  now say DRAM is LPDDR with DDR3/DDR4 excluded and the exact variant unknown, and
+  PCB remains the open item for Phase 1. Phase 1 does not close: the PCB model and
+  revision still have no evidence, and the loader measurement answers only the
+  memory half of that gate.

@@ -30,7 +30,7 @@ Read-only. It collects, in order:
 | Phase | Gate | Blocking dependency |
 |---|---|---|
 | 0 Foundation | Structure reviewed and pushed | none |
-| 1 Hardware research | SoC, DRAM, eMMC, PCB, Wi-Fi/BT, partitions CONFIRMED | PCB and DRAM type still open |
+| 1 Hardware research | SoC, DRAM, eMMC, PCB, Wi-Fi/BT, partitions CONFIRMED | PCB still open; DRAM narrowed to one of LPDDR2/3/4/4X, DDR3/DDR4 excluded (2026-12-28) |
 | 2 Stock backup | Every partition backed up, restore reviewed | full recovery untested |
 | 3 Feasibility | Decision approved | none |
 | 4 Boot and kernel | Boots non-persistently; recovery proven | loader address semantics; hardware access |
