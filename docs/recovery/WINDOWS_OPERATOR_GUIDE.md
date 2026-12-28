@@ -178,9 +178,16 @@ The command line itself needs root, which Part 5 covers.
    fastboot devices
    ```
    - Expected: a line like `1234567890abcdef   fastboot`.
+   - **For this box the serial is `3GV9IVWMTQ`** (read from the running system on
+     2026-12-28). If you see a serial and it is *not* that value, the PC is
+     talking to a different device — stop and tell me before going further.
    - **If nothing appears**: the box may be in a different mode, or the cable is
      charge-only. Unplug, hold the power button 10 seconds, power on normally,
      and try again with a different cable. Do not continue to Part 3.
+   - **If `fastboot devices` shows the serial but every command fails**, that is
+     the state measured on 2026-12-28 and it is not a cable fault: the Android-era
+     USB port runs in host mode. The way past it is MaskROM entry, written out in
+     [FAILED_HANDOFF_RECOVERY.md § 7.3.1](FAILED_HANDOFF_RECOVERY.md#731-entering-maskrom-on-this-unit-step-by-step).
 
 ---
 

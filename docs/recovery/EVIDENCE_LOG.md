@@ -318,3 +318,35 @@ Class: CONFIRMED as host/QEMU artifacts; NOT TESTED on hardware.
 > `NEXUS_DIAG_TREE`. The statement above describes the init as measured on this
 > date, not the current script. Current behaviour is recorded in
 > [BOOT_LOG_CAPTURE.md](BOOT_LOG_CAPTURE.md).
+
+## 2026-12-28 — live reads over a Termux SSH session
+
+Class: **CONFIRMED** for everything below; it was read from the running stock
+system at `192.168.100.8:8022` as an app UID (`u0_a27`), not inferred.
+
+| Reading | Value |
+|---|---|
+| `uname -a` | `Linux localhost 4.19.172 #87 SMP PREEMPT Mon Aug 2 17:41:41 CST 2021 aarch64 Android` |
+| `androidboot.serialno` | `3GV9IVWMTQ` |
+| `ro.build.version.release` / `ro.product.device` | `11` / `rk356x_box` |
+| `ro.debuggable` / `ro.secure` / `ro.adb.secure` | `1` / `1` / `0` |
+| `getenforce` | `Permissive` |
+| `androidboot.verifiedbootstate` | `orange` |
+| `androidboot.mode` | `normal` |
+| ramoops | `attached 0xf0000@0x110000, ecc: 0/0`; `console [pstore-1] enabled` |
+| FIQ console | `Registered FIQ tty driver`; `console [ttyFIQ0] enabled`; `Registered fiq debugger ttyFIQ0` |
+| earlycon | `uart8250 at MMIO32 0x00000000fe660000` |
+| Memory | `5785448K/6010880K available` |
+| `/sys/fs/pstore` | `550 system:log` — listing denied to an app UID |
+| `/dev/block/by-name` | 19 entries; every block node root-only, `dd` denied |
+| `su` | `/system/xbin/su` present, mode `rwsr-x--- root:shell`, not executable by an app UID |
+| OTG PHY (`extcon1`) | `USB=0  USB-HOST=1  USB_VBUS_EN=1` |
+| `dmesg` | `dwc3 fcc00000.dwc3: failed to enable ep0out`; `No vbus specified for otg port` |
+| `lsusb` | `2717:5013` on the box's own host bus |
+| `/sys/class/udc` | `fcc00000.dwc3` |
+
+Interpretation and consequences are in
+[RAM_BOOT_READINESS.md](RAM_BOOT_READINESS.md) and
+[HARDWARE_HANDOFF_STEPS.md](HARDWARE_HANDOFF_STEPS.md). The serial in this table
+is the value any USB tool should report for this unit; the MaskROM entry
+procedure uses it as a cross-check.

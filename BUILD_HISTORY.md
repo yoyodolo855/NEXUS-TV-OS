@@ -743,3 +743,26 @@ reproducibility remains unverified.
   `f6d3341…` is intact, its FIQ symbols and version banner are correct, and it
   passes the packed smoke test. The record now says what was measured and what
   was not, instead of leaving a gap that reads like a defect.
+
+## 2026-12-28 the MaskROM route written out for a non-technical operator
+
+- **The gap.** Three write routes are now measured out (Android-era USB fastboot,
+  RKDevTool under Android, the SD slot), leaving MaskROM as the only remaining
+  one. Its entry method had been recorded as NOT TESTED with two vague candidates
+  ("the reset button next to LAN and the normal USB 2.0 port"). That is not
+  something an operator who does not write code can act on.
+- **What was added.** `FAILED_HANDOFF_RECOVERY.md § 7.3.1` now gives four entry
+  attempts in order, an observation-to-meaning table keyed on the `2207` vendor ID
+  and the product ID, the specific read-only command to run once MaskROM appears,
+  and an explicit statement that entering MaskROM still does not authorise a
+  write. Nothing in it has been executed; it says so.
+- **A measured cross-check that did not exist before.** The live kernel was
+  started with `androidboot.serialno=3GV9IVWMTQ`. That value was recorded nowhere
+  in the repository, so no tool output could be tied to this unit. It is now in
+  `EVIDENCE_LOG.md` and in the operator guide: if a tool reports a serial and it
+  is not `3GV9IVWMTQ`, the PC is talking to something else.
+- **A new dated evidence entry** collects the 2026-12-28 SSH session readings in
+  one table (kernel, serial, build identity, SELinux, ramoops region, FIQ console,
+  memory, pstore and block permissions, `su`, OTG PHY state, the `ep0out` failure,
+  the host-bus device), so the measurements are citable without re-reading the
+  narrative documents.

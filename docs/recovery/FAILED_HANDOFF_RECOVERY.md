@@ -596,6 +596,51 @@ whether a written image boots. Evidence needed: one recorded session on a
 sacrificial or explicitly accepted unit, with the loader's SHA-256, the tool
 version and the resulting boot result.
 
+#### 7.3.1 Entering MaskROM on this unit, step by step
+
+Nothing below has been executed on the reference unit. It is written so that the
+observations from each attempt can be recorded and interpreted, because the entry
+method is the last unknown standing between the stored firmware and a working
+USB channel.
+
+**What to have ready.** The box powered off and unplugged from USB, the PC with
+`rkdeveloptool` or RKDevTool installed, one known data cable, and a way to read
+the PC's USB device list. On Linux that is `lsusb`; on Windows, Device Manager
+or `rkdeveloptool ld`.
+
+**The serial to expect.** The live kernel was started with
+`androidboot.serialno=3GV9IVWMTQ` (measured 2026-12-28 from the running
+system). Any tool that reports a serial number should show this value. If a
+serial is reported and it is **not** `3GV9IVWMTQ`, the tool is talking to
+something else, and that must be established before any further step.
+
+**The attempts, in order.** After each one, record what the PC reported and stop
+if the row says so.
+
+| # | Attempt | What it does |
+|---|---|---|
+| 1 | Hold the reset button, then apply USB power while it is held | Some boards sample the key during power-on reset |
+| 2 | Apply power while holding the small recessed button near the USB/LAN ports | The common Rockchip "recovery/maskrom" key |
+| 3 | Press and hold a pin in the socket behind the **AV jack** while powering on | Several boxes of this family hide the key inside the AV or a pinhole, [SOURCES.md](../research/SOURCES.md) **REPORTED**, not confirmed for this unit |
+| 4 | `rkdeveloptool reboot-maskrom` or the tool's MaskROM button, if the board is already visible as a Loader device | A Loader that is reachable can usually re-enter MaskROM without the key |
+
+**Interpreting the result.** The vendor ID is `2207`. What the product ID means
+is **INFERRED** for this board:
+
+| PC reports | Meaning | Next |
+|---|---|---|
+| nothing appears | no enumeration: wrong port, wrong cable, or the key was not sampled | try the next attempt; if all four fail, stop |
+| `2207:350a` | BootROM (MaskROM) reached | run a **read-only** check: `rkdeveloptool rfi` in Linux, or **Read Flash Info** in RKDevTool |
+| `2207:<other>` | a Loader endpoint, not MaskROM | the board booted something from eMMC; do not proceed |
+| `fastboot devices` shows `3GV9IVWMTQ` | U-Boot fastboot is live | this is the in-RAM path, not MaskROM; see §7.3 |
+
+**The one result that changes the plan.** If MaskROM is reached and a read-only
+query returns flash information, then the OTG port demonstrably works as a USB
+device under the BootROM, and the failure measured under Android
+(`USB-HOST=1`, `failed to enable ep0out`) is confined to the Android-era driver.
+That is the strongest possible signal that flashing is viable later. It still
+does not authorise a write.
+
 **STOP conditions inside §7:**
 
 - `rkdeveloptool ld` shows no device: MaskROM was not entered. Return to §7.3 and
