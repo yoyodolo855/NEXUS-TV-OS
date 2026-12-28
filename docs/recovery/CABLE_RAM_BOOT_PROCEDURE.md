@@ -1,5 +1,17 @@
 # Cable RAM-boot procedure (nonpersistent kernel trial)
 
+**WITHDRAWN 2026-12-28 — Route A does not work on this unit.** The control boot
+settled it: the *stock* boot image, transferred to RAM with `fastboot boot`, freezes
+on the boot logo exactly as the diagnostic image does, with no panic and an empty
+pstore. The transfer succeeds and the boot does not, because this loader's
+`fastboot boot` arms a reset and the reset re-runs DDR init, destroying the buffer
+(EVIDENCE_LOG.md, 2026-12-28). No artifact or command-line change fixes that, so
+this procedure is kept only as the record of a route that was tried and closed.
+
+**Use instead:** place the image in the `recovery` partition through Loader mode and
+trigger it with `adb reboot recovery`; see RESTORE_STOCK_FIRMWARE.md for the sector
+map and the verified backup that makes it reversible.
+
 **DRAFT · operator procedure · NOT TESTED · 2026-12-24.** The reference unit is reached over Wi-Fi ADB. Entering U-Boot fastboot or MaskROM drops that channel, and no serial console or host USB bridge has been available. Every action below is therefore written for a human operator with a PC, a USB cable and the board in hand. No step in this procedure has been executed; nothing on the device is rebooted or flashed by this document.
 
 Read first:

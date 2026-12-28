@@ -1024,3 +1024,33 @@ reproducibility remains unverified.
   The missing evidence is one non-`misc` partition written and read back with a
   matching digest, and that is a write, so it needs a decision rather than more
   host work.
+
+## 2026-12-28 the control boot closes Route A: this loader cannot RAM-boot
+
+- **The stock image fails identically.** `fastboot boot boot-control.img` — the
+  unit's *own* daily boot kernel, taken from the verified backup — transferred
+  36,904 KiB in 1.170 s, rebooted, and froze on the same `x88 pro 20` logo with an
+  empty pstore. Our diagnostic artifact was never the fault.
+- **The mechanism was already in the audit.** `fastboot boot` does not hand the
+  image to Linux; it writes `0x5242c300` to `pmugrf+0x200` and resets, and the
+  reset re-enters the `RKNS` idblock whose first job is DDR init. A buffer in DRAM
+  cannot survive that. The prediction matches both runs: transfer OKAY, logo hang,
+  no panic, no ramoops.
+- **So Route A is withdrawn as a route, not deferred.** I marked
+  `CABLE_RAM_BOOT_PROCEDURE.md` withdrawn at the top rather than leaving a
+  procedure that can only fail, and kept the body as the record of what was tried.
+  This is the least comfortable kind of progress: a door closing.
+- **What it costs and what it buys.** Phase 4's non-persistent path is gone, which
+  is a real loss — the whole appeal of a RAM boot was that it touched nothing. In
+  exchange the question is settled with evidence instead of remaining an untested
+  hope, and the remaining route is better supported than it was this morning:
+  Loader mode reachable, `DirectLBA` enabled, and a backup verified against both
+  manifests.
+- **The route that remains** is to place the image in a partition and let the
+  normal boot chain start it. `recovery` is the right target — 96 MiB at
+  `0x2e800`, unused by a normal Android boot, triggerable with
+  `adb reboot recovery`, and restorable from the backup. It is a persistent write,
+  so it needs the owner's decision rather than my judgement.
+- **A host-side detail kept rather than discarded:** `fastboot reboot` failed on
+  the first session and worked on the second after the RockUSB driver was
+  installed — consistent with part of the earlier failure having been host-side.

@@ -627,3 +627,45 @@ over Termux.
    header would still boot with it. The "early console collides with the FIQ UART"
    hypothesis cannot be tested by editing our command line, and I have dropped the
    variant I had planned rather than deliver one that proves nothing.
+
+## 2026-12-28 — the stock image fails the same way, so `fastboot boot` cannot work here
+
+Class: **CONFIRMED**. This is the control experiment.
+
+| Attempt | Transfer | Result |
+|---|---|---|
+| `fastboot boot layout.img` (ours) | 35,560 KiB, 1.186 s, `Sending`/`Booting` OKAY | froze on the `x88 pro 20` logo, never self-reset, pstore empty |
+| `fastboot boot boot-control.img` (**stock**, from the backup) | 36,904 KiB, 1.170 s, `Sending`/`Booting` OKAY | rebooted immediately, froze on the same logo, `fastboot reboot` then recovered it, pstore empty |
+
+The stock kernel — the one this unit actually boots every day from eMMC — fails
+identically when asked to start from RAM. **The diagnostic artifact was never the
+problem.**
+
+### Why, from evidence already gathered
+
+The load-path audit recorded that `fastboot boot` does not hand the image to
+Linux: it writes `0x5242c300` to `pmugrf+0x200` and resets. The reset re-enters the
+`RKNS` idblock at sector 64, whose first job is to initialise DDR — so a buffer
+downloaded into DRAM is destroyed before anything can boot from it. That predicts
+exactly what was observed twice: the transfer succeeds, then the board hangs at
+the logo with no kernel output and no panic.
+
+**Conclusion: RAM boot through `fastboot boot` is not available on this bootchain,
+for any image.** This is a property of the loader, not of our work, and no
+artifact, command line or DTB change would alter it.
+
+### Side observation worth keeping
+
+`fastboot reboot` failed on the first session and worked on the second, on the
+same cable and PC, after the RockUSB driver was installed. That is consistent
+with the earlier transfer failures having been partly host-side, and it is another
+reason not to read a fastboot failure as a device fault.
+
+### Where this leaves the boot work
+
+The only remaining route to run our kernel on this hardware is to **place it in a
+partition and let the normal boot chain start it** — which is now feasible, because
+Loader mode is reachable, `DirectLBA` is enabled and the backup is verified. The
+`recovery` partition is the sensible target: 96 MiB at sector `0x2e800`, not used
+by a normal Android boot, triggerable with `adb reboot recovery`, and restorable
+from the backup.
