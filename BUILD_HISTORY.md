@@ -995,3 +995,32 @@ reproducibility remains unverified.
   image is decompressed and its header read; it still needs trimming to its real
   content, because the saved dump is the whole 64 MiB partition including AVB
   padding.
+
+## 2026-12-28 the three follow-ups: backup verified, control image built, restore written
+
+- **The backup is fully verified for the first time against both manifests.**
+  39 `.gz` digests match `FILES.sha256`, and 39 decompressed digests *and* lengths
+  match `MANIFEST.txt`. `super` has no single file, so it was reconstructed from
+  its 22 megabyte-offset chunks into a sparse 3,263,168,512-byte image and hashed:
+  it matches. Checking one manifest alone would have proved the wrong thing —
+  `FILES.sha256` says the files on disk are intact, `MANIFEST.txt` says they
+  inflate to the right bytes. Phase 2's foundation is now measured, not assumed.
+- **A control image exists for the RAM-boot hang.** `boot-control.img` is the
+  stock `boot` from the backup, trimmed to its real content (37,789,696 bytes,
+  `0c61544c…`) because the saved dump is the whole 64 MiB partition with AVB
+  padding. Its banner and ramdisk magic were checked after trimming.
+- **A fact that changed the diagnosis.** The stock kernel and ours are both arm64
+  `Image` files with the magic at `0x38`; they differ only in `text_offset`
+  (2048 vs 0), which both kernel generations accept. **Kernel container format is
+  therefore not the explanation** for the hang, and I removed that candidate
+  rather than leaving it in a list of guesses.
+- **`RESTORE_STOCK_FIRMWARE.md` is now a procedure rather than a placeholder.**
+  It carries the verified result, the measured sector map from the live GPT, a
+  pre-flight that re-verifies only the images about to be written, and the rule
+  that a write is finished when the **read-back digest** matches — not when the
+  tool prints OKAY. That rule exists because this project measured a tool
+  reporting success over bytes that differed.
+- **Phase 2 still does not close.** No boot-critical partition has been restored.
+  The missing evidence is one non-`misc` partition written and read back with a
+  matching digest, and that is a write, so it needs a decision rather than more
+  host work.

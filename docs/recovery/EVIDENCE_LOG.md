@@ -547,3 +547,49 @@ stock also hangs, the path itself does not work and no artifact would have. The
 stock image has been decompressed and its header read
 (`23819e21…`, 67,108,864 bytes as saved), and needs trimming to its real content
 before transfer because that dump includes the AVB padding.
+
+## 2026-12-28 — the backup re-verified end to end
+
+Class: **CONFIRMED**. Read-only; no device was contacted.
+
+| Check | Result |
+|---|---|
+| 39 `.gz` digests vs `FILES.sha256` | **all match** |
+| 39 decompressed digests **and** lengths vs `MANIFEST.txt` | **all match** |
+| `super` reconstructed from its 22 chunks at their megabyte offsets | **match** — 3,263,168,512 bytes, `0a032f558ffa178cc0de0e311c1da179eae47e95038cddf6ea3478e27c4d7718` |
+
+Total decompressed content is 7.1 GiB. `super` has no single `.gz`; it is stored as
+segments (`super.0`, `super.m512` … `super.m3072`) because it is a dynamic
+partition image. Placing each chunk at its megabyte offset in a sparse file and
+hashing the result is what proves the set is complete and correctly positioned —
+hashing the chunks individually would not.
+
+This is the first time the backup has been verified against **both** manifests.
+Checking only `FILES.sha256` proves the compressed files were not corrupted in
+storage; checking only `MANIFEST.txt` proves nothing about the file on disk. The
+two together are what the recovery story rests on.
+
+## 2026-12-28 — a control image for the RAM-boot hang
+
+Built from the backup, not from a rebuild: `boot.img` was decompressed, its v2
+header parsed, and the image trimmed to its real content because the saved dump is
+the whole 64 MiB partition including AVB padding.
+
+| Field | Value |
+|---|---|
+| File | `boot-control.img` |
+| Size | 37,789,696 bytes |
+| SHA-256 | `0c61544cf7701bc4e1724942ef0c0a0d7b57c855b541fa40a4222831abfbe704` |
+| kernel_size | 31,318,024 |
+| ramdisk_size | 822,484 |
+| second_size | 5,641,728 |
+| page_size / header_version | 2048 / 2 |
+
+Contents checked after trimming: the `Linux version 4.19.172 (foxluo@hugsun02)`
+banner is present at kernel offset 15,597,744 and the ramdisk begins with the gzip
+magic. Both the stock kernel and the diagnostic kernel carry the arm64 magic
+`0x644d5241` at offset `0x38`, so **the kernels are the same container format**;
+they differ in `text_offset` (stock 2048, ours 0), which both 4.19 and 6.1 accept.
+
+Booting this from RAM is the control that separates "our artifact is wrong" from
+"this loader cannot RAM-boot at all".
