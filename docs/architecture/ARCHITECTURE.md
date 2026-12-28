@@ -17,7 +17,7 @@
 | Boot: BootROM -> DDR blob -> SPL -> BL31 (+BL32) -> U-Boot    |
 |       -> AVB -> boot/vendor_boot/init_boot                    |
 +--------------------------------------------------------------+
-| Hardware: RK3566, DRAM (?), eMMC (?), RTL8821CS (?), HDMI      |
+| Hardware: RK3566, LPDDR2/3/4/4X (which TBD), eMMC, RTL8821CS    |
 +--------------------------------------------------------------+
 ```
 

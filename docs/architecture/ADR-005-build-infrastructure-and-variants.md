@@ -42,7 +42,7 @@ The X88 Pro 20 ships with different parts under the same name. Data from other u
 
 | Source | RAM | Wi-Fi/BT |
 |---|---|---|
-| This unit (E4/E5) | 6 GiB, DDR3 (REPORTED) | **RTL8821CS** (CONFIRMED) |
+| This unit (E4/E5) | 6 GiB, LPDDR — one of LPDDR2/3/4/4X; DDR3 and DDR4 excluded by the unit's own loader, 2026-12-28 | **RTL8821CS** (CONFIRMED) |
 | androidpctv.com review | 4/8 GB DDR3 | AP6255 |
 | github.com/metajemo/x88pro-android16 (board X88PRO-RK3566-4D32-V1.0) | 8 GB LPDDR4 | AP6398S (BCM4359) |
 

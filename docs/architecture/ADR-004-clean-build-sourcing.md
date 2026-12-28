@@ -61,8 +61,8 @@ Question: can NEXUS support DDR3, DDR4 and LPDDR (LPDDR3/LPDDR4/LPDDR4X).
 
 - Memory type matters only in the **DDR init blob** (first boot stage). Kernel, Android and apps do not care which type it is.
 - RK3566's memory controller supports DDR3, DDR4, LPDDR3 and LPDDR4/4X. Rockchip's `rk3568_ddr_*` blob (used for RK3566 too) detects the fitted type and size at power-on; v1.25/v1.26 fixed type and capacity detection bugs (rkbin `doc/release/RK3568_EN.md`).
-- So the boot chain can be built with one blob that handles all types. On this box only DDR3 can ever be present, because RAM chips are soldered; other types cannot be tested here and stay NOT TESTED.
-- Until a new boot chain is proven (T15, T31), NEXUS keeps the stock DDR init, which already works with this unit's DDR3.
+- So the boot chain can be built with one blob that handles all types. **Corrected 2026-12-28**: this text previously said only DDR3 could ever be present on this box. That is wrong. The unit's own DDR init carries a four-entry table (`LPDDR2`/`LPDDR3`/`LPDDR4`/`LPDDR4X`) and fails with `unsupported dram type` for anything else, and the unit boots with it, so its memory is one of those four and DDR3/DDR4 are excluded (`EVIDENCE_LOG.md`, 2026-12-28). Which of the four it is remains unknown without a DDR banner, and the other three stay NOT TESTED because they cannot be fitted here.
+- Until a new boot chain is proven (T15, T31), NEXUS keeps the stock DDR init, which already works with this unit's LPDDR memory.
 
 ## Rewrite policy (2026-12-21, D17)
 

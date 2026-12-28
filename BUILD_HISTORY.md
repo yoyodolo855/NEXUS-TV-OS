@@ -880,3 +880,16 @@ reproducibility remains unverified.
   require knowing the type at all, so that concern drops out of the MaskROM path.
   It is recorded in the confidence report, the recovery procedure and the evidence
   log, with the inference class marked separately from the measured strings.
+
+- **Four documents still asserted DDR3 after the loader ruled it out.** `ADR-004`
+  went further and argued "only DDR3 can ever be present, because RAM chips are
+  soldered", which was sound reasoning from a wrong premise. Corrected in
+  `ADR-004`, `ADR-005`, `HARDWARE_INVENTORY.md` and `ARCHITECTURE.md`: the memory
+  is one of LPDDR2/3/4/4X, DDR3 and DDR4 are excluded by the unit's own code, and
+  which of the four is still unknown. The third-party `DDR3` claims in the
+  comparison tables are left as they are, because they are correctly attributed to
+  their sources rather than asserted by this project.
+- **Why this was worth doing immediately.** New evidence that contradicts four
+  documents is worse than no evidence until the documents agree: a reader who
+  hit the ADR-004 paragraph would have concluded the question was settled and
+  built on it.
