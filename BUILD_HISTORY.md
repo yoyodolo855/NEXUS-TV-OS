@@ -832,3 +832,28 @@ reproducibility remains unverified.
   rule forbids, in the act of describing them. Each time the check failed on this
   file and named the line, which is the intended behaviour: the record of the rule
   is subject to the rule.
+
+## 2026-12-28 the RAM upgrade did not apply, and that is recorded
+
+- **The owner asked for a reboot to apply a RAM upgrade.** A guest
+  `systemctl reboot` was run; the host returned after about four minutes with
+  uptime reset, so the reboot worked. The kernel was still given 8 GB:
+  `Memory: 8042848K/8381440K available`, `MemTotal: 8124772 kB`.
+- **Conclusion, and why it is written down.** A guest reboot does not change
+  instance size: the hypervisor still presents an 8 GB machine. A **power off and
+  start at the provider** is needed. Recording this is the point: without it, a
+  later reader would see "32 GB was ordered" and compute Phase 5 estimates
+  against a machine that never existed.
+- **What 32 GB would and would not change.** Even at 32 GB the Phase 5 gate stays
+  open, because `android-preflight.py` encodes AOSP's official 64 GB figure. It
+  would move the build from "cannot" to "below the floor but plausibly workable
+  with the 32 GiB swap already present and reduced parallelism" — a judgement,
+  not a pass. Disk is the tighter constraint at 302 GB free against 400 GB
+  required. Nothing here is promoted from NOT TESTED.
+- **Shared host, checked rather than assumed.** The machine also carries
+  unrelated workloads owned by other users. This project's builds run as a
+  dedicated `nexusbuild` account with its own home, so `rustup`, `ccache` and the
+  build trees are separate and there is no toolchain or cache collision. Only CPU
+  and disk are shared, which the `nice -n 15` convention already covers. Nothing
+  belonging to those workloads was read, executed or modified, and this record
+  deliberately does not describe them.

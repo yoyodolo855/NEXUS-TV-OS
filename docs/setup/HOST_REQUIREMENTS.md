@@ -60,3 +60,26 @@ Builds run on a remote Ubuntu virtual machine, driven over SSH (ADR-005). Access
 
 - Full LineageOS: AOSP asks for 64 GB RAM. This server has 7.7 GiB plus 32 GiB swap, so a full build will swap heavily and may fail. Expected 1 day or more per clean build (estimate, NOT TESTED). Options if it fails: build with `-j2`, rent a bigger server for full builds only, or foss.crave.io (needs a public tree).
 - The server is shared with other services; builds run under `nice`.
+
+### A RAM upgrade does not apply from a guest reboot (measured 2026-12-28)
+
+A larger instance was ordered for this host. A guest `systemctl reboot` was run
+and the host came back after about four minutes with uptime reset, so the reboot
+itself succeeded — but the kernel was still handed the old amount at boot:
+
+```
+Memory: 8042848K/8381440K available   (up 4 minutes, kvm)
+MemTotal: 8124772 kB   SwapTotal: 33554428 kB
+```
+
+The hypervisor presented an 8 GB machine to the guest, so changing the instance
+size needs a **power off and start at the provider**, not a reboot from inside
+the guest. Until that is confirmed by `MemTotal`, this page must be read as
+describing an 8 GB / 302 GB-free host.
+
+Even at 32 GB the Phase 5 gate would stay open: `android-preflight.py` requires
+64 GB because that is AOSP's official figure. 32 GB with the existing 32 GiB swap
+would move the question from "cannot" to "below the official floor but plausibly
+workable with reduced parallelism" — a judgement, not a pass, and it stays NOT
+TESTED until a build either completes or fails. Disk is the other constraint:
+302 GB free against the 400 GB the preflight requires.
