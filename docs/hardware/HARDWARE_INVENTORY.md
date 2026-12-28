@@ -13,6 +13,7 @@ Last updated: 2026-12-20
 | E1 | Maintainer ADB diagnostics (private notes) | 2026-12-20 | Non-root `adb shell`: `getprop`, `ls /dev/dri`, `ls -l /sys/class/misc`, `dumpsys SurfaceFlinger`, package list | Private, not in Git |
 | E2 | Earlier maintainer ADB diagnostics | before 2026-12-20 | Non-root `adb shell` | Model, platform, API, build ID, MemTotal. Re-captured by E4 |
 | E3 | Maintainer observation | 2026-12-20 | Storage size in Android: about 120 GB | Matches E4 (116 GiB) |
+| E6 | [Stock revisit](#stock-revisit-e6) | 2026-12-24 UTC | Network ADB as uid 2000, collector 0.1.3 with `--skip-large`, direct reads and live DT archive | Private checksummed capture; 43 unique sections, five partial |
 | E5 | Maintainer ADB run (network ADB, non-root, read-only) | 2026-12-21 | Collector 0.1.1 full run (`20261221T163053Z`, without `--skip-large`), full live DT via `tar` of `/sys/firmware/devicetree/base` decompiled with `dtc -I fs`, GPT sectors from sysfs, vendor config files, HAL list, firmware/module SHA-256, USB port test | Raw data private in `backups/inventory/run2/` |
 | E4 | Maintainer inventory run, stamp `20261220T120750Z`, collector **0.1.0**, non-root, `--skip-large`, from a Linux shell on Android over network ADB | 2026-12-20 | `scripts/host/collect-inventory.sh` | 41 non-root sections ran. Partial output (rc=1) in `cmdline`, `mounts_fstab`, `audio`, `wifi`, `usb`. Skipped (root): `cmdline_root`, `partitions_root`, `fdt`, `kernel_config_root`, `drm_debug`, `iomem_root`, `clk_summary_root`, `dmesg_root`. Skipped (`--skip-large`): `devicetree_props`, `logcat`, `dumpsys_package`. Raw files are private (MACs, serials, network data) and are not in Git |
 | S1 | Seller page boxput.com "X88 PRO 20 Rockchip RK3566 Android 11 TV Box" | 2026-12-20 | Read page text | REPORTED. Photos saved privately, not yet analysed (T18) |
@@ -27,7 +28,7 @@ Last updated: 2026-12-20
 |---|---|---|---|---|---|
 | 1 | SoC | Rockchip RK3566 | CONFIRMED | E4 `cpuinfo` SoC id `35662000`; DT compatible `rockchip,rk3566-box-demo-v10` | Chip photo optional |
 | 2 | CPU | 4 × Cortex-A55 r2p0, 408–1800 MHz, governor `interactive` | CONFIRMED | E4 `cpuinfo`, `cpufreq` | |
-| 3 | RAM size | **6 GiB** physical. `/proc/meminfo` MemTotal (7,887,496 kB) is falsified by the vendor | INFERRED (strong) | E5 live DT `/memory`: DRAM ends at 0x1_8000_0000 = 6 GiB; E4 kernel map 6,010,880 kB; CommitLimit; GPU heap; firmware name `6g` | DRAM chip photo or UART DDR banner would make it CONFIRMED |
+| 3 | RAM size | **6 GiB** physical. Stock MemTotal exceeds managed RAM by 2 GiB | INFERRED (strong) | E5/E6 live DT ends at 6 GiB; E4 boot map and E6 present pages agree at 6,010,880 KiB | DRAM chip markings or UART DDR banner needed |
 | 4 | RAM type / vendor | **DDR3** (maintainers); vendor and part number UNKNOWN | REPORTED (maintainers, 2026-12-21); seller listing also says DDR3 (FIRMWARE_CANDIDATES #1) | Live DT `ddr_timing` lists every type, so it does not discriminate | Photo of a DRAM chip marking, or the UART DDR banner, makes it CONFIRMED. **Still blocking for bootloader work until CONFIRMED** |
 | 4c | Reset button | Next to the LAN port | REPORTED (maintainers) | DT has `adc-keys` (vol-up at ≈0 V on saradc ch0) and no gpio-keys, so the button is probably the ADC recovery key (INFERRED) | Not pressed; function NOT TESTED |
 | 4a | DMC (DDR) frequency | 324–920 MHz devfreq | CONFIRMED | E4 `devfreq` | DDR type still unknown |
@@ -84,6 +85,41 @@ Last updated: 2026-12-20
 | 35 | Vendor storage | Rockchip `vendor_storage` present | CONFIRMED | E1 | **Never write** |
 | 36 | Vendor services of concern | `/vendor/bin/abc` daemon in domain `u:r:abc:s0` with `persist.sys.rootservice=1`; vendor FOTA client and app market (Adups); Rockchip update service | CONFIRMED (present); purpose INFERRED | E4 `processes`, props | See RISKS R22, R23 |
 
+## Stock revisit (E6)
+
+X88Pro20, Android 11, 4.19.172. The initial 0.1.2 run timed out in
+`devicetree_props` and repeated two sections during a source edit. Use the
+0.1.3 snapshot run instead. `cmdline`, `mounts_fstab`, `audio`, `wifi` and
+`usb` returned 1; exclude them from conclusions. Separate reads confirmed:
+
+- `/proc/zoneinfo` with 4096-byte pages: DMA32 present/managed 978432/951424,
+  Normal 524288/496162, Movable 0/0. Present **6,010,880 KiB** equals the
+  sum of the three nonzero live DT memory ranges. Managed **5,790,344 KiB**
+  is exactly **2,097,152 KiB below MemTotal**. Repeated samples agree. This
+  strengthens the 6 GiB inference; chip density, type and the reason for the
+  accounting discrepancy still require independent evidence.
+- Stock `ro.adb.secure=0`, TCP port 5555, SELinux permissive, verified boot
+  orange, flash lock 0, verity enforcing. UDC `fcc00000.dwc3` reported
+  `not attached` repeatedly despite the reported cable. OTG path unresolved.
+  `/proc/iomem` denied; no loader addresses or recovery behavior established.
+- SDIO `024C:C821`, driver `rtl8821cs`, wlan0 up. Bluetooth manager ON;
+  `rtkbt.conf` specifies ttyS1:H5, `/sys/class/tty/ttyS1/device` resolves to
+  `fe650000.serial` (active), matching DT `serial1`. Live DT GPIO2 offsets
+  and flags: reset 15/0, wake 17/0, wake_host_irq 16/0, uart_rts 13/1.
+  These describe stock configuration. Electrical timing, cold revision tuple,
+  actual firmware selection and Linux 6.1 serdev ownership remain open.
+- Android display mode 1920×1080 at 60.000004 Hz; fb0 virtual size 3840×2160.
+  Wire refresh unknown. Mali-G52 r1p0 ID 0x7402; stock GPU governor
+  `simple_ondemand` (200/300/400/600/700 MHz offered). Two 60-second
+  SurfaceFlinger samples gave total/HWC/GPU deltas 298/298/0 and
+  1536/745/1106. Workload uncontrolled, first sample concurrent with inventory;
+  counters can overlap. Do not treat as FPS or an idle benchmark.
+
+The host collector keeps shell for Android command orchestration and bounded
+Python parsing for offline reports. The additional reads use existing Android
+commands; no new dependencies or persistent process. Incomplete zone triples
+produce UNKNOWN. Test with `tests/host/test_inventory_stdin.sh` and the host suite.
+
 ## RAM resolution (revised 2026-12-20 with E4)
 
 | Value | Source | Status |
@@ -96,7 +132,7 @@ Last updated: 2026-12-20
 | MemAvailable stays close to MemTotal with about 5 GB in use | E4 `/proc/meminfo` | CONFIRMED, internally inconsistent |
 | 8 GB | S1 seller pairing, S2 | REPORTED, contradicted |
 
-Conclusion (updated 2026-12-21 with E5): **6 GiB physical, INFERRED with strong evidence.** The live device tree `/memory` node, written by U-Boot from the DDR init result, places the top of DRAM at 0x1_8000_0000 (6 GiB). This agrees with the kernel boot map, CommitLimit, the GPU heap and the firmware name. The `/proc/meminfo` MemTotal (7.5 GiB) is falsified by a vendor patch. Seller and S2 "8 GB" do not apply to this unit. Note for the maintenance app: never trust stock MemTotal.
+Conclusion (E5/E6): **6 GiB physical, INFERRED with strong evidence.** The live device tree `/memory` node places the top of mapped DRAM at 0x1_8000_0000 (6 GiB). This agrees with the kernel boot map, zone accounting, CommitLimit, GPU heap and firmware name. The maintenance app should flag stock MemTotal as unreliable. The exact cause of the discrepancy is unverified.
 
 ## Conflicts with community data (S2)
 

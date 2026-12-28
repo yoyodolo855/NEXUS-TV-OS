@@ -23,6 +23,26 @@ def read_text(path: Path) -> str:
     return ''
 
 
+def zone_totals(text: str) -> tuple[int, int] | None:
+    """Return present and managed KiB from complete zone triples only."""
+    lines = text.splitlines()
+    if len(lines) < 4 or len(lines) % 3 != 1 or lines[0] not in ('4096', '16384', '65536'):
+        return None
+    scale = int(lines[0]) // 1024
+    seen = set()
+    present = managed = 0
+    for i in range(1, len(lines), 3):
+        zone = re.fullmatch(r'Node ([0-9]+), zone\s+(\w+)', lines[i])
+        p = re.fullmatch(r'\s*present\s+([0-9]{1,16})', lines[i+1])
+        m = re.fullmatch(r'\s*managed\s+([0-9]{1,16})', lines[i+2])
+        if not zone or zone.groups() in seen or not p or not m or int(m[1]) > int(p[1]):
+            return None
+        seen.add(zone.groups())
+        present += int(p[1]) * scale
+        managed += int(m[1]) * scale
+    return (present, managed) if managed else None
+
+
 def memory_top(props: str) -> int | None:
     """Decode root memory reg tuples; reject incomplete or ambiguous cell layouts."""
     cells = {}
@@ -76,6 +96,59 @@ def compare(label: str, expected: str, result: bool | None) -> None:
     print(f'- {label}: {verdict} (expected {expected})')
 
 
+def bluetooth_evidence(config: str, logs: list[str]) -> None:
+    # Realtek's stock rtkbt.conf includes a literal '?' before the device path.
+    ports = set()
+    protocols = set()
+    for line in config.splitlines():
+        key, sep, value = line.partition('#')[0].partition('=')
+        if not sep:
+            continue
+        key, value = key.strip().lower(), value.strip().upper()
+        if key in ('btdevicenode', 'devicenode'):
+            node, _, protocol = value.partition(':')
+            ports.add(node.removeprefix('?'))
+            if protocol:
+                protocols.add(protocol)
+        elif key in ('hcitransport', 'btprotocol'):
+            protocols.add(value)
+    uart = re.fullmatch(r'/DEV/TTYS([0-9]+)', next(iter(ports))) if len(ports) == 1 else None
+    compare('bluetooth configured UART', 'ttyS1', uart[1] == '1' if uart else None)
+    print('- bluetooth H5: ' + ('seen' if protocols == {'H5'} else 'UNKNOWN'))
+
+    # btrtl.c prints one record per local-version read. The bus is absent:
+    # USB 8821C and UART 8821CS share this tuple. Never infer a UART binding.
+    pattern = re.compile(
+        r'^(?:<\d+>)?(?:\[\s*\d+\.\d+\]\s*)?Bluetooth: hci\d+: RTL: examining '
+        r'hci_ver=([0-9a-f]{2}) hci_rev=([0-9a-f]{4}) lmp_ver=[0-9a-f]{2} '
+        r'lmp_subver=([0-9a-f]{4})\s*$', re.I)
+    versions = {match.groups() for log in logs for line in log.lower().splitlines()
+                if (match := pattern.fullmatch(line))}
+    if len(versions) > 1:
+        print('- Realtek version tuple: CONFLICTING (review controller and boot context)')
+    else:
+        compare('Realtek version tuple', '08/000c/8821; bus and chip unverified',
+                versions == {('08', '000c', '8821')} if versions else None)
+
+
+def placement_evidence(iomem: str, logs: list[str]) -> None:
+    # Linux exposes the running kernel's map, not the earlier USB download buffer.
+    print('\n## Running stock kernel (never boot authorization)')
+    rows = re.findall(r'^\s*([0-9a-f]{8,16})-([0-9a-f]{8,16})\s*:\s*Kernel code\s*$',
+                      iomem, re.M | re.I)
+    ranges = {(int(a, 16), int(b, 16)) for a, b in rows}
+    if len(ranges) > 1:
+        print('- Kernel code start: CONFLICTING')
+    elif ranges and (pair := next(iter(ranges)))[0] > 0 and pair[1] > pair[0]:
+        compare('Kernel code start', 'stored kernel_addr_r', pair[0] == 0xa80000)
+        compare('Stock kernel offset', '512 KiB within 2 MiB', pair[0] % (2 << 20) == 0x80000)
+    else:
+        print('- Kernel code start: UNKNOWN (absent, masked or invalid)')
+    warning = any('kernel image misaligned at boot' in log.lower() for log in logs)
+    print('- Kernel alignment warning: ' + ('seen' if warning else 'UNKNOWN'))
+    print('- Active loader staging and relocation: UNKNOWN; require separate evidence.')
+
+
 def summarize(folder: Path) -> None:
     status = read_text(folder / 'section-status.txt')
     skipped = read_text(folder / 'skipped.txt')
@@ -104,6 +177,7 @@ def summarize(folder: Path) -> None:
     dt = section('devicetree_strings')
     props = section('devicetree_props')
     mem = section('meminfo')
+    zones = zone_totals(section('memory_zones'))
     mmc = section('mmc_storage')
     sdio = section('sdio_bus')
     drm = section('drm_display')
@@ -113,6 +187,9 @@ def summarize(folder: Path) -> None:
     media = section('media_vpu')
     codecs = section('media_codecs_xml')
     bt = section('bluetooth')
+    kernel_logs = [section('dmesg'), section('dmesg_root')]
+    iomem = section('iomem_root')
+    placement_evidence(iomem, kernel_logs)
 
     print('\n## Board identity')
     model = field(summary, 'model')
@@ -142,6 +219,12 @@ def summarize(folder: Path) -> None:
         print(f'- Highest exclusive address: 0x{top:x}; ranges may contain holes.')
     total = field(mem, 'MemTotal') or field(summary, 'mem_total').removeprefix('MemTotal:').strip()
     kb = re.fullmatch(r'([0-9]{1,9})\s+kB', total)
+    if zones:
+        print(f'- Zone accounting: present={zones[0]} KiB managed={zones[1]} KiB')
+        if kb:
+            print(f'- MemTotal minus managed: {int(kb[1]) - zones[1]:+d} KiB')
+    else:
+        print('- Zone accounting: UNKNOWN')
     compare('meminfo / summary MemTotal', 'stock 7887496 kB, unreliable',
             int(kb[1]) == 7887496 if kb else None)
     if kb and top and int(kb[1]) * 1024 > top:
@@ -172,13 +255,11 @@ def summarize(folder: Path) -> None:
     compare('drm_debug mode hint', '3840x2160p30', mode[1].lower() == '3840x2160p30' if mode else None)
     mali = re.search(r'\bMali[- ](G\d+)\b', gpu, re.I)
     compare('gpu / surfaceflinger', 'Mali-G52', mali[1].upper() == 'G52' if mali else None)
-    uart = re.search(r'^\s*(?:BtDeviceNode|DeviceNode)\s*=\s*/dev/ttyS([0-9]+)\b', bt, re.M | re.I)
-    compare('bluetooth configured UART', 'ttyS1', uart[1] == '1' if uart else None)
+    bluetooth_evidence(bt, kernel_logs)
     for label, text, pattern in [
         ('gpu kbase', gpu, r'^module (?:bifrost|mali)_kbase:'),
         ('gpu G52 ID', gpu, r'^gpuinfo: .*\b0x7402\b'),
         ('media_vpu MPP', media, r'^c\S+ .* /dev/mpp_service$'),
-        ('bluetooth H5', bt, r'^\s*(?:BtDeviceNode|HciTransport|BtProtocol)\s*=.*\bH5\b'),
         ('bluetooth HAL 1.0', bt, r'android\.hardware\.bluetooth@1\.0::IBluetoothHci'),
     ]:
         print(f"- {label}: {'seen' if re.search(pattern, text, re.M | re.I) else 'UNKNOWN'}")

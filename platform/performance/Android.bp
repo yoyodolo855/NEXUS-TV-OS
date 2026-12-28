@@ -1,0 +1,7 @@
+rust_library {
+    name: "libnexus_performance",
+    crate_name: "nexus_performance",
+    srcs: ["lib.rs"],
+    edition: "2021",
+    host_supported: true,
+}

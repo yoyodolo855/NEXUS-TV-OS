@@ -28,6 +28,18 @@
 	model = "NEXUS X88 Pro 20 (RK3566)";
 	compatible = "nexus,x88pro20", "rockchip,rk3566";
 
+	/*
+	 * [E5] 6 GiB DRAM as three banks, read from the live post-fixup tree.
+	 * 0x08400000-0x093fffff is a hole, not RAM. Without this node the kernel
+	 * would inherit only the SoC template geometry (HARDWARE_INVENTORY E5/E6).
+	 */
+	memory {
+		device_type = "memory";
+		reg = <0x0 0x00200000 0x0 0x08200000>,	/* 130 MiB */
+		      <0x0 0x09400000 0x0 0xe6c00000>,	/* 3.605 GiB */
+		      <0x1 0x00000000 0x0 0x80000000>;	/* 2 GiB above 4 GiB */
+	};
+
 	/* ---------------- Power tree [E5]: no PMIC ---------------- */
 
 	dc_12v: dc-12v {
@@ -296,6 +308,20 @@
 	};
 };
 
+/*
+ * [E5] Bootloader's reserved logo/LUT bands. The 6.1 dtsi declares both nodes
+ * with reg = 0 and rk3568-android.dtsi supplies linux,cma and ramoops; set the
+ * stock addresses so a diagnostic kernel never hands these ranges to the buddy
+ * allocator (the display-subsystem memory-region pointers name these nodes).
+ */
+&drm_logo {
+	reg = <0x0 0xedf00000 0x0 0x547036>;
+};
+
+&drm_cubic_lut {
+	reg = <0x0 0xeff00000 0x0 0x8000>;
+};
+
 /* ---------------- IO domains [E5]: copy exactly ---------------- */
 
 &pmu_io_domains {
@@ -352,12 +378,15 @@
 	status = "disabled";
 };
 
-/* DDR frequency-set-point helper; only meaningful with dmc on. Off on stock [E5]. */
+/*
+ * Labels exist in 6.1 rk356x.dtsi (not in the stock 4.19 live tree); both stay
+ * disabled. dmc_fsp is the frequency-set-point helper; mipi_csi2_hw is the
+ * camera CSI receiver with no camera fitted [E5].
+ */
 &dmc_fsp {
 	status = "disabled";
 };
 
-/* Camera CSI receiver; enabled by the SoC dtsi, off on stock [E5], no camera. */
 &mipi_csi2_hw {
 	status = "disabled";
 };
@@ -385,6 +414,7 @@
 /* eMMC, 8-bit */
 &sdhci {
 	bus-width = <8>;
+	supports-emmc;	/* [E5]; not parsed by 6.1 mmc core, kept for stock parity */
 	no-sdio;
 	no-sd;
 	non-removable;
@@ -529,7 +559,14 @@
 
 /* ---------------- USB [E5] ---------------- */
 
-/* OTG port (the non-blue USB 2.0 port, also the MaskROM port): high-speed only */
+/* OTG port (the non-blue USB 2.0 port, also the MaskROM port): high-speed only.
+ *
+ * [E5] rk356x.dtsi/rk3566.dtsi inherit the five 6.1 DWc3 quirks that match stock
+ * (dis_enblslpm, dis-u2-freeclk-exists, dis-del-phy-power-chg,
+ * dis-tx-ipgap-linecheck, dis_u2_susphy). Stock's snps,xhci-trb-ent-quirk is a
+ * vendor 4.19 property with no parser in the pinned 6.1 drivers/usb tree, so it
+ * is deliberately omitted. The dtsi's extra 6.1 quirks stay as supplied.
+ */
 &usbdrd_dwc3 {
 	dr_mode = "otg";
 	maximum-speed = "high-speed";

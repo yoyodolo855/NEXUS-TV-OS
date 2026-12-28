@@ -47,4 +47,13 @@ nexus-sign.sh <build-server>
 
 `tests/signing/test_detached_signing.sh` runs both sides on one machine with throw-away keys: key generation, AVB sign + `avbtool verify_image`, OTA digest signature, a malformed request (must be refused) and a wrong passphrase (must fail). Result 2026-12-22: **PASS**.
 
-Not yet covered: a full `ota_from_target_files` run (needs an Android build) and APK signing (see ADR-006).
+Not yet covered: a full `ota_from_target_files` run (needs an Android build).
+
+## APK signing rehearsal
+
+APK signing was rehearsed offline on 2026-12-25 with a throw-away RSA-4096 key:
+the Leanback launcher APK was built, signed with `apksigner` (v3 scheme,
+`--min-sdk-version 30`), verified, and a one-byte edit inside the DEX was
+rejected. Recorded result: sign exit 0, `verify` reports the disposable
+certificate, tampered APK `TAMPER_REJECTED_OK`. This exercises the signing
+path only; it provisions no release key and installs nothing on a device.

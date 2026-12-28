@@ -6,13 +6,13 @@
 
 ## Context
 
-Revised 2026-12-24: split by component. AntiGem handles lightweight app compilation, UI logic and local tests. Use the existing Ubuntu JDK for standalone Java. Check free storage and ARM-compatible tooling before SDK, Gradle or APK work. The VM handles cross-compilation, kernel, drivers, emulation and larger app jobs. CI repeats portable checks. Exchange reviewed source through Git and keep caches and keys separate.
+Revised 2026-12-24: split by component. The developer workstation handles lightweight app compilation, UI logic and local tests. Use the existing Ubuntu JDK for standalone Java. Check free storage and ARM-compatible tooling before SDK, Gradle or APK work. The VM handles cross-compilation, kernel, drivers, emulation and larger app jobs. CI repeats portable checks. Exchange reviewed source through Git and keep caches and keys separate.
 
 | Build | Needs (approx.) | Fits an Android device? |
 |---|---|---|
 | Kernel 6.1 + DTB | 3–5 GB disk, 30–90 min on 2–4 cores | No room to spare; possible but impractical |
 | U-Boot, TF-A | under 2 GB | Possible, but a remote builder is simpler |
-| Standalone launcher navigation | JDK, temporary classes | Yes, tested on AntiGem |
+| Standalone launcher navigation | JDK, temporary classes | Yes, tested on the workstation |
 | Maintenance app (Gradle) | 4–8 GB estimate | Only with sufficient storage and compatible SDK tools |
 | Full LineageOS / AOSP | 400 GB free, 64 GB RAM baseline | **No** |
 

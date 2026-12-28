@@ -1,6 +1,6 @@
 # Partition Analysis
 
-Status: **CONFIRMED from inventory E4 (2026-12-20) and exact sysfs sectors (E5, 2026-12-21).** The pre-partition area (idblock) has not been read.
+Status: **CONFIRMED from E4/E5 and both saved GPTs.** On 2026-12-24 the [offline validator](../../scripts/recovery/README.md) confirmed the RKNS marker, both GPT headers and table CRCs, matching entries and all 15 sector ranges.
 
 Device: `mmcblk2` (eMMC, `fe310000.sdhci`), 244,277,248 sectors of 512 bytes (116 GiB). GPT. Layout is **non-A/B** with dynamic partitions in `super`.
 
@@ -12,7 +12,7 @@ Sizes from `/proc/partitions` (1 KiB blocks). Sector = 512 bytes.
 |---|---|---|---|---|---|---|
 | none | GPT + idblock (DDR init + SPL) | 0–16383 | 8192 | 8 | Loader; idblock `RKNS` header at sector 64 (CONFIRMED, backup 2026-12-22) | **Critical** |
 | p1 | uboot | 16384 | 4096 | 4 | U-Boot | **Critical** |
-| p2 | trust | 24576 | 4096 | 4 | TF-A / OP-TEE | **Critical** |
+| p2 | trust | 24576 | 4096 | 4 | All zeros in backup; TF-A and OP-TEE are in the U-Boot FIT | **Critical** |
 | p3 | misc | 32768 | 4096 | 4 | Bootloader message | High |
 | p4 | dtbo | 40960 | 4096 | 4 | DT overlays | High |
 | p5 | vbmeta | 49152 | 1024 | 1 | AVB metadata | High |
@@ -29,7 +29,7 @@ Sizes from `/proc/partitions` (1 KiB blocks). Sector = 512 bytes.
 
 Notes:
 
-- Exact sectors (E5, sysfs `start`/`size`, 2026-12-21): every partition starts where the previous one ends. `userdata` is 235,876,319 sectors and ends at sector 244,277,214; the last 33 sectors (244,277,215–244,277,247) hold the backup GPT. Sizes in sectors are the KiB column × 2. Re-read the GPT itself in Phase 2 before writing any backup command.
+- Exact sectors (E5 and saved GPTs): partitions are contiguous. `userdata` is 235,876,319 sectors and ends at sector 244,277,214; the last 33 sectors (244,277,215–244,277,247) hold the backup GPT. The KiB value for userdata omits its final half KiB. Recheck the live layout before any recovery operation.
 - eMMC hardware partitions `mmcblk2boot0`, `mmcblk2boot1` and `mmcblk2rpmb` are 4 MiB each (CONFIRMED). Back up boot0/boot1; RPMB cannot be backed up meaningfully.
 - Matches the S2 sister-board layout in shape (REPORTED there).
 

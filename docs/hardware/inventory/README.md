@@ -19,6 +19,8 @@ The script prints Markdown to stdout. It never runs ADB, extracts archives, writ
 - A full collection provides `devicetree_props` (`--skip-large` omits it). The decoder needs root address/size cell widths and `/memory*/reg`. The highest exclusive address supports a capacity inference only. Stock `MemTotal` is misleading. Keep DRAM type open until chip markings or a UART DDR banner are reviewed; photograph PCB markings separately.
 - HDMI modes depend on the sink. Root-only `drm_debug` may be missing; offered modes cannot establish active refresh. GPU, OMX and Bluetooth signals are clues. Verify actual frame cadence, hardware playback and radio operation separately.
 
+- The Bluetooth check accepts Realtek's `BtDeviceNode=?/dev/ttyS1:H5` syntax. It compares complete `Bluetooth: hci…: RTL: examining` records in `dmesg` and `dmesg_root` to the HCI version, HCI revision and LMP subversion in the [Linux driver table](../../kernel/KERNEL_EVALUATION.md#rtl8821cs-bluetooth). USB 8821C and UART 8821CS share those three fields. A match alone cannot identify the bus or prove which firmware loaded. `CONFLICTING` means distinct tuples were seen; check controller indices and boot context privately. The stock Android Bluetooth stack may never emit this Linux message.
+
 Synthetic tests: `python3 -B -m unittest discover -s tests/host -p 'test_summarize_inventory.py' -v`.
 
 ## Reviewed reports

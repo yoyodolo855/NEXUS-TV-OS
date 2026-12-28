@@ -18,6 +18,7 @@ No keys exist yet. The design is ADR-006 (`docs/architecture/ADR-006-release-sig
 - Public keys only: the AVB public key and the OTA certificate are committed once generated and baked into the image.
 - Private keys are never committed. `.gitignore` blocks `*.pk8`, `*.pem`, `*.key`, `*.p12`, `*.jks`, and `tests/build/run_static_checks.sh` scans tracked files for private-key headers and tokens.
 - AOSP test keys (`build/make/target/product/security/`) are public. They are used only for development builds that are labelled as test builds and never published as releases.
+- `tools/nexus-artifact-guard` may validate release inputs on the VM, but it never accepts, stores or derives private keys. Its presence cannot turn the shared VM into a production trust root.
 
 ## Rotation and revocation
 

@@ -18,7 +18,7 @@ Why: the computer needs permission to ask the box questions.
 2. Select **Build** 7 times. A message says "You are now a developer".
 3. Go back to **Device Preferences → Developer options**.
 4. Prefer paired **Wireless debugging** if available. Use legacy **ADB over network** only on an isolated trusted network; stock authentication may be disabled. Never forward debugging ports to the internet. Turn debugging off again immediately after collection.
-5. Note the box's IP address: **Settings → Network & Internet → (your Wi-Fi) → IP address**, e.g. `192.168.1.50`.
+5. Note the box's IP address: **Settings → Network & Internet → (your Wi-Fi) → IP address**, e.g. `192.0.2.50`.
 
 If you cannot find these menus, take a photo of the Settings screen and send it. Do not try other options.
 
@@ -67,16 +67,16 @@ cd NEXUS-TV-OS
 
 For paired wireless debugging choose **Pair device with pairing code**. On the host run `adb pair IP:PAIRING_PORT` with the displayed address and enter the code privately at the prompt. Then use the connection port on the main debugging screen below. Port 5555 is only an example for legacy network debugging.
 ```sh
-adb connect 192.168.1.50:5555
+adb connect 192.0.2.50:5555
 adb devices
 ```
 
 **Success looks like:**
 ```
 List of devices attached
-192.168.1.50:5555   device
+192.0.2.50:5555   device
 ```
-- If **`unauthorized`** appears, approve only your own host on the TV for this session and run `adb devices` again.
+- If **`unauthorized`** appears, approve only your own host on the TV for that connection and run `adb devices` again.
 - If the list is empty or connection fails, check the network, address and connection port. Stop if you cannot identify the intended box.
 
 ## Step 5: Run the inventory tool

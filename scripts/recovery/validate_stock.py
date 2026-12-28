@@ -106,6 +106,45 @@ class BootLayout:
             raise ValueError('boot: duplicate DTBs differ or fail stock DTB check')
 
 
+GPT_NAMES = ('uboot trust misc dtbo vbmeta boot security recovery backup cache metadata '
+             'baseparameter logo super userdata').split()
+
+
+def verify_gpt(head, tail):
+    """Compare both GPTs to E5 without logging partition GUIDs or user data."""
+    if head[510:512] != b'\x55\xaa' or head[450] != 0xee or head[32768:32772] != b'RKNS':
+        raise ValueError('unexpected protective MBR or idblock')
+    last = 244277247
+    tables = []
+    for header, entries, here, other, start in (
+            (head[512:1024], head[1024:17408], 1, last, 2),
+            (tail[-512:], tail[:-512], last, 1, last-32)):
+        if len(header) != 512 or len(entries) != 16384:
+            raise ValueError('truncated GPT')
+        magic, rev, size, checksum, reserved = struct.unpack_from('<8s4I', header)
+        if (magic, rev, size, reserved) != (b'EFI PART', 65536, 92, 0):
+            raise ValueError('unexpected GPT header')
+        if zlib.crc32(header[:16] + bytes(4) + header[20:size]) != checksum:
+            raise ValueError('GPT header CRC mismatch')
+        if struct.unpack_from('<4Q16xQIII', header, 24) != (
+                here, other, 34, last-33, start, 128, 128, zlib.crc32(entries)):
+            raise ValueError('GPT geometry or entry CRC mismatch')
+        tables.append((header[56:72], entries))
+    if tables[0] != tables[1]:
+        raise ValueError('GPT copies disagree')
+    entries = tables[0][1]
+    sector = 16384
+    for i, name in enumerate(GPT_NAMES):
+        row = entries[i*128:(i+1)*128]
+        count = 235876319 if name == 'userdata' else PINS[name][0] // 512
+        if (not any(row[:16]) or row[56:] != name.encode('utf-16-le').ljust(72, b'\0')
+                or struct.unpack_from('<QQ', row, 32) != (sector, sector + count - 1)):
+            raise ValueError(f'GPT partition mismatch: {name}')
+        sector += count
+    if sector != last-32 or any(entries[len(GPT_NAMES)*128:]):
+        raise ValueError('unexpected GPT extent or extra entries')
+
+
 class HashedReader:
     def __init__(self, source):
         self.source = source
@@ -119,6 +158,7 @@ class HashedReader:
 
 def validate(root):
     hashes, parts = inventory(root)
+    gpt = {'head': bytearray(), 'tail': bytearray()}
     for key, (size, digest) in PINS.items():
         raw = hashlib.sha256()
         boot = BootLayout() if key == 'boot' else None
@@ -138,6 +178,8 @@ def validate(root):
                                 raise ValueError(f'{name}: exceeds pinned size')
                             if boot:
                                 boot.feed(pos, chunk)
+                            if key in gpt and pos == 0:
+                                gpt[key].extend(chunk[:32772])
                             raw.update(chunk)
                             pos += len(chunk)
             except (OSError, EOFError, zlib.error) as exc:
@@ -150,6 +192,9 @@ def validate(root):
             boot.check()
             print('OK boot v2: matching stock DTBs at 32147456 and 37787648')
         print(f'OK {key}: {pos} bytes {digest}')
+    if 'tail' in PINS:
+        verify_gpt(gpt['head'], gpt['tail'])
+        print('OK GPT: both headers, entry CRCs and 15 partition extents')
     print(f'PASS: {len(hashes)} archives, {len(PINS)} images, {len(parts)} super pieces')
 
 

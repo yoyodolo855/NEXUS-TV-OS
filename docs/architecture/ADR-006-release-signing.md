@@ -1,6 +1,6 @@
 # ADR-006: Automated VM release signing
 
-**Revised 2026-12-24 (D20).** The VM orchestrates signing without a phone. Only the synthetic AVB rehearsal is implemented. Production is blocked.
+**Revised 2026-12-24 (D20).** The VM is the intended release-signing client without a phone. Only the synthetic AVB rehearsal is implemented. Production is blocked. [ADR-007](ADR-007-rust-artifact-guard.md) adds a planned Rust input-integrity guard; it does not provide key custody or authorization.
 
 The shared builder has privileged administration paths, no usable TPM was found, and `main` lacked branch protection at review. A compromised administrator can replace local policy, read process memory or request signatures. A second Unix user, disk encryption and systemd isolation alone cannot protect release authority here.
 
@@ -48,7 +48,7 @@ The first two decide what the box will boot and install. The APK keys mostly mat
 2. **Hash-only signing.** The build server produces unsigned images and payloads, then sends only the **digests that need signatures** to the phone. The phone signs them and sends back signatures:
    - AVB: `avbtool` supports `--signing_helper` / `--signing_helper_with_files`. The helper receives the data to sign and returns the signature. On the build server the helper is a small script that forwards the data over SSH to the phone and waits for the signature.
    - OTA: `ota_from_target_files` supports `--payload_signer` and `--payload_signer_args`. That works the same way for update_engine payloads.
-   - APKs: `apksigner` works on the APK file. The APKs are small, so they are signed on the phone directly (`apksigner` runs on Android), or the APK signing step is done with a remote signer through the same helper.
+   - APKs: `apksigner` works on the APK file. The APK signing step can run through the same remote-signer helper, or locally against the APK. A disposable-key rehearsal on 2026-12-25 signed and verified the launcher APK and rejected a one-byte tampered copy (see `scripts/signing/README.md`).
    - The phone runs a **signing helper script** that shows what it is about to sign (image name, digest, build ID) and asks for the passphrase each time.
 3. **Direction of connections.** The phone connects to the build server (the existing SSH link). The build server cannot log in to the phone. Signing requests are pulled by the phone, never pushed.
 4. **Public keys in the repository.** The AVB public key and the OTA certificate are committed and baked into the image. That lets anyone verify a release.

@@ -16,6 +16,12 @@ if command -v shellcheck >/dev/null 2>&1; then
   find scripts tests -name '*.sh' -print0 | xargs -0 shellcheck -S error || rc=1
 else echo "shellcheck not installed: skipped"; fi
 
+step "repository map"
+python3 -B scripts/docs/check_repository_map.py || rc=1
+
+step "markdown links"
+python3 -B scripts/docs/check_markdown_links.py || rc=1
+
 step "read-only audit"
 bash tests/security/test_readonly_scripts.sh || rc=1
 
@@ -23,6 +29,26 @@ step "secret / private key scan"
 if git ls-files -z 2>/dev/null | xargs -0 grep -lE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}' 2>/dev/null | grep -v '^tests/build/run_static_checks.sh$'; then
   echo "FAIL: possible secret committed"; rc=1
 else echo "no secrets found"; fi
+
+# This repository ships to every unit, not one household. A captured serial or a
+# private LAN address ties a record to one owner's hardware and network, which is
+# why they are placeholders here. Documentation examples belong in the reserved
+# ranges (RFC 5737: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24), never a real
+# private address.
+step "no unit identifiers or private addresses"
+# `tests/` is excluded from the address half: test fixtures deliberately contain
+# sample identifiers in order to prove that redaction works, and flagging them
+# would only push the fixtures elsewhere. Documentation and shipped content are
+# what must never carry a real one.
+hits=$(git ls-files -z 2>/dev/null | xargs -0 grep -nE -- \
+  'androidboot\.serialno=[A-Za-z0-9]{6,}|serialno[^|]{0,20}\|[^|]*`[A-Za-z0-9]{8,}`|\b(10\.[0-9]{1,3}|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]{1,3}\.[0-9]{1,3}\b' \
+  2>/dev/null | grep -vE '^(tests/build/run_static_checks\.sh|tests/security/.*):' \
+  | grep -vE '^tests/.*:\s*[0-9]+:\s*(secret|sample|[a-z_]+ *=)' || true)
+if [ -n "$hits" ]; then
+  echo "FAIL: unit identifier or private address in a tracked file"
+  echo "$hits" | head -10
+  rc=1
+else echo "no unit identifiers or private addresses"; fi
 
 step "no binary images tracked"
 if git ls-files 2>/dev/null | grep -E '\.(img|bin|elf|apk|zip|tar\.gz)$'; then echo "FAIL: binary artefacts tracked"; rc=1; else echo "ok"; fi

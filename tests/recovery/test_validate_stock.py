@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,6 +19,44 @@ import validate_stock as stock
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+class GptTests(unittest.TestCase):
+    def pair(self, change=False):
+        table = bytearray(16384)
+        sector = 16384
+        for i, name in enumerate(stock.GPT_NAMES):
+            n = 235876319 if name == 'userdata' else stock.PINS[name][0] // 512
+            struct.pack_into('<B31xQQ8x72s', table, 128*i, 1, sector, sector+n-1,
+                             name.encode('utf-16-le'))
+            sector += n
+        if change:
+            table[32] ^= 1
+        def header(here, other, start):
+            buf = bytearray(512)
+            struct.pack_into('<8s4I4Q16xQIII', buf, 0, b'EFI PART', 65536, 92, 0, 0,
+                             here, other, 34, 244277214, start, 128, 128, zlib.crc32(table))
+            struct.pack_into('<I', buf, 16, zlib.crc32(buf[:92]))
+            return buf
+        head = bytearray(32772)
+        head[450] = 238
+        head[510:512] = b'\x55\xaa'
+        head[512:1024] = header(1, 244277247, 2)
+        head[1024:17408] = table
+        head[32768:] = b'RKNS'
+        return head, table + header(244277247, 1, 244277215)
+
+    def test_valid(self):
+        stock.verify_gpt(*self.pair())
+
+    def test_corruption_and_valid_crc_wrong_extent(self):
+        for which, offset in [(0, 510), (0, 528), (0, 1100), (0, 32768), (1, 0), (1, 16400)]:
+            pair = self.pair()
+            pair[which][offset] ^= 1
+            with self.assertRaises(ValueError):
+                stock.verify_gpt(*pair)
+        with self.assertRaisesRegex(ValueError, 'partition mismatch'):
+            stock.verify_gpt(*self.pair(True))
 
 
 class BackupTests(unittest.TestCase):
