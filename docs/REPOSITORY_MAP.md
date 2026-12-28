@@ -206,9 +206,9 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
 | `tests/recovery/` | 4 files, 33 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals), loader extraction (`test_extract_loader.py`: RKNS structure, digest pinning, refusal paths) |
 | `tests/device/` | 1 file, 8 tests | Identity baseline capture and comparison against a fake adb (properties, kernel, partitions, BCB) |
-| `tests/security/` | 1 file | Read-only audit of scripts |
+| `tests/security/` | 2 files, 12 tests | Read-only audit of scripts; and the unit-identifier guard, which takes its pattern from `run_static_checks.sh` and asserts both the forms that must match (kernel parameter, `ro.serialno` output, `serialno` table row, `fastboot`/`adb -s`) and the text that must not (usage placeholders, variables, RFC 5737 addresses, model names) |
 | `tests/signing/` | 3 files, 4+ tests | Artifact guard (takes the compiled binary as the only argument and skips under `discover`; CI runs it directly), detached signing, Wi-Fi module signing |
-| `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, no tracked binaries |
+| `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, unit-identifier and private-address scan, no tracked binaries |
 
 ## `docs/` — 81 files
 
