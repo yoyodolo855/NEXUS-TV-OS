@@ -593,3 +593,37 @@ they differ in `text_offset` (stock 2048, ours 0), which both 4.19 and 6.1 accep
 
 Booting this from RAM is the control that separates "our artifact is wrong" from
 "this loader cannot RAM-boot at all".
+
+## 2026-12-28 — what the box itself says after the hang (ADB over TCP, port 5555)
+
+Class: **CONFIRMED**. Read with `adb` as the `shell` user, which is in group `log`;
+an app UID cannot read these paths, which is why the same readings failed earlier
+over Termux.
+
+| Reading | Value |
+|---|---|
+| Kernel now running | `Linux 4.19.172 #87 … aarch64` — stock, healthy |
+| `/sys/fs/pstore/` | **empty** — `total 0`, no entries |
+| `/proc/device-tree/compatible` | `rockchip,rk3566-box-demo-v10` `rockchip,rk3566` |
+| `/proc/device-tree/chosen/bootargs` | 24 tokens, includes `console=ttyFIQ0` and `earlycon=uart8250,mmio32,0xfe660000` |
+| `ro.boot.bootreason` | `bootloader` |
+| block nodes | `dd` on `/dev/block/by-name/misc` still denied to `shell` |
+
+### Three conclusions
+
+1. **No captured boot, definitively.** pstore is empty and this time it was read
+   through the one channel that can list it. Combined with the board freezing on
+   the logo and never self-resetting, the diagnostic kernel did not reach the
+   point where its init panics. This is no longer "no evidence found by an
+   unprivileged reader"; it is an empty store.
+
+2. **The board is RK3566, not RK3568.** The device tree the loader itself passed
+   says `rockchip,rk3566`. The loader's `Chip Tag 3568` / `Image Chip Flag RK3568`
+   is therefore the shared-blob flag, not different silicon. That entry moves from
+   INFERRED to settled.
+
+3. **`earlycon` is not ours to remove.** The loader's own bootargs always carry
+   `earlycon=uart8250,mmio32,0xfe660000`, so a variant built without it in the v2
+   header would still boot with it. The "early console collides with the FIQ UART"
+   hypothesis cannot be tested by editing our command line, and I have dropped the
+   variant I had planned rather than deliver one that proves nothing.
