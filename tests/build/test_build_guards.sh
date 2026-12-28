@@ -209,7 +209,11 @@ reject "${console[@]}"
 echo 'Lab UART ownership: PASS'
 
 # Diagnostic kernel wrapper: real checker against a synthetic resolved config.
+# The header is part of the contract: a real `.config` always has one, and the
+# checker refuses a file without it because unknown provenance is not evidence.
 {
+  printf '#\n# Automatically generated file; DO NOT EDIT.\n'
+  printf '# Linux/arm64 6.1.172 Kernel Configuration\n#\n'
   cat "$root/kernel/configs/nexus_x88pro.config"
   cat "$root/kernel/configs/diagnostic.config"
   cat <<'CFG'

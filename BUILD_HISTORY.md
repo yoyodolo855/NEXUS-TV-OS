@@ -613,3 +613,25 @@ reproducibility remains unverified.
 - **An earlier test of mine was corrected first.** It asserted seven symbols
   parsed from an eight-symbol excerpt; the parser was right and the count was
   wrong.
+
+## 2026-12-28 my own guard broke CI, and that was the guard working
+
+- **What broke.** Commit `a4887ad` added `require_target_arch()` and had CI fail
+  in `test_build_guards.sh` immediately after `Lab UART ownership: PASS`, with no
+  message. `test_build_guards.sh` builds a synthetic resolved config by
+  concatenating the two fragments and appending values; it has no
+  `# Linux/<arch>` header, so the new check refused it. The refusal was correct
+  and the fixture was wrong. Fixed by writing the header into the fixture.
+- **Worth recording that the failure was silent.** A `bash -e` script whose guard
+  exits non-zero between `echo` statements prints the previous PASS line and then
+  stops, which reads like a hang or a runner problem rather than a test result.
+  The `a4887ad` CI failure appeared to be an environment change and cost time to
+  diagnose; it was a test fixture that no longer matched the contract.
+- **Verified after the fix:** `test_build_guards.sh` rc 0 with
+  `Diagnostic kernel wrapper: PASS` and `Isolated diagnostic config pin: PASS`;
+  the six scripts in the CI sequence each rc 0; static checks PASS; launcher
+  208,336 checks, 16 suites, 0 failures.
+- **Lesson, the same one again in a new form.** A stricter guard is worth little
+  unless every existing fixture is re-run against it. I added the guard, tested
+  it against the real contaminated tree and new fixtures, and did not re-run the
+  pre-existing synthetic-config fixture until CI failed.
