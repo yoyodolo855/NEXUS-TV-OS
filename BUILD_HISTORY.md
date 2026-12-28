@@ -661,3 +661,16 @@ reproducibility remains unverified.
   Android, raw partition reads as an app, and any "install an app to gain root"
   plan. The two remaining routes are the loader through the hardware MaskROM
   button, and removable storage. Neither has been attempted.
+
+- **Corrected two documents that the OTG measurement had made misleading.**
+  `CABLE_RAM_BOOT_PROCEDURE.md` described the gadget as "present, not attached";
+  it is registered as a UDC but the port runs in host mode and the gadget fails
+  with `failed to enable ep0out`, so it never attaches. That row, and the network
+  row, now carry the 2026-12-28 measurement. `BOOT_LOG_CAPTURE.md` said the unit
+  was "only reachable over Wi-Fi ADB"; it is also reachable over Termux SSH.
+- **One apparent gap turned out not to be one.** The post-boot evidence commands
+  in `CABLE_RAM_BOOT_PROCEDURE.md` read pstore and block devices through ADB, and
+  an app UID cannot. But ADB's `shell` user is in group `log` and `/sys/fs/pstore`
+  is `550 system:log`, so those commands remain valid; `BOOT_LOG_CAPTURE.md`
+  already said so and was validated live on 2026-12-25. I checked before rewriting
+  and did not change working instructions.

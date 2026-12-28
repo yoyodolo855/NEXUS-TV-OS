@@ -89,8 +89,8 @@ EOF
 | RAM destinations (stored U-Boot strings) | `kernel_addr_r=0x00a80000`, `fdt_addr_r=0x0a100000`, `ramdisk_addr_r=0x0a200000` | CONFIRMED (strings; match against live `/proc/iomem` shows the executing loader) |
 | `android_addr_r` (kernel destination) | no default, no `env_set` cross reference | CONFIRMED absent / UNKNOWN value |
 | Live `/chosen/linux,initrd-start` | `0x0a200000` — agrees with `ramdisk_addr_r` | CONFIRMED |
-| USB gadget | `fcc00000.dwc3` present, `not attached` | CONFIRMED |
-| Network / only channel | `wlan0` the private LAN address of the host; `eth0` down | CONFIRMED |
+| USB gadget | `fcc00000.dwc3` registered as a UDC, but the OTG port runs in **host** mode (`USB-HOST=1`, `USB=0`) and the gadget fails with `failed to enable ep0out`, so it never attaches | CONFIRMED 2026-12-28 |
+| Network / only channel | `wlan0` the private LAN address of the host; `eth0` down. On 2026-12-28 a Termux SSH session on port 8022 read `dmesg`, `lsusb` and the DT | CONFIRMED |
 
 ---
 

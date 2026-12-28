@@ -4,8 +4,11 @@
 
 ## Why there is a problem to solve
 
-The unit runs stock Linux 4.19.172 (build #87) and is only reachable over Wi-Fi
-ADB at `$DEVICE_ADB`; `eth0` is DOWN and there is no verified reachable
+The unit runs stock Linux 4.19.172 (build #87) and is reachable over Wi-Fi ADB
+at `$DEVICE_ADB`, and since 2026-12-28 also over Termux SSH on port 8022
+(a `u0_aNN` app UID, so `dmesg` is readable but pstore is not — pstore is
+`550 system:log` and ADB's `shell` user is in group `log`); `eth0` is DOWN and
+there is no verified reachable
 UART header. Stock already captures post-panic output, but it cannot *start* a
 diagnostic kernel and cannot stream logs while one runs:
 
