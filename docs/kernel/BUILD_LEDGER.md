@@ -347,3 +347,19 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   `ARM64_PTR_AUTH`/`ARM64_BTI_KERNEL` (Cortex-A55 is v8.2, no pointer
   authentication or BTI), `ZERO_CALL_USED_REGS` (x86-only), `PANIC_ON_OOPS`
   (not in 6.1), and `INIT_ON_FREE_DEFAULT_ON` (absent from this tree).
+
+- **Diagnostic config reproducibility PASS (2026-12-28).** A fresh output
+  directory, driven by the same steps `build-diagnostic-kernel.sh` performs
+  (`rockchip_defconfig` → `android-14.config` → `merge_config.sh -m` with both
+  fragments → `olddefconfig`), regenerated the configuration that built the
+  shipped Image **byte for byte**:
+  `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`,
+  identical to the `.config.old` left beside that build. `CONFIG_ARM64=y`,
+  `CONFIG_FIQ_DEBUGGER=y`, `CONFIG_ROCKCHIP_FIQ_DEBUGGER=y` and
+  `CONFIG_PSTORE_CONSOLE=y` are all present, and the arch header reads
+  `# Linux/arm64`. This confirms the `afe3d2f0…` value quoted throughout the
+  documentation is the true digest rather than a transcription.
+
+  This settles the **inputs**. It does not settle bit-for-bit `Image`
+  reproducibility, which depends on compiler and linker determinism and is
+  tracked separately.

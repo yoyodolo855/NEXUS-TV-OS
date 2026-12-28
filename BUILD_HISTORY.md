@@ -686,3 +686,23 @@ reproducibility remains unverified.
 - **The device went offline mid-session** (`No route to host` on 8022, with the
   build host's own interface still up), so the last two queries were not
   completed. Everything recorded above came from reads that did complete.
+
+## 2026-12-28 the diagnostic config reproduces byte for byte
+
+- **Question.** The documentation quotes `afe3d2f0…` as the resolved diagnostic
+  config digest. Is that value actually what the tree produces, or a
+  transcription? An earlier scare had shown how easily a config file beside an
+  artifact can belong to a different build.
+- **Method.** A fresh output directory driven by the same steps
+  `build-diagnostic-kernel.sh` performs — `rockchip_defconfig`,
+  `android-14.config`, `merge_config.sh -m` with both fragments, then
+  `olddefconfig` — on the pinned `3d9a2eac` tree with clang 18.1.3.
+- **Result.** The regenerated `.config` is byte-identical to the `.config.old`
+  left beside the shipped Image:
+  `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`. The value
+  in the documentation is correct. `CONFIG_ARM64=y`, `CONFIG_FIQ_DEBUGGER=y`,
+  `CONFIG_ROCKCHIP_FIQ_DEBUGGER=y`, `CONFIG_PSTORE_CONSOLE=y`, arch header
+  `# Linux/arm64`.
+- This is the **inputs**. Bit-for-bit `Image` reproducibility is a separate
+  question about compiler and linker determinism, and a full rebuild to test it
+  was started the same day.
