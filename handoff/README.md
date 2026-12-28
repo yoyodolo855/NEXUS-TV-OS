@@ -29,6 +29,28 @@ to move 36 MB without sending it through a chat window.
 - It has never completed a boot on hardware. Phase 4's gate is open; see
   [`docs/recovery/RAM_BOOT_READINESS.md`](../docs/recovery/RAM_BOOT_READINESS.md).
 
+
+## Second file: a control image
+
+`handoff/boot-control.img` is the **stock** `boot` image from the unit's own backup,
+trimmed to its real content (37,789,696 bytes). It is here for one experiment: boot
+it from RAM the same way.
+
+| | |
+|---|---|
+| SHA-256 | `0c61544cf7701bc4e1724942ef0c0a0d7b57c855b541fa40a4222831abfbe704` |
+| Size | 37,789,696 bytes |
+| Kernel inside | stock `Linux version 4.19.172 (foxluo@hugsun02)` |
+
+What it decides:
+
+- **Stock boots from RAM** → the loader's RAM-boot path works, and the fault is in
+  the diagnostic artifact.
+- **Stock also hangs** → this loader cannot RAM-boot at all, and no artifact would
+  have worked.
+
+That is the experiment the diagnostic hang left unanswered.
+
 ## Verify after downloading
 
 ```sh
