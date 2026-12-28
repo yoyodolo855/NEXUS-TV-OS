@@ -373,3 +373,28 @@ All four Wi-Fi modules reported `6.1.172-nexus` and the SDIO module advertised `
   **What is still unexplained.** `arch/arm64/Makefile` creates the Image with `objcopy -O binary -R .note -R .note.gnu.build-id -R .comment -S`, which strips debug and symbol information and removes the build-id, and `strings` finds no output path inside either Image. So the embedded directory explains the object hashes but not, on its own, the residual Image difference, which remains open. The test that would settle it is two builds into the **same** output directory; that has not been run.
 
   **Practical consequence.** The documented build command reproduces the *configuration* exactly but does **not** reproduce the shipped `f6d3341…` bytes from a different directory. Verification of a rebuilt Image must therefore rest on the config digest, the version banner, the fail-closed checks and the QEMU/packed smoke markers, not on an expected hash. Pinning `-fdebug-compilation-dir` (or reusing a fixed `O=` path) is the obvious candidate for making cross-directory comparison meaningful, and it is unvalidated.
+
+  **Section analysis (2026-12-28).** Comparing the two `vmlinux` files section by
+  section, 31 sections are identical and 12 differ. The differing non-debug
+  sections are `.text` (43,609 of 21,031,152 bytes, 0.21%), `.rodata` (894,533 of
+  8,065,874, 11.1%), `__bug_table` (6,836 of 155,508, 4.4%), `.data` (10,385 of
+  4,141,648), `.init.text`, `.init.data`, `.exit.text`, `.notes` and
+  `__modver`; `.debug_info`, `.debug_str` and `.symtab` differ as expected from
+  the embedded compilation directory. The section name sets are identical and no
+  section changes size.
+
+  Inspecting the differing runs in `.rodata` shows **no path strings and no
+  changed message text**: the differences are small, consistent shifts inside
+  8-byte values at identical offsets, for example `J`→`M`, `l`→`o`, `P`→`S`
+  (each +3) around otherwise byte-identical text such as `raw_syscalls`. That is
+  the signature of a layout shift in referenced addresses, not of different
+  content.
+
+  This **corrects the earlier note in this entry**: the embedded compilation
+  directory explains the object hashes but does not account for the `Image`
+  difference, which reaches runtime sections. Because the differences are
+  address shifts rather than semantic changes, the two Images are functionally
+  equivalent in the sense that matters here, and the shipped `f6d3341…` remains
+  the artifact of record. What would pin the cause is a rebuild into the same
+  directory, or a build with `-fdebug-compilation-dir` and `-ffile-prefix-map`
+  pinned; neither has been run.

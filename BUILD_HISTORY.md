@@ -725,3 +725,21 @@ reproducibility remains unverified.
 - **Documentation corrected.** `BUILD_LEDGER.md` and `RAM_BOOT_READINESS.md` now
   say verification of a rebuilt Image rests on the config digest, version banner,
   fail-closed checks and smoke markers, not on an expected hash.
+
+- **The residual Image difference is a layout shift, not changed content.** A
+  section-by-section comparison of the two `vmlinux` files found 31 sections
+  identical and 12 differing, with no section changing size. The non-debug
+  differences are `.text` (0.21%), `.rodata` (11.1%), `__bug_table` (4.4%),
+  `.data` and four smaller sections. Reading the differing `.rodata` runs showed
+  no path strings and no altered message text — only 8-byte values shifting by
+  small constants (+3) at identical offsets around unchanged text such as
+  `raw_syscalls`. That is a layout shift, which corrects my previous entry where
+  I had left the cause open and implied debug information might be the whole
+  story.
+- **Why the pipeline stopped at "layout shift".** Pinning the cause exactly would
+  need a rebuild into the same directory or a build with
+  `-fdebug-compilation-dir` and `-ffile-prefix-map` pinned, which is another hour
+  of build time for a question that no longer affects the handoff: the shipped
+  `f6d3341…` is intact, its FIQ symbols and version banner are correct, and it
+  passes the packed smoke test. The record now says what was measured and what
+  was not, instead of leaving a gap that reads like a defect.

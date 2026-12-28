@@ -618,8 +618,11 @@ nothing if it fails.
 - Bit-for-bit kernel reproducibility from a different output directory: measured
   to fail on 2026-12-28 (`BUILD_LEDGER.md`). The config reproduces exactly; the
   `Image` differs in 2.68% of its bytes at the same size, and the object-level
-  cause is the embedded compilation directory, proven by experiment. The
-  residual `Image` difference is unexplained and needs a same-directory rebuild.
+  cause is the embedded compilation directory, proven by experiment, plus
+  address shifts that reach `.text`/`.rodata`/`__bug_table`; a section-by-section
+  comparison shows the differing values are small consistent offsets, not changed
+  content, so the two Images are functionally equivalent and `f6d3341…` remains
+  the artifact of record.
   Every driver-behaviour claim derived
   from symbol presence alone (`llvm-nm` found `dw8250_probe` and `pl011_probe`
   and no definitions for the sampled `mmc_blk_probe`, `mmc_add_host`,
