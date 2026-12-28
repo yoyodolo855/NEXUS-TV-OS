@@ -898,3 +898,20 @@ reproducibility remains unverified.
   PCB remains the open item for Phase 1. Phase 1 does not close: the PCB model and
   revision still have no evidence, and the loader measurement answers only the
   memory half of that gate.
+
+## 2026-12-28 closing the likely dead end in tonight's MaskROM attempt
+
+- **The gap.** The MaskROM procedure said to run a read-only query once the device
+  appears. A BootROM usually cannot answer storage questions by itself: it has only
+  the ROM's minimal USB stack and needs a DDR-init loader in DRAM before it can
+  reach the eMMC. An operator who sees the device appear and then refuse to read
+  has nowhere to go from that page.
+- **What was added** to `FAILED_HANDOFF_RECOVERY.md` § 7.3.1: that branch named
+  explicitly, the `extract_loader.py` then `rkdeveloptool db` then retry sequence,
+  an underscore that `db` stages the loader in DRAM and does not write eMMC, and a
+  STOP if the device disappears rather than moving on to the write class.
+- **Why that loader is the right one, not merely available.** It is the blob the
+  unit already runs, and it selects the DRAM type at run time from a
+  `LPDDR2`/`LPDDR3`/`LPDDR4`/`LPDDR4X` table, so no type needs to be named first.
+  That is the same 2026-12-28 measurement, used here for a decision rather than
+  recorded as trivia.

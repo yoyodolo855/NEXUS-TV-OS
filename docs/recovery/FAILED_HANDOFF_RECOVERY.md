@@ -643,6 +643,34 @@ device under the BootROM, and the failure measured under Android
 That is the strongest possible signal that flashing is viable later. It still
 does not authorise a write.
 
+**If MaskROM is reached but the read-only query fails.** A BootROM on its own
+often cannot answer storage questions: it has only the ROM's minimal USB stack
+and needs a DDR-init loader in RAM before it can talk to the eMMC. RKDevTool
+shows this as a device that appears and then refuses to read, and the command
+line equivalent is `rkdeveloptool rfi` failing after `ld` succeeded. In that case
+the next step is the unit's own loader, which is RAM-only and not a write:
+
+```sh
+# Extract and verify it from the backup first. The tool checks the structure and
+# refuses to continue unless the digest matches the recorded b23b1e62… value.
+python3 scripts/recovery/extract_loader.py --backup <backup-dir> --out <loader>
+
+# Hand it to the BootROM. This stages the loader in DRAM; it does not write eMMC.
+rkdeveloptool db <loader>
+# then retry the read-only query
+rkdeveloptool rfi
+```
+
+That loader is a defensible choice for this unit specifically: it is the blob the
+unit already runs, and it selects the DRAM type at run time from a table
+(`LPDDR2`/`LPDDR3`/`LPDDR4`/`LPDDR4X`) rather than being built for one
+([EVIDENCE_LOG.md](EVIDENCE_LOG.md), 2026-12-28). No type has to be named in
+advance.
+
+**Still a STOP if it does not appear.** A `db` that silently does nothing, or a
+device that disappears, means stop and report the exact text. Do not move on to
+any `wl`, `gpt` or erase command: those are the write class.
+
 **STOP conditions inside §7:**
 
 - `rkdeveloptool ld` shows no device: MaskROM was not entered. Return to §7.3 and
