@@ -1049,3 +1049,43 @@ It is the first artifact that is both aligned and away from the loader.
 If it boots, the artifact is fixable by one header field and the diagnostic kernel is
 sound. If it still hangs, the kernel or its configuration is at fault and the
 alignment rule was only part of the story.
+
+## 2026-12-30 — four artifacts tried; the kernel does not start under any of them
+
+Class: **CONFIRMED** for the observations. The cause is **NOT ESTABLISHED**.
+
+| Artifact | What varied | Result |
+|---|---|---|
+| `layout.img` | our kernel + our DTB + our ramdisk at `0x00a00000` | box **powered off** |
+| `layout-stockaddr.img` | same, at the stock addresses `0x10008000` | box **powered off** |
+| `ourkernel-recovery.img` | **stock recovery**, stock ramdisk, stock DTB, our kernel | **hangs on the boot logo** |
+| `ourkernel-aligned.img` | same, kernel at `0x10000000` (2 MiB aligned) | **hangs on the boot logo** |
+
+The control that makes these meaningful: the unit's **own stock recovery image boots
+from the same partition**, written the same way and started the same way
+(`ro.boot.bootreason=recovery`). So the write path, the partition, the loader's
+recovery command and the boot of a kernel from that partition are all sound.
+
+**What has been excluded, one at a time:**
+
+- the write path and image integrity (stock recovery boots from it)
+- the header addresses (stock values tried)
+- the arm64 2 MiB alignment rule for `text_offset = 0` kernels (aligned address tried)
+- our device tree (stock DTB used in the last two attempts)
+- our initramfs (stock Android recovery ramdisk used in the last two attempts)
+
+**What remains:** the kernel binary and its configuration. Checked so far and found
+ordinary: `ARM64_4K_PAGES=y`, `ARM64_PA_BITS_48=y`, `ARM64_LSE_ATOMICS=y` (A55 is
+ARMv8.2 and implements LSE), no SVE, no pointer auth, no BTI. Nothing there explains
+a hang before console output.
+
+**A method note worth keeping.** Two of the checks in this session grepped
+`diagpolicy.ssHA5HZ2/diag/.config`, which is the **stale x86 config** this project
+already caught once. The arm64 one is `.config.old`. The first pass reported every
+arm64 symbol "unset" — a wrong answer that looked like a finding, from exactly the
+file that has misled this work before.
+
+**The next lever is a bisection, not another guess:** build a plain
+`rockchip_defconfig` 6.1 kernel with our ramdisk. If it boots, the diagnostic
+configuration is the fault and can be bisected; if it does not, this tree and
+toolchain produce kernels that do not run on this board at all.
