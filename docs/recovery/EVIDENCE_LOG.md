@@ -779,3 +779,40 @@ than left as a guess.
 This does not prove the DTB is right in every detail — clocks, regulators and the
 FIQ debugger's own bindings are not covered — but it removes the failure mode that
 would most neatly explain a hang before userspace.
+
+## 2026-12-29 — the stock device tree extracted from the backup
+
+Class: **CONFIRMED**. Read-only, from the verified backup.
+
+The stock `boot` image's `second` component begins `RSCE`, a Rockchip resource
+container, and holds an FDT at offset 2048 of that container. Extracted:
+
+| | |
+|---|---|
+| File | `stock.dtb` |
+| Size | 108,583 bytes |
+| FDT version / last compatible version | 17 / 16 |
+| `compatible` | `rockchip,rk3566-box-demo-v10`, `rockchip,rk3566` |
+
+Our own compiled DTB is **158,305 bytes**, about 50 KB larger. The difference is
+not by itself evidence of a fault — ours adds nodes the stock tree does not carry —
+but it is the one input to the diagnostic kernel that has never been boot-tested on
+this board, because QEMU uses a `virt` tree.
+
+### Why a stock-DTB variant is not ready to build
+
+Substituting it needs `lab-isolation.sh` to run over it, and that step **fails**
+with `Lab isolation: missing /vendor-storage`: the stock tree does not have the
+node names the isolation policy expects. Skipping isolation would change two
+variables at once, so the variant was not built.
+
+The packer was given a default-preserving `NEXUS_DTB_SRC` override to make such a
+variant possible, and the override was **reverted**: with the default unset the
+artifact still reproduced `e220db6e…` byte for byte, which proves the override did
+not disturb the recorded path, but an option that fails for the only DTB anyone
+would want to try is clutter rather than capability.
+
+Making this experiment possible needs a decision about isolation on a tree that
+does not carry our node set — either a relaxed mode that skips absent nodes and
+records which were skipped, or a hand-built variant that documents the missing
+protection. Neither is done.
