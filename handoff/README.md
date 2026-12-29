@@ -145,6 +145,32 @@ byte-identical (`ROUNDTRIP: PASS — 75423744 bytes identical`). An earlier vers
 that tool had the wrong header offsets and produced a wrong image; the round-trip
 caught it, which is the whole reason it exists.
 
+
+## Seventh file: our kernel, stock everything else, at an aligned address
+
+`handoff/ourkernel-aligned.img` is `ourkernel-recovery.img` with **one field changed**:
+the kernel load address moves from `0x10008000` to `0x10000000`.
+
+| | |
+|---|---|
+| SHA-256 | `127db751b3649f9d2babd2fa71caf6ba0004b52f1067dc85580f5df5fc51d9ea` |
+| Size | 100,663,296 bytes |
+
+Why: our kernel declares `text_offset = 0`, and an arm64 kernel with that value must
+be placed at a **2 MiB aligned** address. `0x10008000 / 2 MiB = 128.015625` - not
+aligned. The stock 4.19 kernel declares `text_offset = 2048`, which is why that same
+address works for it.
+
+Three failures, three different causes:
+
+| Image | kernel address | aligned? | result |
+|---|---|---|---|
+| `layout.img` | `0x00a00000` | yes | **powered off** - collides with U-Boot's own load address |
+| `ourkernel-recovery.img` | `0x10008000` | **no** | **hangs at the boot logo** |
+| this one | `0x10000000` | yes | the test |
+
+If it boots, the alignment rule was the fault and one field fixes the artifact.
+
 ## Verify after downloading
 
 ```sh
