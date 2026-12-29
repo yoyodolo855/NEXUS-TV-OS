@@ -1018,3 +1018,34 @@ except that its kernel, ramdisk and second addresses are the stock ones. Header
 verified after the build: `0x10008000` / `0x11000000` / `0x10f00000`. Default
 placements still reproduce `e220db6e…`, so the packer change did not disturb the
 recorded artifact.
+
+## 2026-12-30 — the arm64 alignment rule fits both failures
+
+Class: **CONFIRMED** for the arithmetic; **NOT TESTED** for the consequence.
+
+Three attempts, three different outcomes, and one rule explains two of them:
+
+| Image | kernel address | 2 MiB aligned? | observed result |
+|---|---|---|---|
+| `layout.img` | `0x00a00000` | **yes** | box **powered off** |
+| `ourkernel-recovery.img` (our kernel, stock everything else) | `0x10008000` | **no** (`/2MiB = 128.015625`) | **hangs on the boot logo** |
+| stock recovery (4.19 kernel) | `0x10008000` | no, but `text_offset = 2048` | **boots** |
+
+Measured from the images themselves: our kernel declares `text_offset = 0`, the stock
+kernel declares `2048`. An arm64 kernel with `text_offset = 0` must be placed at a
+2 MiB aligned address; one with a non-zero `text_offset` may be placed at a 2 MiB
+aligned base and offset from it. So `0x10008000` is legal for the stock kernel and
+illegal for ours — and "illegal" here means the early kernel runs from the wrong
+place, which is a hang with no console output, exactly what was seen.
+
+**The other failure has a different cause and is unaffected:** `0x00a00000` *is*
+aligned, but it is also where U-Boot is loaded, and that attempt powered the box off
+rather than hanging. Two symptoms, two causes.
+
+**The test this produced:** `ourkernel-aligned.img` — `ourkernel-recovery.img` with
+the kernel address changed to **`0x10000000`** (aligned) and nothing else altered.
+It is the first artifact that is both aligned and away from the loader.
+
+If it boots, the artifact is fixable by one header field and the diagnostic kernel is
+sound. If it still hangs, the kernel or its configuration is at fault and the
+alignment rule was only part of the story.
