@@ -51,6 +51,29 @@ What it decides:
 
 That is the experiment the diagnostic hang left unanswered.
 
+
+## Third file: the rollback image
+
+`handoff/recovery-stock.img` is the unit's **original `recovery` partition**, taken
+from the verified backup. It exists so that whatever is written to `recovery` can be
+put back exactly.
+
+| | |
+|---|---|
+| SHA-256 | `9304fc42b95d17d47f10e4dcb3f885d0f876227a6a25916f830397c8d05caa51` |
+| Size | 100,663,296 bytes (the whole 96 MiB partition, including AVB padding) |
+
+Restore it with:
+
+```sh
+fastboot flash recovery handoff/recovery-stock.img
+```
+
+It is the full partition image, not a trimmed one, because an AVB footer sits in the
+last 64 KiB and trimming would leave the partition subtly different from the backup.
+
+Nothing here touches `boot`, `uboot`, `trust`, `vbmeta` or `dtbo`.
+
 ## Verify after downloading
 
 ```sh
