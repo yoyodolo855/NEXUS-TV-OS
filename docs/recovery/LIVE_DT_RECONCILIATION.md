@@ -411,3 +411,33 @@ Evidence class: live rows are CONFIRMED as live DT / `/proc/iomem` content from
 the saved capture; 6.1 rows are CONFIRMED as host compile output from source at
 the pinned commit. Nothing was measured electrically or booted; no device
 access was performed while producing this document.
+
+## Three different device trees, and why conflating them wastes time
+
+This project has now used three distinct forms of this board's device tree, and they
+are not interchangeable. Keeping them apart matters because a wrong DTB is one of
+the live hypotheses for why the diagnostic artifact does not boot.
+
+| Form | Where it comes from | What it proves |
+|---|---|---|
+| **Compiled from our DTS** (`device/nexus/rk3566_x88pro/dts/`) | built with the 6.1 tree | what we *intend* to pass; never executed on this silicon |
+| **Firmware DTB** (`stock.dtb`, 108,583 bytes) | extracted from the `second` component of the backup's `boot` image | the tree the stock kernel was given at *that* boot |
+| **Live FDT** (`/sys/firmware/fdt`) | readable from the running system over ADB | the tree the loader actually passed to the running kernel, **including any loader fixups** |
+
+The distinction is not academic: the loader merges its own command line and may fix
+up properties before handing the tree over, so the live FDT can differ from the file
+stored in the image. When asking "would our kernel boot with the tree this board
+really uses", only the live FDT answers it.
+
+Extraction, read-only, no root required:
+
+```sh
+adb exec-out cat /sys/firmware/fdt > runtime.dtb
+dtc -I dtb -O dts -o runtime.dts runtime.dtb   # validate before use
+```
+
+`/proc/device-tree` and `/sys/firmware/devicetree/base` are *filesystem views* of
+the same tree, not a DTB file; copying the directory does not produce a valid blob.
+
+**Status of the live FDT on this project: NOT YET EXTRACTED.** It is the next input
+worth having, and the box was offline when this was written.

@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Repack an Android boot image, optionally replacing one component.
+
+Motivation, from the unit: the stock `recovery` image boots from the partition and
+our diagnostic artifact does not, and both are valid v2 images written the same way.
+The difference is therefore inside the image. To find which component, the useful
+experiment is to change **one** part of a known-good image and see whether it still
+boots:
+
+    stock recovery, stock ramdisk, stock DTB, OUR kernel
+
+If that boots, our kernel is fine and the fault is our ramdisk or our device tree.
+If it does not, the kernel is the component to work on next.
+
+This tool must be exactly reversible: repacking an image with its own components has
+to reproduce it byte for byte, or the "one part changed" claim is not true. That is
+what `--verify-roundtrip` checks.
+
+Usage:
+  repack-boot-image.py BASE OUT [--kernel FILE] [--ramdisk FILE] [--second FILE]
+                                 [--pad-to BYTES] [--verify-roundtrip]
+"""
+import struct
+import sys
+from pathlib import Path
+
+MAGIC = b'ANDROID!'
+
+FIELD_NAMES = [
+    'kernel_size', 'kernel_addr', 'ramdisk_size', 'ramdisk_addr',
+    'second_size', 'second_addr', 'tags_addr', 'page_size',
+    'header_version', 'os_version',
+]
+
+
+class Header:
+    def __init__(self, data: bytes):
+        if data[:8] != MAGIC:
+            raise ValueError('not an Android boot image')
+        (self.kernel_size, self.kernel_addr, self.ramdisk_size, self.ramdisk_addr,
+         self.second_size, self.second_addr, self.tags_addr, self.page_size,
+         self.header_version, self.os_version) = struct.unpack('<10I', data[8:48])
+        self.product = data[48:64]
+        self.cmdline = data[64:1088]
+        self.id = data[1088:1096]
+        self.extra_cmdline = data[1096:1600]
+        # v1 and v2 fields. The layout is fixed by the boot image format:
+        #   v0 header ends at 1632
+        #   v1: recovery_dtbo_size @1632, recovery_dtbo_offset @1636, header_size @1644
+        #   v2: dtb_size @1648, dtb_addr @1652   -> header is 1660 bytes
+        # Getting these wrong is silent: the round-trip reproduced everything except
+        # seven header bytes, which is exactly how it was caught.
+        (self.recovery_dtbo_size, self.recovery_dtbo_offset,
+         self.header_size) = struct.unpack('<IQI', data[1632:1648])
+        (self.dtb_size, self.dtb_addr) = struct.unpack('<IQ', data[1648:1660])
+
+    def padded(self, size: int) -> int:
+        page = self.page_size
+        return (size + page - 1) // page * page
+
+
+def split(data: bytes):
+    """Return (header, kernel, ramdisk, second, v2_area) from a boot image."""
+    h = Header(data)
+    page = h.page_size
+    off = page
+    kernel = data[off:off + h.kernel_size]
+    off += h.padded(h.kernel_size)
+    ramdisk = data[off:off + h.ramdisk_size]
+    off += h.padded(h.ramdisk_size)
+    second = data[off:off + h.second_size]
+    off += h.padded(h.second_size)
+    v2 = b''
+    if h.header_version >= 2:
+        # recovery_dtbo block, then the dtb block, then one page for the header copy
+        dtbo_len = h.padded(h.recovery_dtbo_size)
+        dtb_len = h.padded(h.dtb_size)
+        v2 = data[off:off + dtbo_len + dtb_len + page]
+    return h, kernel, ramdisk, second, v2
+
+
+def build(h: Header, kernel, ramdisk, second, v2) -> bytes:
+    page = h.page_size
+    # 1660 for a v2 header; the remainder of the first page is padding.
+    header = bytearray(1660 if h.header_version >= 2 else 1632)
+    header[0:8] = MAGIC
+    struct.pack_into('<10I', header, 8,
+                     len(kernel), h.kernel_addr,
+                     len(ramdisk), h.ramdisk_addr,
+                     len(second), h.second_addr,
+                     h.tags_addr, page, h.header_version, h.os_version)
+    header[48:64] = h.product
+    header[64:1088] = h.cmdline
+    header[1088:1096] = h.id
+    header[1096:1600] = h.extra_cmdline
+    if h.header_version >= 1:
+        struct.pack_into('<IQI', header, 1632, h.recovery_dtbo_size,
+                         h.recovery_dtbo_offset, h.header_size)
+    if h.header_version >= 2:
+        struct.pack_into('<IQ', header, 1648, h.dtb_size, h.dtb_addr)
+
+    out = bytearray()
+    out += bytes(header) + bytes(page - len(header))   # first page
+    for part in (kernel, ramdisk, second):
+        out += part
+        out += bytes(page - len(part) % page if len(part) % page else 0)
+    out += v2
+    return bytes(out)
+
+
+def main(argv):
+    if len(argv) < 2:
+        sys.exit(__doc__)
+    base_path, out_path = Path(argv[0]), Path(argv[1])
+    args = argv[2:]
+    kernel = ramdisk = second = None
+    pad_to = None
+    verify = False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == '--kernel':
+            kernel = Path(args[i + 1]).read_bytes(); i += 2
+        elif a == '--ramdisk':
+            ramdisk = Path(args[i + 1]).read_bytes(); i += 2
+        elif a == '--second':
+            second = Path(args[i + 1]).read_bytes(); i += 2
+        elif a == '--pad-to':
+            pad_to = int(args[i + 1]); i += 2
+        elif a == '--verify-roundtrip':
+            verify = True; i += 1
+        else:
+            sys.exit(f'unexpected argument {a}')
+
+    base = base_path.read_bytes()
+    h, k0, r0, s0, v2 = split(base)
+
+    if verify:
+        rebuilt = build(h, k0, r0, s0, v2)
+        if rebuilt != base[:len(rebuilt)]:
+            print('ROUNDTRIP: FAIL — rebuild differs from the original', file=sys.stderr)
+            return 1
+        print(f'ROUNDTRIP: PASS — {len(rebuilt)} bytes identical')
+
+    out = build(h, kernel if kernel is not None else k0,
+                ramdisk if ramdisk is not None else r0,
+                second if second is not None else s0, v2)
+    if pad_to is not None:
+        if len(out) > pad_to:
+            sys.exit(f'image is {len(out)} bytes, cannot fit in {pad_to}')
+        out += bytes(pad_to - len(out))
+    out_path.write_bytes(out)
+    print(f'wrote {len(out)} bytes to {out_path}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
