@@ -477,3 +477,48 @@ also as recorded. Partitions are contiguous and the first 8 MiB (sector 0 to
 Loader mode provides recovery, not a RAM boot: RockUSB can stage a loader and
 read or write storage, but it cannot hand an arbitrary kernel to Linux. The
 diagnostic RAM boot still requires U-Boot fastboot.
+
+## 2026-12-29 — the recovery-partition route, and the boot-command trap it sets
+
+Class: **CONFIRMED** for the sequence and the recovery; **UNKNOWN** for whether the
+diagnostic kernel started.
+
+### What was done
+
+1. RKDevTool in Loader mode wrote `layout.img` to the `recovery` partition
+   (address `0x2e800`). The tool reported success.
+2. `adb reboot recovery` was issued over TCP.
+3. The unit **never returned to Android within five minutes**.
+4. The operator found it would not power on normally; only holding reset reached
+   MaskROM.
+5. Writing a **zeroed 4 MiB image to `misc`** through Loader mode brought Android
+   back immediately.
+
+### Why it got stuck, and it is my error
+
+`adb reboot recovery` writes a `boot-recovery` command into `misc`. The diagnostic
+init **cannot** clear it: the diagnostic kernel deliberately has `CONFIG_MMC_BLOCK`
+off, so no block device exists inside the initramfs and nothing can write to
+storage. That is a good property of the diagnostic kernel, and it means the command
+survives. Every subsequent power-on therefore re-enters recovery, which shows
+nothing because our kernel has no display driver.
+
+The correct sequence is to **clear `misc` in the same Loader session**, before
+powering on. I gave the recovery write without that step.
+
+### A detail worth keeping
+
+The backup's `misc` is **not** a safe restore target: it already contains
+`boot-recovery` at sector 32 from the 2026-12-22 restore test, so writing it back
+would re-arm the trap. The unit's normal state is a **zeroed** `misc` — the
+identity baseline says so, and the whole partition holds only 137 non-zero bytes.
+A 4 MiB zero image is the correct artefact, and its SHA-256
+(`bb9f8df6…`) is identical to the `trust` entry in `MANIFEST.txt`, which is itself
+an all-zero partition.
+
+### Still unknown
+
+Whether the kernel reached PID 1 when booted from `recovery`. pstore is empty, but
+that is only conclusive if the write landed, and the write has not been read back.
+The next attempt must verify the write before drawing any conclusion from an empty
+pstore.
