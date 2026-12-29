@@ -34,7 +34,7 @@ Read-only. It collects, in order:
 | 2 Stock backup | Every partition backed up, restore reviewed | full recovery untested |
 | 3 Feasibility | Decision approved | none |
 | 4 Boot and kernel | Boots non-persistently; recovery proven | loader address semantics; hardware access |
-| 5 Android platform | Reproducible AOSP build that boots | builder below AOSP floor |
+| 5 Android platform | Reproducible AOSP build that boots | blocked on memory, not disk: `soong_build` peak 26 GB on a 31.3 GiB shared host, 25.7% stall; source syncs and Soong bootstraps (measured 2026-12-29) |
 | 6 TV interface | UI tests pass on device | device |
 | 7 Security and performance | Measured report | Phase 5 and device |
 | 8 Hardware validation | Full matrix PASS | device |

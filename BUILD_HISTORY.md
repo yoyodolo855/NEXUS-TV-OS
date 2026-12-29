@@ -1223,3 +1223,9 @@ reproducibility remains unverified.
 - **The general lesson**, in the same family as the stale `.config` and the formatted
   files: check the index before allocating an identifier. A number is a claim about
   what already exists.
+- **`ROADMAP.md` and `STATUS_BASELINE.md` described Phase 5 as "builder below AOSP
+  floor", which was true and useless.** Both now carry the measured reason: the
+  source syncs and Soong bootstraps, but `soong_build` peaks at 26 GB on a 31.3 GiB
+  shared host and drives it to 25.7% memory stall, and because it analyses the whole
+  tree no smaller target avoids it. They also point at ADR-009 rather than implying
+  a decision has been made.
