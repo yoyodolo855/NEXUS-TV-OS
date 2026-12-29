@@ -1270,3 +1270,24 @@ reproducibility remains unverified.
   the current tree and reproduced **`e220db6e…` exactly, 36,413,440 bytes**, with the
   ramdisk at `f9e4aaa6…`. Nothing done today — the AOSP work, the Rust tool, the doc
   corrections — disturbed the packaging path.
+
+## 2026-12-29 the addresses an operator types are now guarded
+
+- **The risk.** The runbook tells a person to select a partition row and type a
+  sector address. One wrong number writes over the bootloader. Those addresses exist
+  in two places — the authoritative map in `RESTORE_STOCK_FIRMWARE.md` and the prose
+  steps in `NEXT_SESSION_RUNBOOK.md` — and two copies of a number is how a number
+  drifts.
+- **What the guard does.** `tests/recovery/test_runbook_addresses.py` parses both
+  documents, requires every `name` + `0x…` pair in the runbook to match the map, and
+  separately **pins** `misc`, `recovery`, `uboot`, `trust` and `boot` to the values
+  read from the unit on 2026-12-28. The pin is the part that matters: a coordinated
+  edit that changed both documents consistently would still fail against it, which is
+  the only way to catch "consistent but wrong".
+- **Verified by breaking it.** Changing the runbook's recovery address from
+  `0x2E800` to `0x2E000` makes the test fail with `runbook says recovery=0x2e000,
+  map says 0x2e800` at both lines that mention it; restoring the file passes again.
+  A guard that cannot fail is not a guard.
+- It also asserts that the rollback step still names `recovery-stock.img` and that
+  the forbidden rows are still named, so deleting a safety instruction is a test
+  failure rather than a quiet omission.
