@@ -958,3 +958,32 @@ Whether the `recovery` partition actually contains the artifact. The write repor
 success in RKDevTool but its byte count was never recorded, and this is now the
 single fact that separates "our kernel does not start" from "the loader was handed a
 damaged image". It must be read back, not assumed.
+
+## 2026-12-30 — the control that isolates the fault: stock recovery boots
+
+Class: **CONFIRMED**. This is the control experiment for the partition-boot route.
+
+| Image in `recovery` | Result |
+|---|---|
+| **the unit's original stock recovery** (from the backup) | **Android recovery UI appears**, with the serial and the normal menu |
+| our `layout.img` | box powered off, no display, no pstore, no return |
+
+Both were written the same way, through the same RKDevTool path, to the same sector,
+and started the same way with `adb reboot recovery` (`ro.boot.bootreason=recovery`).
+
+**Therefore the fault is isolated to the artifact.** The write path works, the
+loader honours the recovery command, the partition size and layout are fine, and a
+kernel *can* be started from that partition on this board. What fails is our kernel
+or the device tree or the initramfs inside `layout.img` — not the route.
+
+This also retires the earlier suspicion that the loader might have been handed a
+damaged image: an identical write of a different image works.
+
+### What this does not say
+
+It does not say which of the three components fails. The candidates, in the order
+worth testing, are the device tree we pass as `second`, the kernel configuration,
+and the initramfs. The device tree is first because it is the only input that has
+never been executed on this silicon — QEMU uses a `virt` tree — and because a
+mismatch there fails before any console output, which is exactly what a silent
+power-off looks like.
