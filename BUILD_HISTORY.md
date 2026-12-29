@@ -1229,3 +1229,17 @@ reproducibility remains unverified.
   shared host and drives it to 25.7% memory stall, and because it analyses the whole
   tree no smaller target avoids it. They also point at ADR-009 rather than implying
   a decision has been made.
+
+## 2026-12-29 swap is not a fallback, by instruction
+
+- **The owner said not to swap, because it makes the VM slower.** Recorded in
+  `HOST_REQUIREMENTS.md` and applied as a rule rather than a preference: a workload
+  that reaches into swap does not fit, even if it completes.
+- **It makes the Phase 5 verdict stricter, not softer.** The `soong_build` run that
+  peaked at 26 GB RSS was also holding 14.8 GB in swap — a working set near 40 GB on
+  a 32 GiB host. Under a no-swap rule that is a hard fail rather than a near miss,
+  and the record now says so.
+- **Nothing global was changed.** `vm.swappiness` is still 60 and the swap is still
+  enabled. Lowering them would have pushed the failure onto the unrelated workloads
+  that share the machine — improving our numbers by worsening theirs, which is the
+  opposite of the "preserve shared services" rule this project works under.

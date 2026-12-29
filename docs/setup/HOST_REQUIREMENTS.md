@@ -61,6 +61,24 @@ Builds run on a remote Ubuntu virtual machine, driven over SSH (ADR-005). Access
 - Full LineageOS: AOSP asks for 64 GB RAM. This server has 7.7 GiB plus 32 GiB swap, so a full build will swap heavily and may fail. Expected 1 day or more per clean build (estimate, NOT TESTED). Options if it fails: build with `-j2`, rent a bigger server for full builds only, or foss.crave.io (needs a public tree).
 - The server is shared with other services; builds run under `nice`.
 
+### Swap is present but must not be relied on (owner instruction, 2026-12-29)
+
+The host has 32 GiB of swap, and using it makes the machine slower — the owner has
+said so explicitly, and the counters agree that it has been used hard today
+(`pswpout` 10,165,195 pages). **A workload that reaches into swap is therefore not
+considered to fit**, even if it eventually completes.
+
+This is a stricter standard than "it survived", and it changes one conclusion: the
+`soong_build` run that peaked at 26 GB RSS was also holding 14.8 GB in swap, so its
+real working set was around 40 GB on a 32 GiB machine. Under a no-swap rule that is
+not a near miss, it is a hard fail.
+
+**No global setting was changed.** `vm.swappiness` and the swap itself were left
+alone, because lowering or removing them would push the failure onto the unrelated
+workloads that share the host — making our position look better by making theirs
+worse. The rule is applied to our own work instead: do not start something that
+needs swap, and stop it if it starts to.
+
 ### A RAM upgrade does not apply from a guest reboot (measured 2026-12-28)
 
 A larger instance was ordered for this host. A guest `systemctl reboot` was run

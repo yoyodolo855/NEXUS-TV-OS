@@ -273,6 +273,12 @@ memory during a single-threaded analysis step, not disk, not CPU count, and not
 anything a build flag can change. The honest options are a host with more RAM, or
 building elsewhere — both outside what this project has.
 
+**And the margin is worse than the RSS figure suggests.** The same run held
+14.8 GB in swap, so its working set was about 40 GB on a 32 GiB machine. The
+owner's instruction is that swap must not be used because it slows the host, and
+under that rule the run does not merely strain the machine — it does not fit at
+all. Swap is not a legitimate escape hatch here and has not been counted as one.
+
 ### Attempt to cap `soong_build` memory with the Go runtime limit (2026-12-29)
 
 Soong is written in Go, and Go has a documented soft memory limit, so this looked
