@@ -272,3 +272,37 @@ avoids it. That is the difference between this and a kernel build, which scales 
 memory during a single-threaded analysis step, not disk, not CPU count, and not
 anything a build flag can change. The honest options are a host with more RAM, or
 building elsewhere — both outside what this project has.
+
+### Attempt to cap `soong_build` memory with the Go runtime limit (2026-12-29)
+
+Soong is written in Go, and Go has a documented soft memory limit, so this looked
+like the one lever that could make Phase 5 viable on 32 GB.
+
+**Research first.** The Go GC guide states that `GOMEMLIMIT` sets a maximum on the
+memory the Go runtime uses, defined as `Sys - HeapReleased`, and that setting
+`GOGC=off` together with a limit "represents a maximization of resource economy"
+because the collector then runs only as often as needed to stay under the limit.
+
+**Test 1 — limit ineffective.** `GOMEMLIMIT=12GiB GOGC=off m nothing` reached
+**28 GB RSS** with 9.8 GB of swap and ~26% memory stall. The cap did nothing.
+
+**Why, measured rather than guessed.** Reading the running process's
+`/proc/<pid>/environ` showed `GOMEMLIMIT` and `GOGC` **absent**. Soong does not
+inherit the caller's environment: `build/soong/ui/build/soong.go` builds
+`invocationEnv := make(map[string]string)` — an empty map — and passes only that
+to the primary builder. The variables never reached the process that needs them.
+
+**Test 2 — patched the map, still ineffective.** `invocationEnv` was extended to
+forward `GOMEMLIMIT` and `GOGC`, soong was rebuilt, and the run repeated. The
+variables were **still absent** from the running `soong_build`, and RSS still
+passed 12 GB before the run was stopped. So that map is not the path through which
+the final `soong_build` is launched, and the actual launcher was not located in the
+time available.
+
+The patch was **reverted** (`0` occurrences of the marker, file restored from the
+backup taken before the edit) so the tree stays faithful to upstream.
+
+**Conclusion.** The memory cap remains unavailable and unproven. Phase 5 stays
+blocked on memory, now with a precise reason: it is not that Go cannot be capped,
+it is that AOSP launches `soong_build` with a curated environment and finding the
+right seam needs more work than a single edit.
