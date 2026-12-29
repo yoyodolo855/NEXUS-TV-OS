@@ -1327,3 +1327,24 @@ reproducibility remains unverified.
   commit described it and the same guard passed. Worth recording because it is the
   guard behaving exactly as designed on a change I made casually while preparing a
   test — not a flake, and not something to route around.
+
+## 2026-12-30 a guard for the trap that cost three separate investigations
+
+- **The trap.** A stale `# Linux/x86` config in an arm64 build directory has now been
+  read as evidence three times: it nearly condemned a good kernel, it reported every
+  arm64 symbol as "unset" in a hardening check, and it did the same again on the
+  arm64 page-size check. Each time the file was real and current — just about a
+  different build — so no amount of "does the file exist" care helps.
+- **It is not contamination from the other workload on the host.** Measured:
+  `/home/nexusbuild` is `drwxr-x--- nexusbuild:nexusbuild`, and `aegis` (uid 999)
+  cannot write into it. Both stale files are owned by `nexusbuild` — our own stray
+  `make` without `ARCH=arm64`.
+- **It does not affect artifacts.** `build-diagnostic-kernel.sh` creates a fresh
+  output directory and regenerates the config from fragments; it never reads a stale
+  `.config`. The hazard is analysis only, which is exactly what a mechanical check
+  fixes.
+- **`scripts/build/check-worktree-arch.py`** scans a work tree for `.config` /
+  `.config.old`, reads the `# Linux/<arch>` header, and fails on anything that is not
+  the expected architecture. On the real tree it finds **52 configs, 2 wrong**, and
+  names both. 8 unit tests cover the failures and the cases that must pass, including
+  the real shape of an x86 `.config` beside an arm64 `.config.old`.
