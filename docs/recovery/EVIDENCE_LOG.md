@@ -749,3 +749,33 @@ Whether the kernel reached PID 1 when booted from `recovery`. pstore is empty, b
 that is only conclusive if the write landed, and the write has not been read back.
 The next attempt must verify the write before drawing any conclusion from an empty
 pstore.
+
+## 2026-12-29 — the live device tree checked against our DTB
+
+Class: **CONFIRMED**. Read over ADB from the running stock system.
+
+The diagnostic kernel's failure to reach PID 1 has an obvious suspect in the
+device tree, so the parts that matter before any driver runs were compared with
+what the live tree declares.
+
+| Item | Live value | Our DTS |
+|---|---|---|
+| `/memory/reg` | `0x00200000`+130 MiB, `0x09400000`+3692 MiB, `0x100000000`+2 GiB | **identical, all three regions** |
+| `psci/method` | `smc` | same |
+| `psci/compatible` | `arm,psci-1.0` | same |
+| `cpus/cpu@0/enable-method` | `psci`, 4 CPUs | same |
+| `timer/compatible` | `arm,armv8-timer` | same |
+| `interrupt-controller/compatible` | `arm,gic-v3` | same |
+| `fiq-debugger`, `serial@fe660000` | both present | both present |
+| `compatible` / `model` | `rockchip,rk3566-box-demo-v10` | same |
+
+The memory map is the part worth stating explicitly: the unit does **not** have one
+contiguous 6 GiB block. It has 130 MiB at 2 MiB, a 16 MiB hole, 3692 MiB at
+148 MiB, a hole to 4 GiB, then 2 GiB above 4 GiB. A DTB that declared a single
+range would map nonexistent DRAM and hang, which is exactly the symptom. **Ours
+declares the three regions correctly**, so that explanation is ruled out rather
+than left as a guess.
+
+This does not prove the DTB is right in every detail — clocks, regulators and the
+FIQ debugger's own bindings are not covered — but it removes the failure mode that
+would most neatly explain a hang before userspace.

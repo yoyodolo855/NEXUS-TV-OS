@@ -1,0 +1,101 @@
+# Next session at the box — one cycle, no ADB needed
+
+**Written 2026-12-29. Nothing here has been run.** Read
+[EVIDENCE_LOG.md](EVIDENCE_LOG.md) 2026-12-29 first: the previous attempt left a
+`boot-recovery` command in `misc` and trapped the unit, because the diagnostic
+kernel cannot clear it (no `CONFIG_MMC_BLOCK`, so no block device exists inside the
+initramfs).
+
+## What this cycle answers
+
+One question: **does the diagnostic kernel reach PID 1 when it is started from a
+partition, rather than from RAM?**
+
+- If it does, pstore will hold `console-ramoops-0` with a `NEXUS_DIAG` line, and
+  Phase 4 has its first hardware evidence.
+- If it does not, the kernel itself does not start on this board, and the next work
+  is the kernel rather than the transport.
+
+The previous attempt could not answer it, because the write was never read back and
+the unit then trapped itself.
+
+## Files, from the `handoff-20261228` branch
+
+| File | Bytes | SHA-256 (first 8) | Purpose |
+|---|---|---|---|
+| `layout.img` | 36,413,440 | `e220db6e` | the diagnostic image |
+| `misc-clean.img` | 4,194,304 | `bb9f8df6` | clears the boot command |
+| `misc-boot-recovery.img` | 4,194,304 | `02852d21` | arms `boot-recovery` |
+| `recovery-stock.img` | 100,663,296 | `9304fc42` | puts stock recovery back |
+
+The two `misc` images differ in exactly 13 bytes — the `boot-recovery` string at
+offset 16384 — so they are each other's exact inverse.
+
+## The cycle
+
+Order matters. Everything is done in Loader mode in one session, so the unit can
+never trap itself.
+
+**1. Loader mode.** Power off, hold reset, connect USB to the port beside it,
+release. RKDevTool reports **LOADER**.
+
+**2. Write `recovery`** — row `recovery`, address `0x0002E800`, file
+`handoff\layout.img`, tick only that row.
+
+> Record the log: the byte count and the final status. This is the read-back
+> substitute — the previous attempt had no such record and could not be trusted.
+
+**3. Write `misc`** — row `misc`, address `0x00008000`, file
+`handoff\misc-boot-recovery.img`, tick only that row.
+
+This arms the command, so the next power-on goes straight to recovery without any
+ADB, and it works even if the kernel hangs.
+
+**4. Unplug USB. Power on. Start a timer.**
+
+Watch the screen and note the time:
+
+| Observation | Meaning |
+|---|---|
+| Reboots by itself at about 60 s | **init ran** and panicked as designed. pstore will have the log |
+| Reboots by itself, repeatedly | same, and it is looping through recovery because the command is still armed |
+| Sits on the logo past 4 minutes | the kernel did not reach init |
+| Nothing at all, no logo | earlier failure than either |
+
+**5. Loader mode again. Write `misc`** = `handoff\misc-clean.img`, address
+`0x00008000`, tick only that row. This disarms the command.
+
+**6. Power on.** Android should boot normally.
+
+**7. Read the log.** With the unit on Wi-Fi:
+
+```sh
+adb connect <box-ip>:5555
+adb shell "ls -la /sys/fs/pstore/"
+adb shell "cat /sys/fs/pstore/console-ramoops-0" > console-ramoops-0.txt
+```
+
+**8. Restore stock recovery** — row `recovery`, address `0x0002E800`, file
+`handoff\recovery-stock.img`, tick only that row.
+
+## Stop conditions
+
+- **Step 2 reports anything other than success:** stop. Do not arm `misc`, because
+  there would be nothing valid to boot.
+- **Step 4 shows nothing at all and the box does not respond to power:** hold reset
+  to reach MaskROM, then write `misc-clean.img` with the loader from
+  `handoff\loader.bin` (`LoaderToDDR`, never the persistent `Loader` write).
+- **Never tick** `uboot` (`0x4000`), `trust` (`0x6000`) or `boot` (`0xc800`).
+
+## If the kernel does reach init
+
+Then the next questions are the ones the diagnostic already answers: the tree tag,
+the proof block, and whether the panic was the announced one. `tools/nexus-pstore`
+prints all of it in one line.
+
+## If it does not
+
+The candidates are, in order: the DTB we pass as `second`, the console/FIQ
+initialisation, and the kernel configuration. The memory map, PSCI, the ARMv8
+timer and GICv3 were compared against the live tree on 2026-12-29 and **match**,
+so the DTB's most load-bearing parts are already ruled out.
