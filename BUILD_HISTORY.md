@@ -1073,3 +1073,24 @@ reproducibility remains unverified.
   with the dangerous rows named, before the situation arose.
 - **Stated honestly in the page:** the UI write path has not been exercised on this
   unit. Only the reads have.
+
+## 2026-12-29 the RAM-boot page now leads with its own verdict
+
+- **`RAM_BOOT_READINESS.md` opened by describing a route that no longer exists.**
+  A reader would have taken it as the plan. It now carries a banner at the top:
+  `fastboot boot` was tried, the transfer succeeds, and the board freezes — with
+  the stock image as well as ours, so the loader is at fault, not an artifact. The
+  measurements below the banner are still the record of how that was established.
+- **The current route has a runbook rather than a paragraph.**
+  `NEXT_SESSION_RUNBOOK.md` sets out one Loader-mode cycle that needs no ADB: write
+  `recovery`, arm the boot command with a prepared `misc` image, power on, watch,
+  disarm, read pstore, restore stock recovery. Every file it needs is on the
+  `handoff-20261228` branch with its digest.
+- **The stock device tree was extracted and compared.** 108,583 bytes against our
+  158,305. A variant that boots our kernel with it is not ready: the isolation step
+  refuses a tree without our node names, and skipping isolation would change two
+  variables at once. Recorded as a blocked experiment rather than a done one.
+- **A packer override was written, proven default-preserving, and then reverted.**
+  With it unset the artifact still reproduced `e220db6e…` byte for byte, so the
+  change was safe; it was removed because it failed for the only DTB worth trying,
+  and an option that cannot do its job is clutter.

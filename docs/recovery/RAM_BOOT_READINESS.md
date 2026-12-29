@@ -5,6 +5,15 @@ Single authoritative statement of the RAM-boot question for the X88 Pro 20
 in [EVIDENCE_LOG.md](EVIDENCE_LOG.md), and the dated build/measurement
 chronology is in the [build ledger](../kernel/BUILD_LEDGER.md).
 
+> **The RAM-boot route has been tried and does not work on this unit (2026-12-29).**
+> `fastboot boot` transfers the image successfully and then the board freezes on the
+> boot logo — and it does so with the unit's **own stock boot image** as well as with
+> ours, so the fault is the loader, not an artifact. It arms a reset and the reset
+> re-runs DDR init, which destroys the buffer. Nothing below should be read as a plan
+> to RAM-boot this board; the page is kept because the measurements that led here are
+> still the record. The current route is a partition write, described in
+> [NEXT_SESSION_RUNBOOK.md](NEXT_SESSION_RUNBOOK.md).
+
 Supporting pages, each narrowly scoped:
 
 | Page | Scope |
