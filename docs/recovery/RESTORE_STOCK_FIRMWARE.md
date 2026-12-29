@@ -105,3 +105,51 @@ bytes differ.
   `boot` is the one that would actually prove the recovery story.
 - Secure-boot fuse state, which the loader will not report, so an unexpected
   refusal cannot be predicted in advance.
+
+## Writing one partition with RKDevTool 3.37 in Loader mode
+
+This is the fallback when U-Boot's fastboot refuses `flash`. It is the same
+mechanism the loader exposes through `DirectLBA: Enable`, reached through the
+tool's UI instead of a command line. It has **not been exercised on this unit**;
+the reads below have.
+
+### Why this tool and not `fastboot flash`
+
+Measured 2026-12-29: this U-Boot accepts `boot` and `reboot` over fastboot — a
+36 MB and a 37 MB transfer both completed — but `getvar all` fails, so the loader
+does not implement the full fastboot command set. Whether it implements `flash` is
+**unknown** until tried. If it returns `FAILED (remote: …)`, nothing was written
+and this section applies.
+
+### Steps
+
+1. Power the unit off. Hold the reset button, connect USB to the port next to it,
+   release. RKDevTool should report a **LOADER** device.
+2. Do **not** open the MaskROM or erase functions.
+3. Open the **Download Image** (下载镜像) page. It lists partitions with a
+   checkbox, a name and an address per row.
+4. Put the image path in the row for the partition you intend to write, and set
+   that row's address to the value in the sector map above. For `recovery` that is
+   **`0x2e800`**.
+5. **Tick only that one row.** Every other row must stay unticked.
+6. Read the address back before running. A row that defaults to `0x00000000` is
+   not the partition you think it is.
+7. Press **Run** (执行) and watch the log for `Downloading` then `Reset Device`.
+
+### Verify, do not trust
+
+A write is not finished when the tool says success. Read it back:
+
+1. Note the partition's start sector and length in sectors from the table above.
+2. Use the read function to dump the same range to a file.
+3. `sha256sum` that file and compare with the `MANIFEST.txt` digest for the image
+   you wrote.
+
+If the digests differ, the write did not land and the partition must be restored
+from the backup before anything else is attempted.
+
+### The one row that must never be ticked
+
+`uboot` at `0x4000`. A bad write there leaves the unit unable to boot anything but
+MaskROM. `boot` at `0xc800` is the next most dangerous. Nothing in this project's
+current work needs either.

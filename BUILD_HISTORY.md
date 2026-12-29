@@ -1054,3 +1054,22 @@ reproducibility remains unverified.
 - **A host-side detail kept rather than discarded:** `fastboot reboot` failed on
   the first session and worked on the second after the RockUSB driver was
   installed — consistent with part of the earlier failure having been host-side.
+
+## 2026-12-29 the fastboot command set is partial, so a UI fallback was written
+
+- **Measured:** this U-Boot completes a 36 MB `boot` transfer and a `reboot`, but
+  `getvar all` fails. So the loader implements part of the fastboot command set and
+  the rest cannot be assumed. Whether `flash` is among the supported commands is
+  unknown until the operator tries it.
+- **A fallback was written rather than improvised at the box.**
+  `RESTORE_STOCK_FIRMWARE.md` now documents writing one partition through
+  RKDevTool 3.37 in Loader mode: the exact page, the address for `recovery`
+  (`0x2e800`), the rule that only one row is ticked, the requirement to read the
+  address back before running, and a read-back digest check afterwards. It also
+  names the two rows that must never be ticked — `uboot` at `0x4000` and `boot` at
+  `0xc800`.
+- **Why a document and not a guess on the spot:** the operator is at the box with
+  a tool that can destroy the bootloader in one click. The steps had to exist,
+  with the dangerous rows named, before the situation arose.
+- **Stated honestly in the page:** the UI write path has not been exercised on this
+  unit. Only the reads have.
