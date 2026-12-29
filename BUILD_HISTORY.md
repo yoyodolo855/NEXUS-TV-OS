@@ -1300,3 +1300,24 @@ reproducibility remains unverified.
 - **This is the same class of defect as the DDR3 claims and the withdrawn RAM-boot
   procedure:** a number that was true when written, still cited as current, on a page
   someone would plan from.
+
+## 2026-12-30 a repacker, and the round-trip that caught it being wrong
+
+- **Why it exists.** The stock recovery image boots from the `recovery` partition and
+  our artifact does not, and both are valid v2 images written the same way. The only
+  useful next experiment is to change **one component** of the known-good image, which
+  needs a correct repacker. `scripts/build/repack-boot-image.py` does that, with
+  `--verify-roundtrip` to prove it reproduces its input exactly.
+- **The first version was wrong and the round-trip said so.** I read the v1/v2 header
+  fields at offsets 1600/1632 and wrote a 1664-byte header; the real layout is v1 at
+  1632, `dtb_size` at 1648, header 1660 bytes. The rebuild differed from the original
+  in **seven bytes** — inside the header page — and the check refused it. Had I trusted
+  the tool, every later conclusion from a swapped component would have been built on a
+  silently wrong image.
+- **Verified after the fix:** `ROUNDTRIP: PASS — 75423744 bytes identical` against the
+  unit's own recovery image, and 8 unit tests on synthetic images, including the
+  offsets, a nonzero padding byte being caught, kernel-only replacement leaving
+  ramdisk/second/dtb untouched, and refusal to pad smaller than the image.
+- **What it produced:** `ourkernel-recovery.img` — the stock recovery with only its
+  kernel replaced by ours, padded to the full partition. One variable, everything else
+  known-good.

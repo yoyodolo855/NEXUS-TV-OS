@@ -211,13 +211,14 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 
 | Directory | Suites | Covers |
 |---|---|---|
-| `tests/build/` | 17 files, 132 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two-copy tree marker (`test_tree_marker.py`), the three documentation guards (`test_repository_map.py`, `test_markdown_links.py`, `test_marker_docs.py`) and the success-token invariant (`test_verdict_tokens.py`) |
+| `tests/build/` | 17 files, 171 tests | Layout (including `loader`-placement header readback), memory screen (env hypothesis; `test_boot_memory_cli.py` covers its verdicts and refusals), Kconfig checkers, ACPI/preflight, build wrappers, lab isolation, QEMU wrapper, launcher core, Wi-Fi ABI, kexec-load parser/refusals (`test_kexec_load.py`), the two-copy tree marker (`test_tree_marker.py`), the three documentation guards (`test_repository_map.py`, `test_markdown_links.py`, `test_marker_docs.py`) and the success-token invariant (`test_verdict_tokens.py`) |
 | `tests/host/` | 3 files, 14 tests | Inventory summariser, stdin handling, frame-pacing script |
 | `tests/product/` | 3 files, 15 tests | Package audit, HAL comparison, kernel base |
 | `tests/recovery/` | 5 files, 38 tests | Recovery metadata, stock validation, eMMC backup over a fake adb (`test_backup_emmc.py`: hashes, retry, refusals), loader extraction (`test_extract_loader.py`: RKNS structure, digest pinning, refusal paths), and the runbook sector addresses, pinned to the live GPT so a drifted number cannot reach an operator |
 | `tests/device/` | 1 file, 8 tests | Identity baseline capture and comparison against a fake adb (properties, kernel, partitions, BCB) |
 | `tests/security/` | 2 files, 12 tests | Read-only audit of scripts; and the unit-identifier guard, which takes its pattern from `run_static_checks.sh` and asserts both the forms that must match (kernel parameter, `ro.serialno` output, `serialno` table row, `fastboot`/`adb -s`) and the text that must not (usage placeholders, variables, RFC 5737 addresses, model names) |
 | `tests/signing/` | 3 files, 4+ tests | Artifact guard (takes the compiled binary as the only argument and skips under `discover`; CI runs it directly), detached signing, Wi-Fi module signing |
+| `scripts/build/repack-boot-image.py` | Rebuilds an Android boot image with one component optionally swapped; `--verify-roundtrip` proves it reproduces the input byte for byte |
 | `scripts/build/check-diagnostic-hardening.py` | Verifies hardening implementation symbols are linked into a built `System.map`, not merely selected in the config |
 | `scripts/build/aosp-sync-guard.sh` | Runs `repo sync` under a free-space floor so a shared host cannot be filled; exit 3 when the floor stops it |
 | `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, unit-identifier and private-address scan, no tracked binaries |

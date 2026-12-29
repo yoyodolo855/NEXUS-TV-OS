@@ -1,0 +1,149 @@
+"""Tests for the boot-image repacker.
+
+The repacker exists so that one component of a known-good image can be swapped and
+the rest left provably untouched. That claim is only worth anything if the tool
+reproduces an image exactly when nothing is swapped — which is what `--verify-roundtrip`
+checks, and what these tests exercise on synthetic images.
+
+The first version of the tool had the v1/v2 header fields at the wrong offsets and
+produced a subtly wrong image; the round-trip caught seven differing bytes. The
+offset tests below pin those fields so the mistake cannot come back.
+"""
+import importlib.util
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location(
+    'repack', ROOT / 'scripts/build/repack-boot-image.py')
+repack = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(repack)
+
+PAGE = 2048
+
+
+def pad(n):
+    return (n + PAGE - 1) // PAGE * PAGE
+
+
+def make_image(kernel=b'KERNEL' * 200, ramdisk=b'RAMDISK' * 150,
+               second=b'SECOND' * 100, dtb=b'DTB' * 90, dtb_addr=0x10f00000):
+    """A minimal but structurally faithful v2 boot image."""
+    header = bytearray(1660)
+    header[0:8] = b'ANDROID!'
+    struct.pack_into('<10I', header, 8,
+                     len(kernel), 0x10008000,
+                     len(ramdisk), 0x11000000,
+                     len(second), 0x10f00000,
+                     0x10000100, PAGE, 2, 0)
+    header[48:64] = b'test-product'.ljust(16, b'\0')
+    cmd = b'console=ttyFIQ0 rdinit=/init'
+    header[64:64 + len(cmd)] = cmd
+    struct.pack_into('<IQI', header, 1632, 0, 0, 1660)   # v1: dtbo size/offset, header_size
+    struct.pack_into('<IQ', header, 1648, len(dtb), dtb_addr)  # v2
+
+    out = bytearray()
+    out += bytes(header) + bytes(PAGE - len(header))
+    for part in (kernel, ramdisk, second):
+        out += part + bytes(pad(len(part)) - len(part))
+    out += dtb + bytes(pad(len(dtb)) - len(dtb))
+    out += bytes(PAGE)  # the trailing header copy page
+    return bytes(out)
+
+
+class HeaderOffsets(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'base.img'
+        self.path.write_bytes(make_image())
+
+    def test_v1_and_v2_fields_are_read_from_the_right_offsets(self):
+        h = repack.Header(self.path.read_bytes())
+        self.assertEqual(h.page_size, PAGE)
+        self.assertEqual(h.header_version, 2)
+        self.assertEqual(h.header_size, 1660, 'header_size is at offset 1644')
+        self.assertEqual(h.dtb_size, len(b'DTB' * 90), 'dtb_size is at offset 1648')
+        self.assertEqual(h.dtb_addr, 0x10f00000, 'dtb_addr is at offset 1652')
+
+    def test_a_boot_image_that_is_not_one_is_rejected(self):
+        with self.assertRaises(ValueError):
+            repack.Header(b'not an android image' * 100)
+
+
+class RoundTrip(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.base = self.dir / 'base.img'
+        self.base.write_bytes(make_image())
+
+    def test_repacking_with_no_changes_is_byte_identical(self):
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out), '--verify-roundtrip']), 0)
+        self.assertEqual(out.read_bytes(), self.base.read_bytes())
+
+    def test_a_nonzero_padding_byte_is_caught(self):
+        # The rebuild zeroes the unused space in the header page. If the source has
+        # anything there, the rebuild cannot be identical and the tool must say so
+        # rather than silently dropping it.
+        tampered = bytearray(self.base.read_bytes())
+        tampered[1700] = 0xFF          # inside the header page, past the header
+        self.base.write_bytes(bytes(tampered))
+        out = self.dir / 'out.img'
+        self.assertNotEqual(repack.main([str(self.base), str(out), '--verify-roundtrip']), 0)
+
+    def test_swapping_the_kernel_changes_only_the_kernel(self):
+        new_kernel = b'NEWKERNEL' * 250
+        kfile = self.dir / 'kernel.bin'
+        kfile.write_bytes(new_kernel)
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out), '--kernel', str(kfile)]), 0)
+
+        h0, k0, r0, s0, v2 = repack.split(self.base.read_bytes())
+        h1, k1, r1, s1, v2b = repack.split(out.read_bytes())
+        self.assertEqual(k1, new_kernel)
+        self.assertEqual(h1.kernel_size, len(new_kernel))
+        # Everything else must be untouched.
+        self.assertEqual(r1, r0)
+        self.assertEqual(s1, s0)
+        self.assertEqual(v2b, v2)
+        self.assertEqual(h1.ramdisk_addr, h0.ramdisk_addr)
+        self.assertEqual(h1.second_addr, h0.second_addr)
+
+    def test_padding_to_a_partition_size_is_zero_filled(self):
+        out = self.dir / 'out.img'
+        total = len(self.base.read_bytes()) + 3 * PAGE
+        self.assertEqual(repack.main([str(self.base), str(out), '--pad-to', str(total)]), 0)
+        data = out.read_bytes()
+        self.assertEqual(len(data), total)
+        self.assertEqual(data[len(self.base.read_bytes()):], bytes(3 * PAGE))
+
+    def test_refusing_to_pad_smaller_than_the_image(self):
+        out = self.dir / 'out.img'
+        with self.assertRaises(SystemExit):
+            repack.main([str(self.base), str(out), '--pad-to', '1024'])
+
+
+class CommandLine(unittest.TestCase):
+    def test_cli_reports_the_roundtrip_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp) / 'b.img'
+            base.write_bytes(make_image())
+            out = Path(tmp) / 'o.img'
+            result = subprocess.run(
+                [sys.executable, '-I', '-B',
+                 str(ROOT / 'scripts/build/repack-boot-image.py'),
+                 str(base), str(out), '--verify-roundtrip'],
+                capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('ROUNDTRIP: PASS', result.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
