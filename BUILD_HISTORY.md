@@ -1170,3 +1170,31 @@ reproducibility remains unverified.
   in place and the toolchain proven. That is a much more specific blocker than the
   vague "builder below AOSP floor" it replaces — and it is not solvable on this
   hardware.
+
+## 2026-12-29 a Rust reporter for the facts a boot decision turns on
+
+- **What it is.** `tools/nexus-diag` prints, in one pass, the kernel release, the
+  command line the loader actually passed, the DRAM map **including its holes**, the
+  SoC identity, thermal headroom, pstore presence and the partition count. Every one
+  of those has cost this project hours to establish by hand across several tools.
+- **The two design decisions that matter.** `memory_regions` and `memory_memtotal`
+  are printed together, with their difference, because `MemTotal` alone has twice
+  produced a wrong conclusion on this unit (7.9 GiB and 7.7 GiB for the same
+  physical map). And an empty pstore prints `pstore_note: empty is not evidence of a
+  failed boot`, because the opposite mistake has also been made.
+- **Parsers separate from reading**, so all of them are tested against captured
+  text: 15 tests, including a regression that a one-cell device-tree `reg` parse
+  would yield six regions instead of three, and a `/proc/version` case where taking
+  the field one place too far returns the compiler string and still parses —
+  a wrong answer that looks right.
+- **Two of my own errors were caught by the tooling, not by review.** The release
+  parser took the fourth field instead of the third (`(foxluo@hugsun02)` instead of
+  `4.19.172`), and an expected total in a test was my arithmetic rather than the
+  parser's — the parser was right, the assertion was wrong. Clippy also flagged an
+  `and_then(|x| Some(y))` that should be a `map`.
+- **Verified on the build host:** `cargo fmt --check` clean, **15 tests passed**,
+  clippy `-D warnings` clean, release binary builds. Run against the host's own
+  filesystem it degrades honestly — `soc: unknown`, `memory_regions: 0` — rather
+  than inventing values, and both usage errors exit 2.
+- **Wired into CI** with the same four gates as `nexus-pstore`, and described in the
+  repository map.

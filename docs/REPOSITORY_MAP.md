@@ -85,6 +85,16 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `inspect.rs` | Host-only stdin adapter printing the four display flags |
 | `Android.bp` | Unregistered Soong candidate |
 
+## `tools/nexus-diag/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | What it reports, why each field is there, usage and testing |
+| `src/lib.rs` | Parsers for `/proc/version`, `/proc/cmdline`, `/proc/meminfo`, device-tree `reg`/`compatible`/`model`, mountinfo, thermal and pstore listing; renders one report |
+| `src/main.rs` | CLI wrapper with `--root` so it can run against a captured tree |
+| `src/tests.rs` | 15 tests, including a one-cell `reg` regression, a `MemTotal`/map disagreement and a missing-tree case |
+| `Cargo.toml`, `Cargo.lock` | Binary plus library, no dependencies, MSRV 1.75 |
+
 ## `tools/nexus-pstore/`
 
 | File | Purpose |
