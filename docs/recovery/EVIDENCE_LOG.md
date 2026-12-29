@@ -669,3 +669,38 @@ Loader mode is reachable, `DirectLBA` is enabled and the backup is verified. The
 `recovery` partition is the sensible target: 96 MiB at sector `0x2e800`, not used
 by a normal Android boot, triggerable with `adb reboot recovery`, and restorable
 from the backup.
+
+## 2026-12-29 — `fastboot flash` is not usable: the loader reports no partition
+
+Class: **CONFIRMED**. Attempted by the operator; **no partition was written**.
+
+```
+warning: skip copying recovery image avb footer (recovery partition size: 0,
+         recovery image size 36413440)
+sending recovery 35560 kb failed
+write to device failed unknown error
+fastboot: error: command failed
+```
+
+### What this says
+
+Two separate facts, and the first explains the second:
+
+1. **`recovery partition size: 0`.** Host-side `fastboot` asked the loader for the
+   `recovery` partition and was told its size is zero, which means the loader's
+   fastboot does not expose the GPT to it. It has no partition table in that mode,
+   so `flash` has no target.
+2. **The send then failed** with the same `write to device failed` seen in the very
+   first sessions. The failure is at the *sending* stage, so no write was attempted
+   and the partition is untouched.
+
+This is consistent with the partial command set already measured: `boot` and
+`reboot` work, `getvar` does not, and `flash` cannot work because the loader has no
+partition list to flash into. **Fastboot is a transfer channel on this unit, not a
+storage tool.**
+
+### Consequence
+
+Writing a partition must go through Loader mode, where the tool reads the GPT from
+the device — the same mode that reported all 15 partitions and `DirectLBA: Enable`.
+That path is documented in `RESTORE_STOCK_FIRMWARE.md` and has not been exercised.
