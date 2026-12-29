@@ -18,7 +18,12 @@ what `--verify-roundtrip` checks.
 
 Usage:
   repack-boot-image.py BASE OUT [--kernel FILE] [--ramdisk FILE] [--second FILE]
-                                 [--pad-to BYTES] [--verify-roundtrip]
+                                 [--kernel-addr ADDR] [--pad-to BYTES]
+                                 [--verify-roundtrip]
+
+`--kernel-addr` exists because an arm64 kernel with `text_offset = 0` must be placed
+at a 2 MiB aligned address, while a 4.19 kernel with `text_offset = 2048` need not
+be. Overriding the address is how that requirement gets tested.
 """
 import struct
 import sys
@@ -114,6 +119,7 @@ def main(argv):
     base_path, out_path = Path(argv[0]), Path(argv[1])
     args = argv[2:]
     kernel = ramdisk = second = None
+    kernel_addr = None
     pad_to = None
     verify = False
     i = 0
@@ -125,6 +131,8 @@ def main(argv):
             ramdisk = Path(args[i + 1]).read_bytes(); i += 2
         elif a == '--second':
             second = Path(args[i + 1]).read_bytes(); i += 2
+        elif a == '--kernel-addr':
+            kernel_addr = int(args[i + 1], 0); i += 2
         elif a == '--pad-to':
             pad_to = int(args[i + 1]); i += 2
         elif a == '--verify-roundtrip':
@@ -142,6 +150,8 @@ def main(argv):
             return 1
         print(f'ROUNDTRIP: PASS — {len(rebuilt)} bytes identical')
 
+    if kernel_addr is not None:
+        h.kernel_addr = kernel_addr
     out = build(h, kernel if kernel is not None else k0,
                 ramdisk if ramdisk is not None else r0,
                 second if second is not None else s0, v2)
