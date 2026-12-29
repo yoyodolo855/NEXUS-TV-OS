@@ -201,3 +201,37 @@ missing; modern AOSP builds take the JDK from the in-tree `prebuilts/jdk`, and
 301 GB free. The preflight's 64 GB and 400 GB figures are the official floor, so
 this build is an attempt below the floor, and it is recorded as such until it
 either completes or fails.
+
+### Disk is the binding constraint, measured
+
+The sync trajectory on 2026-12-29, `android-17.0.0_r2`, `--depth=1`:
+
+| Moment | `$HOME/aosp` | Free on `/` |
+|---|---|---|
+| after `repo init` | 22 MB | 301 GB |
+| 1 min into sync | 6.5 GB | 295 GB |
+| ~7 min | 60 GB | 242 GB |
+| ~15 min | 132 GB | 170 GB |
+| partial, after a retry | — | 159 GB |
+| after a `--force-sync` retry | — | 144 GB |
+
+Two things are worth stating plainly:
+
+1. **The source alone is already about 130 GB**, dominated by `prebuilts` (51 GB)
+   and `external` (28 GB). The published 250 GB figure for source assumes a full
+   history checkout; a shallow one is smaller but nowhere near small.
+2. **A build output directory is a second large allocation.** On a host with 144 GB
+   free, finishing the source and then producing a full `aosp_arm64` output is not
+   obviously possible.
+
+**The rule this project will follow**, because the machine is shared with unrelated
+workloads that must not be starved:
+
+> Stop any AOSP operation the moment free space on `/` falls below **60 GB**, and
+> record where it stopped. Do not delete another user's data to make room.
+
+**Two interruptions, both recorded rather than glossed over.** The first sync was
+launched with `nohup … &` inside an SSH session and died when that session closed,
+leaving an incomplete checkout. The retry then met a stale `index.lock` from the
+killed process. Both are ordinary operational failures; what they cost is time and
+some redundant transfer, not correctness, because `repo sync` is resumable.
