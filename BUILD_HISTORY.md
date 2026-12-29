@@ -1198,3 +1198,11 @@ reproducibility remains unverified.
   than inventing values, and both usage errors exit 2.
 - **Wired into CI** with the same four gates as `nexus-pstore`, and described in the
   repository map.
+- **CI caught the formatting gate again, and the cause was the same as before.** I
+  ran `cargo fmt` on the build host, then edited `lib.rs` and `tests.rs` locally to
+  fix the parser and the test expectation, and pushed without re-running the
+  formatter. `cargo fmt --check` failed on five hunks. The files were re-sent to the
+  host, formatted, verified (`FMT_OK`, 15 tests, clippy clean) and brought back by
+  hash. This is the third time in this project that a local edit after a remote
+  verification has slipped past a gate; the general lesson is that the gate command,
+  not the tool, is what has to be run last.

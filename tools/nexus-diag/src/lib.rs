@@ -286,13 +286,12 @@ impl Report {
         let _ = writeln!(
             out,
             "soc: {}",
-            self.compatible.first().map(String::as_str).unwrap_or("unknown")
+            self.compatible
+                .first()
+                .map(String::as_str)
+                .unwrap_or("unknown")
         );
-        let _ = writeln!(
-            out,
-            "model: {}",
-            self.model.as_deref().unwrap_or("unknown")
-        );
+        let _ = writeln!(out, "model: {}", self.model.as_deref().unwrap_or("unknown"));
         let _ = writeln!(
             out,
             "soc_family: {}",
@@ -372,8 +371,16 @@ impl Report {
                 .map(|t| format!("{t:.1}"))
                 .unwrap_or_else(|| "unknown".into())
         );
-        let _ = writeln!(out, "proc_mounted: {}", yesno(self.mounts.iter().any(|m| m == "/proc")));
-        let _ = writeln!(out, "sysfs_mounted: {}", yesno(self.mounts.iter().any(|m| m == "/sys")));
+        let _ = writeln!(
+            out,
+            "proc_mounted: {}",
+            yesno(self.mounts.iter().any(|m| m == "/proc"))
+        );
+        let _ = writeln!(
+            out,
+            "sysfs_mounted: {}",
+            yesno(self.mounts.iter().any(|m| m == "/sys"))
+        );
         let _ = writeln!(out, "partitions: {}", self.block_names.len());
         out
     }

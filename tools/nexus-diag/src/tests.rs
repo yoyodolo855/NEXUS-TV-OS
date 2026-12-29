@@ -32,7 +32,11 @@ fn a_one_cell_parse_would_have_been_wrong() {
     // as 1-cell pairs yields twice as many regions, which is how a shared-loader
     // flag becomes a fabricated memory map.
     let regions_1cell = parse_reg_2cell(&REAL_MEMORY_REG[..]);
-    assert_ne!(regions_1cell.len(), 6, "2-cell parse is the correct one here");
+    assert_ne!(
+        regions_1cell.len(),
+        6,
+        "2-cell parse is the correct one here"
+    );
 }
 
 #[test]
@@ -54,7 +58,10 @@ fn memtotal_is_read_and_is_not_the_whole_truth() {
     let real = "MemTotal:        5785448 kB\nMemFree:         1234 kB\n";
     assert_eq!(parse_mem_total_kb(real), Some(5_785_448));
     // The number that once caused a wrong conclusion on this board.
-    assert_eq!(parse_mem_total_kb("MemTotal:        8124772 kB\n"), Some(8_124_772));
+    assert_eq!(
+        parse_mem_total_kb("MemTotal:        8124772 kB\n"),
+        Some(8_124_772)
+    );
     assert_eq!(parse_mem_total_kb("no such line"), None);
     assert_eq!(parse_mem_total_kb("MemTotal:\n"), None);
 }
@@ -74,7 +81,8 @@ fn release_parsing_separates_stock_from_ours() {
 
 #[test]
 fn uname_line_parsing_matches_the_same_release() {
-    let line = "Linux localhost 4.19.172 #87 SMP PREEMPT Mon Aug 2 17:41:41 CST 2021 aarch64 Android";
+    let line =
+        "Linux localhost 4.19.172 #87 SMP PREEMPT Mon Aug 2 17:41:41 CST 2021 aarch64 Android";
     assert_eq!(parse_uname_release(line).as_deref(), Some("4.19.172"));
 }
 
@@ -209,7 +217,10 @@ fn a_full_report_is_gathered_and_rendered() {
     assert!(text.contains("memory_regions: 3"));
     assert!(text.contains("console: console=ttyFIQ0,1500000n8"));
     assert!(text.contains("pstore_console: no"));
-    assert!(text.contains("pstore_note:"), "empty pstore must be annotated");
+    assert!(
+        text.contains("pstore_note:"),
+        "empty pstore must be annotated"
+    );
     assert!(text.contains("partitions: 2"));
     assert!(text.contains("thermal_c: 45.1"));
     // The difference between the two memory figures is printed, not hidden.
