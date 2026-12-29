@@ -887,3 +887,38 @@ prove that is not worth spending.
 a source change that makes the early-console setup a no-op, or a loader-side change,
 and neither is warranted before the partition-boot result is known — the current
 suspicion that the kernel hangs may simply be a write that never landed.
+
+## 2026-12-29 — hardening verified in the built diagnostic kernel
+
+Class: **CONFIRMED** that the implementation is linked; **NOT PROVEN** that any path
+executes. Those are different claims and this project has been bitten by both
+directions.
+
+`check-x88-config.py` proves what Kconfig selected. This checks the objects are
+actually in the shipped `System.map`:
+
+| Feature | Implementation symbol | Result |
+|---|---|---|
+| stack protector | `__stack_chk_fail` | present |
+| fortify source | `fortify_panic` | present |
+| hardened usercopy (heap) | `__check_heap_object` | present |
+| hardened usercopy (object) | `__check_object_size` | present |
+| init_on_alloc | `init_on_alloc` | present |
+| kstack offset randomisation | `randomize_kstack_offset` | present |
+| seccomp filter attach | `seccomp_attach_filter` | present |
+| seccomp filter release | `seccomp_filter_release` | present |
+| seccomp logging | `seccomp_log` | present |
+
+**A mistake worth recording.** The first attempt used symbol names guessed from the
+feature names — `seccomp_filter_show`, `__randomize_kstack_offset`,
+`__init_on_alloc` — and reported six of them **absent**. Cross-checking the config
+showed every one of those features enabled, so the names were wrong, not the kernel.
+A plausible name that does not exist produces a confident false negative, which is
+the same failure mode as a stale `.config`: a file that looks authoritative and
+describes something else. The names now used were read out of the map.
+
+**Deliberately not in this profile.** `SECURITY_LOCKDOWN_LSM`, `SECURITY_YAMA` and
+`MODULE_SIG_FORCE` are unset in the diagnostic config. They belong to the main
+NEXUS kernel's hardening fragment; a diagnostic image whose only job is to boot and
+report does not carry them, and the check prints them as `n/a` so their absence is
+not read as a regression.

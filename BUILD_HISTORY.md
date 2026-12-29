@@ -1243,3 +1243,25 @@ reproducibility remains unverified.
   enabled. Lowering them would have pushed the failure onto the unrelated workloads
   that share the machine — improving our numbers by worsening theirs, which is the
   opposite of the "preserve shared services" rule this project works under.
+
+## 2026-12-29 hardening checked in the binary, and a false negative I caught
+
+- **A config symbol being `y` and the code being linked are different claims**, so the
+  shipped diagnostic kernel's `System.map` was checked for the implementation of each
+  hardening feature rather than trusting `.config`. All nine are present: stack
+  protector, fortify source, hardened usercopy (both symbols), init_on_alloc, kstack
+  offset randomisation and three seccomp symbols.
+- **My first attempt reported six of them absent, and it was my error.** The symbol
+  names were guessed from the feature names (`seccomp_filter_show`,
+  `__randomize_kstack_offset`, `__init_on_alloc`) and do not exist. The config
+  cross-check showed every feature enabled, so the names were wrong rather than the
+  kernel. A plausible name that is not real produces a confident false negative — the
+  same family of failure as the stale `.config` that nearly condemned a good build.
+- **Turned into a guard rather than a one-off grep.**
+  `scripts/build/check-diagnostic-hardening.py` takes a `System.map` and prints a
+  verdict, and `tests/build/test_diagnostic_hardening.py` proves it notices *every*
+  expected symbol by removing each one in turn — a check that cannot fail is not a
+  check. Verified against the real shipped map: `HARDENING: PASS`, 9 of 9.
+- **The limit is printed, not implied:** "this shows the code is linked, not that any
+  path executes it". Lockdown, Yama and forced module signatures are printed as `n/a`
+  with the reason, so their absence is not read as a regression in a diagnostic image.
