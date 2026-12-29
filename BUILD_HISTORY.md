@@ -1321,3 +1321,9 @@ reproducibility remains unverified.
 - **What it produced:** `ourkernel-recovery.img` — the stock recovery with only its
   kernel replaced by ours, padded to the full partition. One variable, everything else
   known-good.
+- **The repository-map guard caught an undocumented file, which is what it is for.**
+  Commit `dfc9e2d` went out with `repack-boot-image.py` staged by `git add -A` but no
+  map entry, and CI failed with `REPOSITORY MAP: 1 file(s) not described`. The next
+  commit described it and the same guard passed. Worth recording because it is the
+  guard behaving exactly as designed on a change I made casually while preparing a
+  test — not a flake, and not something to route around.
