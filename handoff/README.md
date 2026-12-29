@@ -122,6 +122,29 @@ addresses, so if this one boots the header fields are being consulted - and the
 Write it exactly like `layout.img`: `recovery` row, address `0x0002E800`, tick only
 that row.
 
+
+## Sixth file: our kernel inside the stock recovery image
+
+`handoff/ourkernel-recovery.img` is the unit's **own stock recovery image with only
+its kernel replaced by ours**. Ramdisk, device tree, command line, addresses and
+padding are all the stock ones.
+
+| | |
+|---|---|
+| SHA-256 | `6d90d280d29d062a5dbd60e31f3e3a76c4ff26950aa20734e12966c90c51e762` |
+| Size | 100,663,296 bytes (the whole partition) |
+
+Why: stock recovery boots from the `recovery` partition and our full artifact does
+not, and both were written the same way. This image changes **one component**. If it
+boots, our kernel is fine and the fault is our ramdisk or our device tree; if it
+powers off, the kernel is the component to work on.
+
+Built with `scripts/build/repack-boot-image.py`, which was proven correct first by
+repacking the stock image with its own components and checking the result is
+byte-identical (`ROUNDTRIP: PASS — 75423744 bytes identical`). An earlier version of
+that tool had the wrong header offsets and produced a wrong image; the round-trip
+caught it, which is the whole reason it exists.
+
 ## Verify after downloading
 
 ```sh
