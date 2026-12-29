@@ -1291,3 +1291,12 @@ reproducibility remains unverified.
 - It also asserts that the rollback step still names `recovery-stock.img` and that
   the forbidden rows are still named, so deleting a safety instruction is a test
   failure rather than a quiet omission.
+- **The 32 GB upgrade left stale capacity figures in the documents that plan by them.**
+  `HOST_REQUIREMENTS.md` still tabulated 7.7 GiB RAM and 312 GiB free, and its "Limits"
+  bullet argued from those numbers. Both now carry the measured 2026-12-29 values
+  (31.3 GiB, 4 cores, 301 GB free with 135 GB while the AOSP tree is present), with the
+  older figures kept as history rather than deleted. Two capacity statements in
+  `PLATFORM_BRINGUP.md` that a planner could stop at were marked superseded.
+- **This is the same class of defect as the DDR3 claims and the withdrawn RAM-boot
+  procedure:** a number that was true when written, still cited as current, on a page
+  someone would plan from.

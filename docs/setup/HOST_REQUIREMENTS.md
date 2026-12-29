@@ -38,13 +38,13 @@ Synthetic tests: `python3 -B tests/build/test_android_preflight.py`.
 
 Builds run on a remote Ubuntu virtual machine, driven over SSH (ADR-005). Access details and keys stay outside the repository.
 
-| Item | Value (measured 2026-12-21) |
+| Item | Value (re-measured 2026-12-29; the 2026-12-21 values are noted where they changed) |
 |---|---|
 | OS | Ubuntu 24.04.5 LTS, x86_64, KVM guest |
 | CPU | 4 vCPU |
-| RAM | 7.7 GiB physical, about 5 GiB available (shared host runs other services) |
+| RAM | **31.3 GiB physical** (`MemTotal: 32860496 kB`), about 29 GiB available idle. Was 7.7 GiB until the provider power cycle on 2026-12-29 |
 | Swap | 32 GiB swap file, mode 0600, in `/etc/fstab` |
-| Disk | 312 GiB free (was 365 GB at the 2026-12-24 preflight; shared storage shrinks as other workloads grow) |
+| Disk | **301 GB free** with the AOSP tree removed; 135 GB free while the 164 GB Android 17 tree is on disk. Was 312 GiB on 2026-12-21 and 365 GB at the 2026-12-24 preflight |
 | Build user | Dedicated account; key-only SSH; passwordless sudo only for apt, mkswap, swapon, fallocate, tee |
 | Toolchain | clang/lld 18.1.3, aarch64-linux-gnu-gcc 13.3.0, dtc, ccache (5 GiB), u-boot-tools, bison, flex, libssl-dev, libelf-dev, dwarves |
 
@@ -58,7 +58,12 @@ Builds run on a remote Ubuntu virtual machine, driven over SSH (ADR-005). Access
 
 ### Limits
 
-- Full LineageOS: AOSP asks for 64 GB RAM. This server has 7.7 GiB plus 32 GiB swap, so a full build will swap heavily and may fail. Expected 1 day or more per clean build (estimate, NOT TESTED). Options if it fails: build with `-j2`, rent a bigger server for full builds only, or foss.crave.io (needs a public tree).
+- Full LineageOS/AOSP: the official figure is 64 GB RAM and 16+ cores. This server has
+  31.3 GiB and 4 cores, so it is below the floor on both counts. This is no longer an
+  estimate: on 2026-12-29 `soong_build` reached 26 GB RSS and 14.8 GB of swap on the
+  Android 17 tree and the run was stopped at 25.7% memory stall. Swap must not be
+  relied on (see below), which makes it a hard fail rather than a slow path.
+  Details and options are in ADR-009 and `docs/android/PLATFORM_BRINGUP.md`.
 - The server is shared with other services; builds run under `nice`.
 
 ### Swap is present but must not be relied on (owner instruction, 2026-12-29)
