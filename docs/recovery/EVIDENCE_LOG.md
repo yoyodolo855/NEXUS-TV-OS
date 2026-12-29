@@ -816,3 +816,39 @@ Making this experiment possible needs a decision about isolation on a tree that
 does not carry our node set — either a relaxed mode that skips absent nodes and
 records which were skipped, or a hand-built variant that documents the missing
 protection. Neither is done.
+
+## 2026-12-29 — our device tree decompiled and compared with the stock one
+
+Class: **CONFIRMED**. Both trees decompiled with `dtc` on the build host.
+
+| | Stock (from the backup) | Ours (from the 6.1 tree) |
+|---|---|---|
+| Size | 108,583 B | 158,305 B |
+| Decompiled lines | 5,106 | 7,461 |
+| Nodes | 582 | 918 |
+
+The two are recognisably the same board and come from **different kernel eras**,
+which explains most of the difference rather than any fault:
+
+- Names follow the kernel's own conventions: stock has `dmac@fe530000`,
+  `sfc@fe300000`, `vdpu@fdea0400`, `mipi-csi2@fdfb0000`; ours has
+  `dma-controller@fe530000`, `spi@fe300000`, `video-codec@fdea0400`,
+  `mipi-csi2-hw@fdfb0000`. Same addresses, renamed by upstream.
+- Ours carries nodes the 6.1 tree expects and the vendor tree did not:
+  `ddr3-params`/`ddr4-params`/`lpddr3-params`/`lpddr4-params`/`lpddr4x-params`
+  (instead of a single `ddr_timing`), `dmc-fsp`, `nocp-*`, `hdcp2`, `pmu`,
+  `vop-opp-table`, `opp-table-0`/`-1`.
+- Stock carries nodes ours omits: **`arm-pmu`**, `cpu0-opp-table`, `edp-phy`,
+  `eink`, `skykirin_led` (the front panel), `vcc-camera-regulator`, `vcc2v5-ddr`,
+  `vcc_1v8`/`vcc_3v3`.
+
+**What this rules out.** The tree is not a wrong-board or truncated tree: the
+model, compatible, memory map, PSCI, timer and GIC all match, and the node set
+overlaps almost entirely modulo kernel-era naming. A DTB that named the wrong SoC
+or the wrong memory would have been visible here.
+
+**What it does not rule out.** `arm-pmu` and `cpu0-opp-table` are absent from ours
+while present in stock. Neither should hang early boot on its own, but their
+absence means our tree has never been exercised on this silicon, and inspection
+alone cannot clear it. The empirical test — boot our kernel with our tree, and if
+that fails with the stock tree — remains the only way to settle it.
