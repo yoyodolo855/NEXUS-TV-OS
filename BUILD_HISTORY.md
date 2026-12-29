@@ -1265,3 +1265,8 @@ reproducibility remains unverified.
 - **The limit is printed, not implied:** "this shows the code is linked, not that any
   path executes it". Lockdown, Yama and forced module signatures are printed as `n/a`
   with the reason, so their absence is not read as a regression in a diagnostic image.
+
+- **Regression check at the end of the day:** the handoff artifact was rebuilt from
+  the current tree and reproduced **`e220db6e…` exactly, 36,413,440 bytes**, with the
+  ramdisk at `f9e4aaa6…`. Nothing done today — the AOSP work, the Rust tool, the doc
+  corrections — disturbed the packaging path.
