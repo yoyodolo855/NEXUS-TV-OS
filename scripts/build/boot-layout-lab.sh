@@ -61,7 +61,23 @@ case $placement in
     # produce either. The default is kept unstated so the value is auditable.
     addresses=(--base 0x00a00000 --kernel_offset 0 \
                --ramdisk_offset 0x09800000 --tags_offset 0x00000100 --dtb_offset 0x09700000) ;;
-  *) echo 'Expected default, relocated or loader placement' >&2; exit 2 ;;
+  stock)
+    # The addresses this board's own recovery image declares, read from
+    # `recovery-stock.img` on 2026-12-29. That image boots here; an artifact built
+    # with the `loader` placement does not, and its kernel address 0x00a00000 is
+    # where U-Boot itself is loaded. Testing the stock addresses is therefore the
+    # direct way to find out whether the header fields are consulted at all for a
+    # partition boot.
+    #   base 0x10000000
+    #   kernel  = 0x10000000 + 0x008000 = 0x10008000   (stock: 0x10008000)
+    #   ramdisk = 0x10000000 + 0x1000000 = 0x11000000  (stock: 0x11000000)
+    #   second  = 0x10000000 + 0x0f00000 = 0x10f00000  (stock: 0x10f00000)
+    #   tags    = 0x10000000 + 0x0000100 = 0x10000100  (stock: 0x10000100)
+    # The stock image carries header v2 with dtb_size 0, so its dtb_addr is unused;
+    # the DTB travels in the resource container as `second`, as it does here.
+    addresses=(--base 0x10000000 --kernel_offset 0x8000 --ramdisk_offset 0x1000000
+               --second_offset 0xf00000 --tags_offset 0x100 --dtb_offset 0x8000000) ;;
+  *) echo 'Expected default, relocated, loader or stock placement' >&2; exit 2 ;;
 esac
 bash "$root/scripts/build/lab-isolation.sh" apply "$src" rk-kernel.dtb
 # fdtput can leave nonzero alignment padding after changing a string's length.

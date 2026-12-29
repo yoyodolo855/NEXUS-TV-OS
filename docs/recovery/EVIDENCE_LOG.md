@@ -987,3 +987,34 @@ and the initramfs. The device tree is first because it is the only input that ha
 never been executed on this silicon — QEMU uses a `virt` tree — and because a
 mismatch there fails before any console output, which is exactly what a silent
 power-off looks like.
+
+## 2026-12-30 — the two images differ in their declared addresses
+
+Class: **CONFIRMED** from the two headers.
+
+| Field | stock `recovery` (boots) | our `layout.img` (powers off) |
+|---|---|---|
+| kernel_size | 31,318,024 | 35,823,624 |
+| **kernel_addr** | **`0x10008000`** | **`0x00a00000`** |
+| ramdisk_size | 38,342,727 | 264,723 |
+| **ramdisk_addr** | **`0x11000000`** | **`0x0a200000`** |
+| second_size | 5,641,728 | 159,744 |
+| **second_addr** | **`0x10f00000`** | **`0x01900000`** |
+| page / header_version | 2048 / 2 | 2048 / 2 |
+
+Our addresses come from the loader's own environment (`kernel_addr_r` rounded down
+to 2 MiB = `0x00a00000`), which the load-path audit established is what the
+environment holds. But **`0x00a00000` is also where U-Boot itself is loaded**
+(`board=evb_rk3568`, load VA `0xa00000`, recorded in this log). A kernel placed
+there could be written over the running loader.
+
+The stock image, which this board boots every day, declares `0x10008000` instead.
+Either the loader consults the header for a partition boot and `0x00a00000` is
+fatal, or the header is ignored and both should behave the same — and the second
+possibility is already contradicted by the result.
+
+**The test this produced:** `layout-stockaddr.img`, byte-identical to `layout.img`
+except that its kernel, ramdisk and second addresses are the stock ones. Header
+verified after the build: `0x10008000` / `0x11000000` / `0x10f00000`. Default
+placements still reproduce `e220db6e…`, so the packer change did not disturb the
+recorded artifact.
