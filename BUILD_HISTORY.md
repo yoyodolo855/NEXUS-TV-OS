@@ -1094,3 +1094,26 @@ reproducibility remains unverified.
   With it unset the artifact still reproduced `e220db6e…` byte for byte, so the
   change was safe; it was removed because it failed for the only DTB worth trying,
   and an option that cannot do its job is clutter.
+
+## 2026-12-29 the build host reached 32 GB, and the Android 17 pin was checked
+
+- **The provider power cycle was applied.** The guest now reports 31.3 GiB
+  (`MemTotal: 32860496 kB`), 32 GiB swap, **4 CPUs** and 301 GB free. The earlier
+  entry about a guest reboot not changing instance size stays as the explanation;
+  this is what the change looks like once it has actually been applied.
+- **`ADR-001` names a branch that no longer exists.** `android17-qpr2-release`
+  returns nothing from a refs listing of `platform/manifest`; the two Android 17
+  heads today are `android-17.0.0_r1` and `android-17.0.0_r2`. `PLATFORM_BRINGUP.md`
+  had already described QPR2 as a moving branch, so this is confirmation rather
+  than surprise — but a build needs a pin that does not move, and `android-17.0.0_r2`
+  is a tagged release.
+- **`repo` 2.75 installed user-space** into `~nexusbuild/bin`, because `apt` on this
+  host is broken by a pre-existing systemd dependency conflict and `--fix-broken`
+  would change system packages on a shared machine. `qemu-guest-agent` was left
+  alone as instructed.
+- **Sync started** against `android-17.0.0_r2` with `--depth=1 --no-tags`; the
+  resolved manifest is **1089 projects**. A shallow pin is what makes 301 GB
+  plausible at all.
+- **This is an attempt below the official floor** — 32 GB against 64, 4 cores
+  against 16+, 301 GB against 400 — and it is recorded that way. It is not a
+  Phase 5 pass until a build completes and boots, and the run may simply fail.

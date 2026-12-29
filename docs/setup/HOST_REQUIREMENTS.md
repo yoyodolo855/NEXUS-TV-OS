@@ -77,9 +77,16 @@ size needs a **power off and start at the provider**, not a reboot from inside
 the guest. Until that is confirmed by `MemTotal`, this page must be read as
 describing an 8 GB / 302 GB-free host.
 
-Even at 32 GB the Phase 5 gate would stay open: `android-preflight.py` requires
-64 GB because that is AOSP's official figure. 32 GB with the existing 32 GiB swap
-would move the question from "cannot" to "below the official floor but plausibly
-workable with reduced parallelism" — a judgement, not a pass, and it stays NOT
-TESTED until a build either completes or fails. Disk is the other constraint:
-302 GB free against the 400 GB the preflight requires.
+**Updated 2026-12-29: the upgrade was applied at the provider.** The guest now
+reports `MemTotal: 32860496 kB` (31.3 GiB) and `SwapTotal: 33554428 kB`, with
+**4 CPUs** and **301 GB free**. The earlier note stands as the explanation of why
+a guest reboot alone was not enough: the change needed a provider power cycle.
+
+Even at 32 GB the Phase 5 gate stays open: `android-preflight.py` requires 64 GB
+because that is AOSP's official figure. 32 GB with 32 GiB swap moves the question
+from "cannot" to "below the official floor but plausibly workable with reduced
+parallelism" — a judgement, not a pass, and it stays NOT TESTED until a build
+either completes or fails. **Disk is the tighter constraint**: 301 GB free against
+the 400 GB the preflight requires, and 4 cores against a 16+ recommendation. A
+shallow sync keeps the source affordable; the output directory is what has to be
+watched.

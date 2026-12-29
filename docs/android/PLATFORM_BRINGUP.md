@@ -175,3 +175,29 @@ The three FCM 8 files above and [QPR2 FCM 8](https://android.googlesource.com/pl
 | Codec2 → MPP → RKVDEC2 | [Rockchip MPP](https://github.com/rockchip-linux/mpp/blob/9b56348cc61393c84662e6d6dd78feae67773a36/Android.bp) defines `libmpp` and `mpi_dec_test`. Separately source and pin RK Codec2 components, store service, XML capabilities, init and policy. Verify `/dev/mpp_service`, heap access, DMA-BUF imports, strides, YUV formats and fences through decoder → gralloc → display. Reject mandatory `/dev/ion` dependencies. A successful standalone MPP decode would still leave Android integration untested. |
 
 **Later hardware gate only:** require the [recovery checks](../recovery/RESTORE_STOCK_FIRMWARE.md) and explicit approval first. Capture SurfaceFlinger renderer, composer registration, plane use, HDMI modes/hotplug and frame timings; start with linear buffers before AFBC. Compare H.264, HEVC and VP9 playback at 1080p and supported 4K profiles using the same clips per stage. Record selected `c2.rk.*` component, decoder activity, dropped frames, A/V sync, CPU and thermal behavior; exclude software fallback. Recheck Wi-Fi, Bluetooth, remote, suspend and enforcing SELinux. Keep the last passing stage if a regression remains. **No stage has passed these gates on this unit.**
+
+## Source pin, checked against the live refs (2026-12-29)
+
+`ADR-001` names `android17-qpr2-release`. That is **not a current branch**: a refs
+listing of `platform/manifest` today returns only two Android 17 heads,
+`android-17.0.0_r1` and `android-17.0.0_r2`. This confirms the note above rather
+than contradicting it — QPR2 was described as a moving branch, and it has since
+been replaced by the release tags.
+
+**What was actually initialised.** `repo init` against
+`https://android.googlesource.com/platform/manifest`, branch `android-17.0.0_r2`,
+with `--depth=1 --no-tags`. The resolved manifest is **1089 projects**. That pin
+is a tagged release, so it does not move under us, which is what a reproducible
+build needs.
+
+**Tooling, installed without touching system packages.** `repo` 2.75 was fetched
+into `~nexusbuild/bin`. `apt` on this host is already broken by a pre-existing
+systemd dependency conflict and was not repaired, because `--fix-broken` would
+change system packages on a shared machine. `ninja` and a host JDK are still
+missing; modern AOSP builds take the JDK from the in-tree `prebuilts/jdk`, and
+`ninja` will come from the tree or a user-space install rather than `apt`.
+
+**Resource position, measured not assumed.** 31.3 GiB RAM, 32 GiB swap, 4 CPUs,
+301 GB free. The preflight's 64 GB and 400 GB figures are the official floor, so
+this build is an attempt below the floor, and it is recorded as such until it
+either completes or fails.
