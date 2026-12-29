@@ -1140,3 +1140,33 @@ reproducibility remains unverified.
   upper bound on this attempt rather than a measured requirement. The honest
   statement is that the source alone exceeded what this host had, and that a build
   output directory would need more again.
+
+## 2026-12-29 the Android 17 source checks out; the build does not fit in 32 GB
+
+- **The source is real.** `repo sync` against `android-17.0.0_r2` with
+  `--depth=1 --no-tags --partial-clone --clone-filter=blob:limit=10M` **completed**,
+  giving a **164 GB** tree and 138 GB free. The earlier 301 GB figure was mostly
+  waste from two interrupted runs; the guarded retry is what produced a honest
+  number.
+- **The build system bootstraps.** `source build/envsetup.sh`,
+  `lunch aosp_arm64-trunk_staging-userdebug` and `m nothing` all worked, with Soong
+  compiling itself to 742/743 targets. `ninja` and the JDK come from `prebuilts/`,
+  so the host's missing packages did not matter.
+- **One trap worth recording:** `build/release/release_config_map.mk` in this branch
+  is an **empty file** (git blob `e69de29`, the empty blob), so `lunch aosp_arm64`
+  alone fails with "release is one of: ." — a release name must be given
+  explicitly. That cost one failed run and is exactly the kind of thing that looks
+  like a broken checkout when it is not.
+- **Then it hit the wall, and the wall is memory.** `soong_build` reached **26 GB
+  RSS**, drove the 32 GB host to **2.6 GB available and 14.8 GB of swap**, with
+  **25.7% of all time in memory stalls**. The run was stopped deliberately: the
+  machine also runs unrelated services, and letting the OOM killer choose would
+  have been the wrong kind of progress.
+- **No target escapes this.** `soong_build` analyses the entire tree before any
+  target is chosen, so a single-module build costs the same memory. This is not
+  tunable with `-j`, which is what makes it different from every kernel build in
+  this project that did fit.
+- **Phase 5 status: blocked on RAM during a single-threaded step**, with the source
+  in place and the toolchain proven. That is a much more specific blocker than the
+  vague "builder below AOSP floor" it replaces — and it is not solvable on this
+  hardware.

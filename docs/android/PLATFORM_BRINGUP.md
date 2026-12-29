@@ -235,3 +235,40 @@ launched with `nohup … &` inside an SSH session and died when that session clo
 leaving an incomplete checkout. The retry then met a stale `index.lock` from the
 killed process. Both are ordinary operational failures; what they cost is time and
 some redundant transfer, not correctness, because `repo sync` is resumable.
+
+### Measured: the build does not fit in 32 GB (2026-12-29)
+
+The source now checks out and the build system bootstraps, but the full build does
+not run on this host. Measured, not estimated:
+
+| Moment | RAM used | Swap used | Memory stall (`full avg10`) |
+|---|---|---|---|
+| idle host | 2 GB | 0 | ~0% |
+| `soong_build` analysing the tree | **29.4 of 32 GB** | **14.8 of 32 GB** | **25.7%** |
+
+`soong_build` peaked at **26 GB RSS** after 26 minutes of CPU, the machine went to
+**2.6 GB available**, and a quarter of all time was lost to memory stalls. The run
+was stopped deliberately rather than letting the OOM killer choose a victim on a
+machine that also runs unrelated services. The host recovered to 30 GB available
+and 0.02% stall within a minute.
+
+**Why a smaller target does not help.** `soong_build` parses and analyses the
+**whole tree** before any target is selected, so building one module costs the same
+memory as building everything. There is no `-j` to lower and no module to pick that
+avoids it. That is the difference between this and a kernel build, which scales with
+`-j` and fits comfortably.
+
+**What did work, and is worth keeping:**
+
+| Step | Result |
+|---|---|
+| `repo sync -c -j4 --depth=1 --no-tags --partial-clone --clone-filter=blob:limit=10M` | **success**, 164 GB tree, 138 GB free |
+| `source build/envsetup.sh` | ok |
+| `lunch aosp_arm64-trunk_staging-userdebug` | ok — note `release_config_map.mk` is an empty file in this branch, so a release name must be given explicitly |
+| `m nothing` → Soong compiled itself | reached 742/743 targets |
+| `soong_build` graph generation | **not viable at 32 GB** |
+
+**Conclusion.** Phase 5 cannot proceed on this host as configured. The blocker is
+memory during a single-threaded analysis step, not disk, not CPU count, and not
+anything a build flag can change. The honest options are a host with more RAM, or
+building elsewhere — both outside what this project has.
