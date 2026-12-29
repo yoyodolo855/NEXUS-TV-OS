@@ -101,6 +101,27 @@ It only reads files; it never writes, mounts or opens a device node.
 **Not yet exercised on the unit** — it was built and tested on the host only. The
 first run on hardware is still owed.
 
+
+## Fifth file: the same kernel at the stock header addresses
+
+`handoff/layout-stockaddr.img` is the diagnostic image rebuilt with the **same
+header addresses the stock recovery declares** - kernel `0x10008000`, ramdisk
+`0x11000000`, second `0x10f00000`. The original `layout.img` declares them at
+`0xa00000`/`0xa200000`, and `0xa00000` is where U-Boot itself is loaded.
+
+| | |
+|---|---|
+| SHA-256 | `d59fe569152cf32029f0c50ddcfd895dcd12b1ea38c015255894dd377df47c43` |
+| Size | 36,413,440 bytes |
+
+Why it exists: the unit's own recovery image boots from the `recovery` partition,
+and this artifact does not. The components are identical apart from these declared
+addresses, so if this one boots the header fields are being consulted - and the
+`0xa00000` kernel address was the fault.
+
+Write it exactly like `layout.img`: `recovery` row, address `0x0002E800`, tick only
+that row.
+
 ## Verify after downloading
 
 ```sh
