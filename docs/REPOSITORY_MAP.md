@@ -226,7 +226,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | Directory | Contents |
 |---|---|
 | `docs/README.md` | Index with the evidence-class legend |
-| `docs/architecture/` | Architecture overview, feasibility, ADR-001…ADR-008 |
+| `docs/architecture/` | Architecture overview, feasibility, ADR-001…ADR-009 (ADR-009 proposed)
 | `docs/hardware/` | Inventory, confidence, gap analysis, boot chain, partitions, DT analysis/notes, drivers, stock ROM, intake packet, inventory reports, HOW_TO_RUN_INVENTORY.md |
 | `docs/kernel/` | Kernel evaluation, build ledger |
 | `docs/android/` | Kernel base, platform bringup, product profile, GMS policy |

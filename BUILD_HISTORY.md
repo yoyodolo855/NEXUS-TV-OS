@@ -1206,3 +1206,20 @@ reproducibility remains unverified.
   hash. This is the third time in this project that a local edit after a remote
   verification has slipped past a gate; the general lesson is that the gate command,
   not the tool, is what has to be run last.
+
+## 2026-12-29 a proposed decision record, and a number I took that was already used
+
+- **Why a record at all.** Phase 5's blocker is now measured, and it invalidates an
+  assumption in ADR-001. The project's own rule is that direction changes are
+  decided in an ADR rather than by drift, so ADR-009 sets out the measurement, four
+  options (larger host, reduced tree, lean Linux, kernel-only over stock Android),
+  their consequences, and a recommendation — **without selecting one**. ADR-001
+  stays in force; Phase 5 stays reported as blocked.
+- **A mistake worth recording: I created a second ADR-006.** The repository map said
+  ADRs run to 008, which should have told me the number was taken, and
+  `ADR-006-release-signing.md` already existed. The file was renamed to ADR-009 and
+  the map line corrected. Nothing was overwritten, because the filename I chose was
+  new — a collision that would have been silent if I had reused the exact name.
+- **The general lesson**, in the same family as the stale `.config` and the formatted
+  files: check the index before allocating an identifier. A number is a claim about
+  what already exists.
