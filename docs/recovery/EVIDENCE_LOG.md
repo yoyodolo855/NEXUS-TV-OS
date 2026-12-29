@@ -852,3 +852,38 @@ while present in stock. Neither should hang early boot on its own, but their
 absence means our tree has never been exercised on this silicon, and inspection
 alone cannot clear it. The empirical test — boot our kernel with our tree, and if
 that fails with the stock tree — remains the only way to settle it.
+
+## 2026-12-29 — `earlycon` cannot be disabled by configuration
+
+Class: **CONFIRMED** from the kernel's own Kconfig and the resolved config.
+
+Hypothesis under test: the loader always adds
+`earlycon=uart8250,mmio32,0xfe660000` to the command line, and on this board that
+UART is owned by the FIQ debugger. Early console output colliding with a FIQ-driven
+UART is a plausible way to hang before userspace, which is exactly the symptom.
+
+A build was started with a fragment containing
+`# CONFIG_SERIAL_EARLYCON is not set`. The resolved config still read
+`CONFIG_SERIAL_EARLYCON=y`.
+
+**Why.** `drivers/tty/serial/Kconfig` declares it as a *hidden* bool:
+
+```
+config SERIAL_EARLYCON
+	bool
+	depends on SERIAL_CORE
+```
+
+It has no prompt, so it cannot be set directly, and it is **selected** by three
+drivers in the same file (lines 213, 269, 506), including `SERIAL_8250_CONSOLE` —
+which the diagnostic profile requires, and which the early console depends on.
+A `select` cannot be overridden by a fragment.
+
+The build was stopped at that point: with the symbol still `y` it would have
+produced a kernel identical to the shipped one, and ~40 minutes of compiler time to
+prove that is not worth spending.
+
+**Consequence.** The hypothesis cannot be tested by configuration. It needs either
+a source change that makes the early-console setup a no-op, or a loader-side change,
+and neither is warranted before the partition-boot result is known — the current
+suspicion that the kernel hangs may simply be a write that never landed.
