@@ -74,6 +74,33 @@ last 64 KiB and trimming would leave the partition subtly different from the bac
 
 Nothing here touches `boot`, `uboot`, `trust`, `vbmeta` or `dtbo`.
 
+
+## Fourth file: the diagnostics reporter (aarch64, static)
+
+`handoff/nexus-diag-arm64` is `tools/nexus-diag` cross-built for the unit. It prints
+the facts a boot decision turns on in one pass — kernel release, the command line
+the loader actually passed, the DRAM map with its holes, SoC identity, thermal,
+pstore presence and the partition count.
+
+| | |
+|---|---|
+| SHA-256 | `72319b1cc719aba671405d4fe35cd648397d9a1884d3b5cdebaebd50843912fb` |
+| Size | 2,813,080 bytes |
+| Format | ELF aarch64, statically linked, no interpreter |
+
+Run it on the box after Android is back:
+
+```sh
+adb push handoff/nexus-diag-arm64 /data/local/tmp/nexus-diag
+adb shell chmod 755 /data/local/tmp/nexus-diag
+adb shell /data/local/tmp/nexus-diag
+```
+
+It only reads files; it never writes, mounts or opens a device node.
+
+**Not yet exercised on the unit** — it was built and tested on the host only. The
+first run on hardware is still owed.
+
 ## Verify after downloading
 
 ```sh
