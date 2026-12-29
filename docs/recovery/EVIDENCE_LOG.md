@@ -922,3 +922,39 @@ describes something else. The names now used were read out of the map.
 NEXUS kernel's hardening fragment; a diagnostic image whose only job is to boot and
 report does not carry them, and the check prints them as `n/a` so their absence is
 not read as a regression.
+
+## 2026-12-29 — the loader honours `adb reboot recovery`, and the boot ends in a power-off
+
+Class: **CONFIRMED** for every observation below.
+
+### Two different ways of arming recovery, two different outcomes
+
+| Method | What the box did |
+|---|---|
+| A hand-built `misc` image with `boot-recovery` at **offset 16384** | **ignored** — powered straight into Android, no recovery attempt |
+| `adb reboot recovery` (what Android's own init writes) | **honoured** — `ro.boot.bootreason` afterwards reads **`recovery`** |
+
+So the loader reads a recovery command, but **not** at offset 16384. The offset was
+chosen because the unit's own backup has the string there; that copy came from an
+earlier restore test and is evidently not the field this boot chain consults. Any
+future arming must use the Android-side write, or the true offset has to be found.
+
+### What the honoured boot did
+
+- The box went **off**, not into a boot loop.
+- `/sys/fs/pstore/` afterwards: **empty** (`total 0`), read through the `shell` user
+  which is in group `log`.
+- Android then booted normally, reporting `ro.boot.bootreason = recovery` — the
+  record of the attempted recovery boot that did not complete.
+
+**No pstore and no warm reset.** A kernel that panics with `panic=5
+reboot=panic_warm` resets and leaves a record; this box powered down instead. So
+either the diagnostic kernel never took control, or it failed in a way that reaches
+the PMIC rather than `panic()`.
+
+### The open question that decides the next step
+
+Whether the `recovery` partition actually contains the artifact. The write reported
+success in RKDevTool but its byte count was never recorded, and this is now the
+single fact that separates "our kernel does not start" from "the loader was handed a
+damaged image". It must be read back, not assumed.
