@@ -208,6 +208,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `tests/device/` | 1 file, 8 tests | Identity baseline capture and comparison against a fake adb (properties, kernel, partitions, BCB) |
 | `tests/security/` | 2 files, 12 tests | Read-only audit of scripts; and the unit-identifier guard, which takes its pattern from `run_static_checks.sh` and asserts both the forms that must match (kernel parameter, `ro.serialno` output, `serialno` table row, `fastboot`/`adb -s`) and the text that must not (usage placeholders, variables, RFC 5737 addresses, model names) |
 | `tests/signing/` | 3 files, 4+ tests | Artifact guard (takes the compiled binary as the only argument and skips under `discover`; CI runs it directly), detached signing, Wi-Fi module signing |
+| `scripts/build/aosp-sync-guard.sh` | Runs `repo sync` under a free-space floor so a shared host cannot be filled; exit 3 when the floor stops it |
 | `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, unit-identifier and private-address scan, no tracked binaries |
 
 ## `docs/` — 81 files

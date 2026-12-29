@@ -1117,3 +1117,26 @@ reproducibility remains unverified.
 - **This is an attempt below the official floor** — 32 GB against 64, 4 cores
   against 16+, 301 GB against 400 — and it is recorded that way. It is not a
   Phase 5 pass until a build completes and boots, and the run may simply fail.
+
+## 2026-12-29 the disk filled, and the guard that should have prevented it
+
+- **What happened.** A `repo sync` for `android-17.0.0_r2` was launched with
+  `nohup … &` and filled the shared filesystem to **100%**, reaching 301 GB in the
+  checkout. The kernel logged **23** "no space left" events and even status
+  commands began timing out under the load. Services were checked afterwards:
+  `postgresql` and `qemu-guest-agent` both active, and the checkout was removed,
+  restoring 301 GB free.
+- **The failure was mine and it was not the disk.** I had already written the rule
+  "stop below 60 GB free" and then relied on my own observation to enforce it,
+  while the machine was too loaded for those observations to complete. A safety
+  rule enforced by someone watching is not a safety rule.
+- **The fix is a guard, not more care.** `scripts/build/aosp-sync-guard.sh` runs
+  the sync in the same process tree as a watchdog that kills it when free space
+  crosses a floor. Tested on its refusal paths: not a repo checkout (2), non-integer
+  floor (2), missing launcher (2), floor above available space (3), floor below (0).
+  Nothing else was deleted to make room.
+- **What the number means, stated carefully.** 301 GB was consumed, but that
+  included waste from two interrupted runs and a `--force-sync` retry, so it is an
+  upper bound on this attempt rather than a measured requirement. The honest
+  statement is that the source alone exceeded what this host had, and that a build
+  output directory would need more again.
