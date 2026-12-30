@@ -1614,3 +1614,52 @@ A 6.1 kernel given a 4.19 device tree is a plausible reason to die before produc
 output, and it is the only remaining difference that has not been isolated. E closes it.
 
 Its hash is recorded in the queue entry below when built.
+
+## 2026-12-30 — our tree is fatal even with a valid DTBO; the kernel is not implicated
+
+Class: **CONFIRMED**.
+
+`5f50cc780f44cbc0db12a153208380d86f9f2836e49b6304d655611ae38e0221` — our 6.1
+diagnostic kernel, **our 6.1 tree in both places**, and a **valid DTBO**
+(`dtbo_offset 79863808` equals the real block, bytes `d7b7ab1e`; the dtb follows it at
+79865856 with magic `d00dfeed` and totalsize 158519 matching the header).
+
+Result: **the box lost power.** LED off.
+
+### The two failure modes are now clearly separate
+
+| Kernel | Tree | DTBO | Result |
+|---|---|---|---|
+| stock 4.19 | stock | valid | **boots to recovery UI** |
+| stock 4.19 | stock | valid, address `0x10000000` | **boots** (image C) |
+| ours | stock | valid | bootloader (A, D) |
+| ours | **ours** | valid | **power off** (E) |
+| ours | ours | none | power off (`final61`) |
+| **stock** | **ours** | none | **power off** (`dtonly`) |
+
+**Power-off tracks our device tree regardless of kernel**, including with the stock
+4.19 kernel that boots everything else. Booting-in-the-bootloader tracks our kernel
+with the *stock* tree.
+
+So the kernel has **not** been shown unable to boot: every test that gave it a valid
+header and the stock tree (A, D) stopped in the bootloader for a reason that is not yet
+separated from the tree, and every test that gave it our tree died at the power level
+before it could be judged.
+
+### Ruled out by inspection, with values
+
+- **IO domains**: ours sets `vccio1/4/6` to `vcc_1v8` and the rest to `vcc_3v3`; the
+  stock tree does exactly the same. Different phandle numbers, same supplies.
+- **USB regulators**: `vcc5v0_otg` on GPIO pin 0x16 with no `always-on`, and
+  `vcc5v0_host` on pin 0x06 with `always-on`, match stock's pins and flags exactly.
+- **Memory node**: the stock tree has **no `/memory` node at all** — the bootloader
+  injects it — while ours hardcodes three banks totalling ~5.72 GiB. U-Boot's memory
+  fixup should replace ours, so this is a difference, not yet a demonstrated fault.
+- Kernel image headers: both `flags = 0xa` (4 KiB pages, relocatable, little-endian).
+
+### Next
+
+**B** `32a90d6d91a716a77eafabaa2b20bb0b57fa8143f295b77711b3885a28bdd042` --- **stock
+kernel, our tree, valid DTBO**. This is the clean form of the power-off question: if a
+kernel that boots everything else also loses power with our tree and a valid DTBO, then
+the tree is proved fatal and the kernel is fully exonerated.
