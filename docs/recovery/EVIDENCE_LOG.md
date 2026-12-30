@@ -1489,3 +1489,54 @@ stock dump. That is a single explanation for every failure in the log.
 
 A runs first: if it boots, the DTBO offset defect was the whole failure and the kernel
 was never the problem.
+
+## 2026-12-30 — a valid DTBO is not sufficient: our 6.1 kernel still does not start
+
+Class: **CONFIRMED**.
+
+`058f800368cbfea3ce52fa063e70c7c78b4e7da8ad56d8a258933d19f8817b0f` — our 6.1
+diagnostic kernel, **stock 4.19 tree in both places**, stock recovery ramdisk, and a
+**DTBO with a correct offset** (`dtbo_offset` 79814656 equals the real position, bytes
+there `d7b7ab1e`). This is the first artifact in the project with our kernel and a
+well-formed header.
+
+Result: **the box stayed in the bootloader.** Off-network for 210 s, then the owner
+powered it on after clearing `misc`.
+
+So the DTBO defect was real — it invalidated every earlier artifact — but fixing it does
+not make our kernel boot. Two independent defects, not one.
+
+### The three-variable problem that remains
+
+Compared with the stock recovery image that boots, this artifact differs in **three**
+ways:
+
+1. the kernel binary (ours, 35,823,624 bytes, versus stock 31,318,024)
+2. `kernel_addr` `0x10000000` versus `0x10008000`
+3. `kernel_size` (a consequence of 1)
+
+The address was chosen because our kernel declares `text_offset = 0` and an arm64 Image
+with a zero offset must be placed at a 2 MiB boundary. That reasoning is sound for the
+architecture. It is **not** evidence that this bootloader accepts it.
+
+`eacf362de561a464c667b8d570669fcb2ec6b199cbd0d6eb4f523621445f3985` (image C) tests
+exactly one of those: the **stock kernel** with only the address moved to
+`0x10000000`. Device tree, DTBO and ramdisk stay stock and valid.
+
+- C boots -> the address is acceptable, and the fault lies in the kernel itself
+- C stays in the bootloader -> this loader will not start a kernel at `0x10000000`, and
+  every artifact the project has flashed was placed at an address it refuses
+
+### pstore was checked and is empty
+
+The stock tree provides a ramoops region at `0x110000` and our kernel has
+`PSTORE_RAM`, `PSTORE_CONSOLE` and `ramoops_probe`, so a crash should leave a log there.
+After booting Android, `/sys/fs/pstore` contained **no entries**. Either the kernel never
+executed, or U-Boot's DRAM initialisation discarded the region. No conclusion is drawn
+from an empty result, and the RAM was lost when the unit was power-cycled to clear `misc`.
+
+### Correcting the record
+
+The previous entry said the DTBO was "a single explanation for every failure in the log".
+That was overstated. It explains why every earlier artifact was malformed, and it was
+necessary to fix, but it is **not sufficient**: A has a valid DTBO and still fails.
