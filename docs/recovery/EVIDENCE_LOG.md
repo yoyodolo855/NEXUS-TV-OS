@@ -1437,3 +1437,55 @@ SHA-256 **on the box**, `dd`, then re-read the partition and verify again. 100 M
 about 20 seconds, with the hash matched at both ends before anything was triggered. This
 replaces Loader mode plus RKDevTool for image writes; a power-off still needs a physical
 power-on, because a dead box cannot be reached.
+
+## 2026-12-30 — the DTBO is required, and the previous entry was premature
+
+Class: **CONFIRMED**, and it **supersedes** the attribution in the entry above.
+
+The owner supplied an observation that had been missing all session: **the X88 Pro 20
+screen that stays put is the bootloader, not a hung kernel.** It is the same screen the
+unit shows after `adb reboot bootloader`. A booted image shows the recovery UI instead,
+and a powered-off unit shows a dead LED.
+
+With that reading, the control result is unambiguous:
+
+| Image | Kernel | Tree | DTBO | Result |
+|---|---|---|---|---|
+| `recovery-stock` | stock | stock | **present, valid** | **recovery UI** |
+| `ctrl-nodtbo` | stock | stock | **removed** | **bootloader — did not boot** |
+| `dtonly` | stock | **ours** | removed | power off |
+| `final61` | ours | ours | removed | power off |
+
+So **removing the DTBO prevents booting, even with an entirely stock image.** The DTBO
+is not optional on this unit, contrary to what the stock `boot` image suggested — that
+image boots from a different partition under a different loader path, so its
+`dtbo_size = 0` was never evidence about the recovery path.
+
+**Therefore the previous entry's conclusion — "the stock kernel dies with our device
+tree too" — is withdrawn.** That test removed the DTBO as well as replacing the tree,
+and the DTBO alone is sufficient to stop the boot. Our device tree has not been shown to
+be at fault at all.
+
+### What this means for every earlier attempt
+
+Every artifact flashed before today carried a **broken** DTBO, in one of two ways:
+
+- `ourkernel-recovery`, `bisect-defconfig`, `ourkernel-aligned`, `ourdtb-recovery`:
+  `dtbo_size = 623` but the offset was **stale** and pointed into zero padding, because
+  the packer copied the field instead of recomputing it;
+- `final61`, `dtonly`, `ctrl-nodtbo`: **no DTBO at all**.
+
+The only image that ever booted is the only one whose DTBO was valid — the untouched
+stock dump. That is a single explanation for every failure in the log.
+
+### Tests now queued
+
+- **A** `058f800368cbfea3ce52fa063e70c7c78b4e7da8ad56d8a258933d19f8817b0f` --- our 6.1
+  diagnostic kernel, stock tree, **DTBO present and valid** (`dtbo_offset` equals the
+  real position, bytes there `d7b7ab1e`). This is the first artifact in the project that
+  pairs our kernel with a well-formed header.
+- **B** `32a90d6d91a716a77eafabaa2b20bb0b57fa8143f295b77711b3885a28bdd042` --- stock
+  kernel, our tree, DTBO present and valid. Isolates the tree with the confound removed.
+
+A runs first: if it boots, the DTBO offset defect was the whole failure and the kernel
+was never the problem.
