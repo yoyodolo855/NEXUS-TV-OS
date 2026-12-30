@@ -1367,3 +1367,26 @@ reproducibility remains unverified.
 - **10 tests**, including a right-magic-but-tiny image (the shape of a step that
   wrote nothing) and an unrecognised one. The tool prints "identified, not booted",
   because booting is a different measurement.
+
+## 2026-12-30 a trim fragment, and a policy check that corrected it
+
+- **The observation driving it.** Every kernel that boots on this unit is under 32 MiB
+  (0x02000000): the stock 4.19 is 29.9 MiB. Every 6.1 kernel that fails is 2-3 MiB
+  over it — 34.2 and 35.1 MiB. A loader size ceiling is still NOT TESTED, but the
+  diagnostic image carrying dead weight is a fact regardless.
+- **The measurements that suggested the trim.** Largest built-in objects in the
+  untrimmed diagnostic kernel: `net/wireless/nl80211.o` 3.2 MB and `trace.o` 3.1 MB,
+  `fs/ext4/super.o` 2.7 MB, `drivers/net/usb/r8152.o` 2.4 MB, `net/mac80211/trace.o`
+  2.2 MB, `fs/f2fs/super.o` 2.0 MB, `drivers/ufs/core/ufshcd.o` 1.8 MB. The diagnostic
+  kernel has no block devices and its USB port was measured running in host mode, so
+  the filesystem and ethernet objects are unusable by construction.
+- **My first draft was rejected by the project's own guard, correctly.** It disabled
+  `CFG80211`/`MAC80211`/`WLAN` to save the largest 6 MB, and
+  `check-x88-config.py --diagnostic` failed with "fragment asks y, got missing" —
+  because `nexus_x88pro.config` requires the wireless stack for the NEXUS kernel. The
+  policy was right and the draft was wrong. The fragment now keeps wireless and trims
+  only ext4, f2fs, UFS and USB ethernet: 8.9 MB of objects against the 2.3 MB the
+  Image needs to shed.
+- **Verified after the correction:** trims applied, `CFG80211`/`MAC80211` still `y`,
+  `FIQ_DEBUGGER` and `PSTORE_CONSOLE` still `y`, and the diagnostic policy check
+  returns **rc=0**.
