@@ -129,6 +129,57 @@ class DtboOffset(unittest.TestCase):
                               h.recovery_dtbo_offset + 4], DTBO[:4])
 
 
+class DeviceTreeSections(unittest.TestCase):
+    """The tree can live in `second` and in the v2 dtb block, and they must agree.
+
+    On the unit both places held the same stock 4.19 tree, so an experiment that
+    replaced only `second` could not prove which one the loader reads. ``--dtb``
+    replaces the v2 block; ``--no-dtbo`` drops the overlay entirely, matching the
+    stock `boot` image, which carries none.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.base = self.dir / 'base.img'
+        self.base.write_bytes(make_image(dtbo=DTBO))
+
+    def test_roundtrip_with_a_dtbo_is_still_byte_identical(self):
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--verify-roundtrip']), 0)
+        self.assertEqual(out.read_bytes(), self.base.read_bytes())
+
+    def test_replacing_the_dtb_updates_the_size_and_the_bytes(self):
+        new_dtb = b'\xd0\x0d\xfe\xed' + b'N' * 5000
+        f = self.dir / 'dtb.bin'
+        f.write_bytes(new_dtb)
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--dtb', str(f)]), 0)
+        data = out.read_bytes()
+        h, _, _, _, _ = repack.split(data)
+        self.assertEqual(h.dtb_size, len(new_dtb), 'dtb_size must follow the new tree')
+        self.assertEqual(h.recovery_dtbo_offset,
+                         PAGE + pad(len(b'KERNEL' * 200)) + pad(len(b'RAMDISK' * 150))
+                         + pad(len(b'SECOND' * 100)))
+        start = h.recovery_dtbo_offset + pad(len(DTBO))
+        self.assertEqual(data[start:start + len(new_dtb)], new_dtb,
+                         'the new tree must be where the header now points')
+
+    def test_dropping_the_dtbo_zeroes_the_field_and_removes_the_block(self):
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out), '--no-dtbo']), 0)
+        data = out.read_bytes()
+        h, _, _, _, _ = repack.split(data)
+        self.assertEqual(h.recovery_dtbo_size, 0)
+        self.assertEqual(h.recovery_dtbo_offset, 0,
+                         'a zero size must come with a zero offset')
+        self.assertNotIn(DTBO[:8], data, 'the overlay must not survive')
+        self.assertEqual(len(data), len(self.base.read_bytes()) - pad(len(DTBO)))
+
+
 class HeaderOffsets(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

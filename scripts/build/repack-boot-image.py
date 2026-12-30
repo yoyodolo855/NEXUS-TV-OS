@@ -18,12 +18,21 @@ what `--verify-roundtrip` checks.
 
 Usage:
   repack-boot-image.py BASE OUT [--kernel FILE] [--ramdisk FILE] [--second FILE]
+                                 [--dtb FILE] [--no-dtbo]
                                  [--kernel-addr ADDR] [--pad-to BYTES]
                                  [--verify-roundtrip]
 
 `--kernel-addr` exists because an arm64 kernel with `text_offset = 0` must be placed
 at a 2 MiB aligned address, while a 4.19 kernel with `text_offset = 2048` need not
 be. Overriding the address is how that requirement gets tested.
+
+`--dtb` and `--no-dtbo` exist because a v2 image can carry the device tree in two
+places: the `second` section (`resource.img`, which holds an entry named
+`rk-kernel.dtb` on this board) and the v2 `dtb` block addressed by `dtb_addr`. On
+this unit both hold the same 108,583-byte 4.19 tree, so a test that replaced only
+`second` left the v2 `dtb` pointing at the stock tree and could not tell which one
+the loader actually used. `--dtb` replaces the v2 block so both can be made ours,
+and `--no-dtbo` matches the stock `boot` image, which carries no dtbo at all.
 """
 import struct
 import sys
@@ -84,8 +93,28 @@ def split(data: bytes):
     return h, kernel, ramdisk, second, v2
 
 
-def build(h: Header, kernel, ramdisk, second, v2) -> bytes:
+def build(h: Header, kernel, ramdisk, second, v2, dtb=None,
+          drop_dtbo=False) -> bytes:
     page = h.page_size
+    # A v2 image may carry a recovery dtbo and a dtb after the third section.
+    # Separate them here so either can be replaced independently of the other.
+    if h.header_version >= 2:
+        dtbo_len = h.padded(h.recovery_dtbo_size)
+        dtb_len = h.padded(h.dtb_size)
+        dtbo_part = v2[:dtbo_len]
+        dtb_part = v2[dtbo_len:dtbo_len + dtb_len]
+        tail = v2[dtbo_len + dtb_len:]
+    else:
+        dtbo_part = dtb_part = b''
+        tail = v2
+
+    if drop_dtbo:
+        dtbo_part = b''
+    dtbo_size = 0 if (drop_dtbo or not dtbo_part) else h.recovery_dtbo_size
+    dtb_size = h.dtb_size if dtb is None else len(dtb)
+    if dtb is not None:
+        dtb_part = dtb
+
     # 1660 for a v2 header; the remainder of the first page is padding.
     header = bytearray(1660 if h.header_version >= 2 else 1632)
     header[0:8] = MAGIC
@@ -98,6 +127,8 @@ def build(h: Header, kernel, ramdisk, second, v2) -> bytes:
     header[64:1088] = h.cmdline
     header[1088:1096] = h.id
     header[1096:1600] = h.extra_cmdline
+    v2_offset = (page + h.padded(len(kernel)) + h.padded(len(ramdisk))
+                 + h.padded(len(second)))
     if h.header_version >= 1:
         # recovery_dtbo_offset is an ABSOLUTE file offset to the dtbo block, which
         # sits after the header page and the three padded sections. It must be
@@ -106,19 +137,17 @@ def build(h: Header, kernel, ramdisk, second, v2) -> bytes:
         # true for a round-trip and false for every real edit. A stale offset
         # hands the loader whatever happens to live at the stock position - with a
         # larger kernel that is zero padding, i.e. an empty dtbo.
-        v2_offset = (page + h.padded(len(kernel)) + h.padded(len(ramdisk))
-                     + h.padded(len(second)))
-        struct.pack_into('<IQI', header, 1632, h.recovery_dtbo_size,
-                         v2_offset if h.recovery_dtbo_size else 0, h.header_size)
+        struct.pack_into('<IQI', header, 1632, dtbo_size,
+                         v2_offset if dtbo_size else 0, h.header_size)
     if h.header_version >= 2:
-        struct.pack_into('<IQ', header, 1648, h.dtb_size, h.dtb_addr)
+        struct.pack_into('<IQ', header, 1648, dtb_size, h.dtb_addr)
 
     out = bytearray()
     out += bytes(header) + bytes(page - len(header))   # first page
-    for part in (kernel, ramdisk, second):
+    for part in (kernel, ramdisk, second, dtbo_part, dtb_part):
         out += part
         out += bytes(page - len(part) % page if len(part) % page else 0)
-    out += v2
+    out += tail
     return bytes(out)
 
 
@@ -127,10 +156,11 @@ def main(argv):
         sys.exit(__doc__)
     base_path, out_path = Path(argv[0]), Path(argv[1])
     args = argv[2:]
-    kernel = ramdisk = second = None
+    kernel = ramdisk = second = dtb = None
     kernel_addr = None
     pad_to = None
     verify = False
+    drop_dtbo = False
     i = 0
     while i < len(args):
         a = args[i]
@@ -140,12 +170,16 @@ def main(argv):
             ramdisk = Path(args[i + 1]).read_bytes(); i += 2
         elif a == '--second':
             second = Path(args[i + 1]).read_bytes(); i += 2
+        elif a == '--dtb':
+            dtb = Path(args[i + 1]).read_bytes(); i += 2
         elif a == '--kernel-addr':
             kernel_addr = int(args[i + 1], 0); i += 2
         elif a == '--pad-to':
             pad_to = int(args[i + 1]); i += 2
         elif a == '--verify-roundtrip':
             verify = True; i += 1
+        elif a == '--no-dtbo':
+            drop_dtbo = True; i += 1
         else:
             sys.exit(f'unexpected argument {a}')
 
@@ -163,7 +197,8 @@ def main(argv):
         h.kernel_addr = kernel_addr
     out = build(h, kernel if kernel is not None else k0,
                 ramdisk if ramdisk is not None else r0,
-                second if second is not None else s0, v2)
+                second if second is not None else s0, v2,
+                dtb=dtb, drop_dtbo=drop_dtbo)
     if pad_to is not None:
         if len(out) > pad_to:
             sys.exit(f'image is {len(out)} bytes, cannot fit in {pad_to}')

@@ -1306,3 +1306,83 @@ size hypothesis and every other remaining hypothesis were tested with this fault
 The controlled retest is `handoff/diag-dtbo-fixed.img`: the same 35,823,624-byte
 diagnostic kernel, the same stock ramdisk and DTB, the same aligned load address as
 `ourkernel-aligned.img` — differing in **one field**, the dtbo offset.
+
+## 2026-12-30 — the device tree is stored in two places, and only one was ever ours
+
+Class: **CONFIRMED**. This is the most consequential finding of the session.
+
+Comparing the stock `boot.img` (which boots Android) with `recovery-stock.img` showed
+that the normal boot image carries **no DTBO at all**:
+
+| | boot.img | recovery-stock.img |
+|---|---|---|
+| `dtbo_size` | **0** | 623 |
+| `dtb_size` | 108583 | 108583 |
+
+So the DTBO is optional and exists only in the recovery image. Everything we built
+inherited it from recovery, then was handed a stale offset — see the entry above.
+
+### The part that matters more
+
+A v2 image carries the device tree in **two** places: the `second` section, and the v2
+`dtb` block addressed by `dtb_addr`. On this unit:
+
+- `second` is a Rockchip resource image (`RSCE`), whose entry `rk-kernel.dtb` holds
+  **108,583 bytes**, SHA-1 `c5f1ea38…`
+- the v2 `dtb` block holds **the identical 108,583 bytes**, at `dtb_addr 0x11f00000`
+
+Byte-identical. One tree, stored twice.
+
+The consequence had never been considered: `ourdtb-recovery.img` replaced `second`
+with our 6.1 tree, **but the v2 `dtb` field still pointed at the stock 108,583-byte
+4.19 tree**. If the loader reads that field, our 6.1 device tree was never loaded, and
+the earlier conclusion that "the device tree is exonerated" is **unsound** — the tree
+was never ours to exonerate.
+
+This is consistent with every prior observation: a 6.1 kernel booting on a 4.19 device
+tree hangs before console output, on both the diagnostic and the plain defconfig
+kernels, at any address, with any ramdisk.
+
+### Resource-image format, read from the stock file
+
+| offset | content |
+|---|---|
+| 0x000 | `RSCE` + version/header, 512 bytes |
+| 0x200 | `ENTR` + name, SHA-1 at +224, one 512-byte block per entry |
+| 0x800 | data blocks, 512-byte aligned, in table order |
+
+Verified: `sha1(raw FDT)` equals the declared hash for both the stock entry
+(`c5f1ea38…`) and ours (`0e3eaf7b…`), so our resource builder was already correct. The
+two stock logos are the same file, which is why their hashes match.
+
+### The artifact this makes possible
+
+`handoff/final61-recovery.img`: our 6.1 kernel, our 6.1 tree in **both** places, no
+DTBO, stock recovery ramdisk, stock addresses except the kernel's.
+
+| | |
+|---|---|
+| kernel | our diagnostic Image, 35,823,624 bytes at `0x10000000` |
+| second | rebuilt resource, 5,691,392 bytes: our 158,519-byte tree + stock logos, all hashes valid |
+| v2 dtb | the same 158,519-byte tree, `dtb_size` 158519 |
+| dtbo | none, matching stock `boot.img` |
+| SHA-256 | `b9f73996c19194f80f49f5403889ff3ccc3ccd980f7e10caf263471e8f570947` |
+
+Verified before shipping: same tree in both places; second's resource hash valid;
+`dtb_size` equals the FDT's own totalsize; `dtbo_size` and `dtbo_offset` both zero.
+
+### What the result will mean
+
+- **Boots** → the device tree was the fault, and it was never tested before now.
+- **Hangs** → the tree is genuinely exonerated this time, because it cannot be
+  bypassed, and the remaining candidates are the toolchain, the loader's expectations,
+  or something in the kernel that no device tree would fix.
+
+### Two results that must not be over-read
+
+- `smallkernel-recovery.img` (17.8 MB) also hung, but it was built **before** the dtbo
+  fix and carried the same stale offset, and its `second` was the **stock 4.19 tree**.
+  It therefore says nothing about a 32 MiB ceiling, which remains **NOT TESTED**.
+- `recovery-stock.img` booting to the recovery UI, and Android booting afterwards, is
+  the control confirming the write path, the partition and the loader are all sound.
+  Nothing about our kernel changes that.
