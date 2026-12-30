@@ -251,6 +251,41 @@ whether the box behaves **differently from the hang**: a panic, a reset, or any
 change means the kernel was executed and size was the blocker. Exactly the same
 motionless logo, again, means size is not the answer.
 
+
+## Eleventh file: our kernel with our device tree in BOTH places
+
+`handoff/final61-recovery.img`
+
+| | |
+|---|---|
+| SHA-256 | `b9f73996c19194f80f49f5403889ff3ccc3ccd980f7e10caf263471e8f570947` |
+| Size | 100,663,296 bytes |
+
+**Why this one is different.** A v2 boot image stores the device tree in two places:
+the `second` section (a Rockchip resource image, entry `rk-kernel.dtb`) and the v2
+`dtb` block at `dtb_addr`. On this unit both held the **identical 108,583-byte 4.19
+tree**. So `ourdtb-recovery.img`, which replaced only `second`, left the v2 `dtb`
+field pointing at the stock tree - and if the loader reads that field, our 6.1 tree
+was never loaded at all.
+
+This image puts our 158,519-byte 6.1 tree in **both** places, so it cannot be
+bypassed, and drops the DTBO entirely (the stock `boot` image carries none either).
+
+| component | value |
+|---|---|
+| kernel | our diagnostic Image, 35,823,624 bytes at `0x10000000` |
+| second | rebuilt resource, 5,691,392 bytes: our tree + the stock logos, all SHA-1s valid |
+| v2 dtb | the same 158,519-byte tree, `dtb_size` 158519 |
+| dtbo | none (`dtbo_size` 0, `dtbo_offset` 0) |
+| ramdisk | stock Android recovery, unchanged |
+| addresses | stock except the kernel's |
+
+Verified before shipping: same tree in both places, resource hash valid, `dtb_size`
+equals the FDT's own totalsize.
+
+**How to read the result.** A boot means the device tree was the fault. A hang means
+it is genuinely exonerated this time, because it could not be bypassed.
+
 ## Verify after downloading
 
 ```sh
