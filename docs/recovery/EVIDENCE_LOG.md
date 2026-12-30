@@ -1210,3 +1210,41 @@ and had never been built:** a 6.1 kernel with a **6.1 device tree** at a **safe 
 address**, with the stock ramdisk. Every previous attempt changed the tree and the
 address together, or the ramdisk and the tree together, which is why three failures
 produced two different symptoms and no conclusion.
+
+## 2026-12-30 — the device tree is exonerated too, and a size boundary appears
+
+Class: **CONFIRMED** for the sizes and the outcomes; **NOT TESTED** for the size limit.
+
+A 6.1 kernel with a **6.1 device tree** at an aligned address
+(`ourdtb-recovery.img`) hangs on the boot logo exactly as the two stock-tree
+artifacts did. Combined with the bisection, the eliminated list is now:
+
+- the write path (stock recovery boots from the same partition, same way)
+- the header addresses (stock values tried)
+- the arm64 2 MiB alignment rule (aligned address tried)
+- **our device tree** (6.1 tree tried, hangs)
+- **our initramfs** (stock Android recovery ramdisk used throughout)
+- **the diagnostic configuration** (plain `rockchip_defconfig` hangs identically)
+
+**What is left is the kernel binary itself**, and the sizes are conspicuous:
+
+| Kernel | Bytes | MiB | Boots? |
+|---|---|---|---|
+| stock 4.19 | 31,318,024 | **29.9** | yes |
+| our diagnostic 6.1 | 35,823,624 | 34.2 | no |
+| our defconfig 6.1 | 36,821,000 | 35.1 | no |
+| existing minimal 6.1 | **17,813,512** | **17.0** | untested |
+
+Every kernel that boots is under **32 MiB**; every kernel that fails is over it, by
+2–3 MiB. `0x02000000` is exactly 32 MiB, and this loader has a documented 2 MiB
+rounding step in its placement logic, so a ceiling is plausible and has never been
+ruled out.
+
+**The test is `smallkernel-recovery.img`**, and its pass condition is deliberately not
+"shows recovery". That kernel is minimal and cannot run the Android userspace. What
+this measures is whether the box does **anything other than sit motionless** — a
+panic, a reset, a change of screen. Any of those means the kernel executed and size
+was the blocker. An identical motionless logo means size is not the answer.
+
+Recording the pass condition in advance, because "nothing happened" is exactly the
+observation that has been over-interpreted before.
