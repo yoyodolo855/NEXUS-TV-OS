@@ -1767,3 +1767,49 @@ dtb follows it at magic `d00dfeed` with totalsize 162163 equal to the header's
 
 F runs first: the board's own kernel with the board's own tree is the first image in this
 project built entirely from the manufacturer's own descriptions.
+
+## 2026-12-30 — the retail box is NOT the Rockchip demo board: IO voltages differ
+
+Class: **CONFIRMED**, and it is the most specific hardware finding of the session.
+
+Image F (Rockchip's own 6.1 kernel with Rockchip's own `rk3566-box-demo-v10` tree,
+`c18c29bc…`) **powered off the box.**
+
+The cause is visible by comparing the IO voltage domains, resolving each supply phandle
+to the regulator it points at:
+
+| Domain | **Stock 4.19 — this exact box** | Rockchip 6.1 box-demo |
+|---|---|---|
+| `pmuio1`, `pmuio2` | `vcc_3v3` | `vcc_3v3` |
+| **`vccio1`, `vccio4`, `vccio6`** | **`vcc_1v8`** | **`vcc_3v3`** |
+| `vccio3`, `vccio5`, `vccio7` | `vcc_3v3` | `vcc_3v3` |
+
+The demo board runs those three domains at **3.3 V**; this retail box runs them at
+**1.8 V**. Loading the vendor tree therefore reprograms three rails to more than double
+their rated voltage. The box loses power instead of booting, and the same tree is
+capable of damaging the SoC — our own DTS header warned about exactly this case, and that
+warning was correct.
+
+So the retail X88 Pro 20 is **not** the demo board, despite reporting the same
+`compatible` string. Rockchip's firmware for this box must carry a modified tree — which
+is why the stock device tree, read from the running unit, differs from the vendor's
+shipped demo tree.
+
+### What this changes
+
+- **F is withdrawn and must not be run again in that form.** The unfixed vendor tree is
+  unsafe on this hardware.
+- Our hand-written tree was **right** about the voltages: it sets `vccio1/4/6` to
+  `vcc_1v8`, matching the stock 4.19 tree exactly. The part of that work that looked most
+  dangerous — deliberately diverging from Rockchip's reference — was the correct part.
+- The corrected image (G) patches the vendor tree's `vccio1/4/6` to `vcc_1v8` and changes
+  nothing else, so it pairs the vendor's kernel and structure with this board's actual
+  voltages.
+
+### Why this is worth the risk assessment
+
+Running F told us something no amount of static analysis had: the vendor demo tree is not
+this board's tree. That the box still boots normally afterwards was verified before
+drawing any conclusion. G is built from the same vendor tree with only the three supply
+phandles corrected, so its IO configuration matches the stock tree that this box already
+runs successfully.
