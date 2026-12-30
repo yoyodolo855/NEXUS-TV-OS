@@ -171,6 +171,30 @@ Three failures, three different causes:
 
 If it boots, the alignment rule was the fault and one field fixes the artifact.
 
+
+## Eighth file: a plain `rockchip_defconfig` kernel — the bisection
+
+`handoff/bisect-defconfig.img` is the stock recovery image with our **diagnostic**
+kernel replaced by a **plain `rockchip_defconfig` 6.1 kernel** (`6.1.172-nexus-defconfig`).
+Stock ramdisk, stock device tree, stock command line, aligned load address.
+
+| | |
+|---|---|
+| SHA-256 | `85b4241e02ce7d1083c148c6e9b6ac109d55d717b0d4d0e98bceb85834a32240` |
+| Size | 100,663,296 bytes |
+
+Why this is the next test and not another guess: every artifact-level variable has
+now been excluded — the write path (stock recovery boots), the header addresses, the
+2 MiB alignment rule, our device tree (stock DTB used), and our initramfs (stock
+Android recovery ramdisk used). What is left is the kernel and its configuration.
+
+| If this boots | If it does not |
+|---|---|
+| the **diagnostic configuration** is at fault, and it can be bisected | this tree and toolchain do not produce a kernel that runs on this board, and the kernel approach needs rethinking |
+
+It was built with `-j4`, `EXIT=0`, `Image` 36,821,000 bytes. Write it like the others:
+`recovery` row at `0x0002E800`, tick only that row.
+
 ## Verify after downloading
 
 ```sh
