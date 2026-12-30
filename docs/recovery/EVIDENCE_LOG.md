@@ -1582,8 +1582,7 @@ stock 4.19 tree, so its failure had two independent explanations. D has neither 
 Class: **CONFIRMED**.
 
 `4ba2d028f4fcd4cff465bdbc349128c86d9eafd02976dbc44df74c6199e72b06` — a
-**16,781,512-byte** kernel? No: **17,813,512 bytes (16.99 MiB)**, stock tree, valid
-DTBO, `0x10000000`.
+**17,813,512-byte (16.99 MiB) kernel**, stock tree, valid DTBO, `0x10000000`.
 
 Result: **the bootloader screen, unchanged.** No progress of any kind.
 
