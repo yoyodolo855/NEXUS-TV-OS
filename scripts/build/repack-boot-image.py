@@ -99,8 +99,17 @@ def build(h: Header, kernel, ramdisk, second, v2) -> bytes:
     header[1088:1096] = h.id
     header[1096:1600] = h.extra_cmdline
     if h.header_version >= 1:
+        # recovery_dtbo_offset is an ABSOLUTE file offset to the dtbo block, which
+        # sits after the header page and the three padded sections. It must be
+        # recomputed: copying it from the base image is only correct when the
+        # replacement parts are exactly the same size as the originals, which is
+        # true for a round-trip and false for every real edit. A stale offset
+        # hands the loader whatever happens to live at the stock position - with a
+        # larger kernel that is zero padding, i.e. an empty dtbo.
+        v2_offset = (page + h.padded(len(kernel)) + h.padded(len(ramdisk))
+                     + h.padded(len(second)))
         struct.pack_into('<IQI', header, 1632, h.recovery_dtbo_size,
-                         h.recovery_dtbo_offset, h.header_size)
+                         v2_offset if h.recovery_dtbo_size else 0, h.header_size)
     if h.header_version >= 2:
         struct.pack_into('<IQ', header, 1648, h.dtb_size, h.dtb_addr)
 

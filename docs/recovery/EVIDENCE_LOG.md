@@ -1248,3 +1248,61 @@ was the blocker. An identical motionless logo means size is not the answer.
 
 Recording the pass condition in advance, because "nothing happened" is exactly the
 observation that has been over-interpreted before.
+
+## 2026-12-30 — our packer has been writing a stale `recovery_dtbo_offset`
+
+Class: **CONFIRMED defect in project tooling**; the boot consequence is **NOT TESTED**.
+
+While looking for what is common to every failing artifact, I compared boot-image header
+fields between the stock image (which boots) and ours. The field
+`recovery_dtbo_offset` at header offset 1636 is an **absolute file offset** to the
+recovery DTBO block, which sits after the header page and the three padded sections.
+`repack-boot-image.py` copied that field from the base image without recomputing it.
+
+It is correct only when every section keeps its original size. That holds for a
+round-trip, which is exactly how the tool was validated — and it fails for every real
+edit, because a 6.1 kernel is 3–5 MB larger than the stock 4.19 one.
+
+Measured, for the artifacts that were actually flashed:
+
+| Image | `dtbo_offset` said | DTBO really at | Delta | What sits at the stated offset |
+|---|---|---|---|---|
+| stock 4.19 (boots) | 75309056 | 75309056 | 0 | the real DTBO, `d7b7ab1e…` |
+| `bisect-defconfig` | 75309056 | 80812032 | +5502976 | **zeros** |
+| `ourkernel-aligned` | 75309056 | 79814656 | +4505600 | **zeros** |
+| `ourdtb-recovery` | 75309056 | 75329536 | +20480 | ramdisk bytes, `2d637331…` |
+
+So the loader was told the DTBO lives at the stock position, and by then that position
+was **zero padding**. Every failing artifact named an empty or wrong DTBO.
+
+**Why ten attempts never caught it.** The tool's own round-trip check is the natural
+way to validate a repacker, and it passed — because a round-trip does not move
+anything, so a copied offset is still correct. The one thing a round-trip cannot test
+is the one thing the tool is for: replacing a part with a different-sized one.
+
+### The fix, and how it was verified
+
+`build()` now computes the offset from the parts it is about to write. Verified three
+ways, on the real stock image:
+
+1. round-trip through the fixed tool is still **byte-identical** (75,423,744 bytes);
+2. re-specifying the stock kernel, ramdisk and second explicitly and padding to the
+   partition size reproduces the stock file **exactly** (`9304fc42…` both times);
+3. with the diagnostic kernel, `dtbo_offset` **equals** the real position and the bytes
+   there are `d7b7ab1e` — the DTBO magic, not zeros.
+
+Three regression tests were added. They fail against the old code: the fixture in the
+existing tests built images with `dtbo_size = 0`, so the offset field was zero and a
+copied zero was never contradicted. That is the shape of the blind spot — the test data
+could not express the bug.
+
+### What this means for the earlier results
+
+This does not by itself prove the DTBO was the cause of the hangs; it proves the header
+we sent was inconsistent with the file, which is indefensible either way. It does mean
+**every prior "our kernel hangs" result was obtained with a malformed header**, so the
+size hypothesis and every other remaining hypothesis were tested with this fault present.
+
+The controlled retest is `handoff/diag-dtbo-fixed.img`: the same 35,823,624-byte
+diagnostic kernel, the same stock ramdisk and DTB, the same aligned load address as
+`ourkernel-aligned.img` — differing in **one field**, the dtbo offset.

@@ -30,9 +30,19 @@ def pad(n):
     return (n + PAGE - 1) // PAGE * PAGE
 
 
+DTBO = b'\x1e\xab\xb7\xd7' + b'DTBO' * 40
+
+
 def make_image(kernel=b'KERNEL' * 200, ramdisk=b'RAMDISK' * 150,
-               second=b'SECOND' * 100, dtb=b'DTB' * 90, dtb_addr=0x10f00000):
-    """A minimal but structurally faithful v2 boot image."""
+               second=b'SECOND' * 100, dtb=b'DTB' * 90, dtb_addr=0x10f00000,
+               dtbo=b''):
+    """A minimal but structurally faithful v2 boot image.
+
+    ``dtbo`` defaults to empty because most fixtures do not need one. That default is
+    what let a real bug live: with no dtbo the ``recovery_dtbo_offset`` field is zero
+    and a repacker that copies it verbatim is never contradicted. Pass a dtbo to
+    exercise the field, which is what ``DtboOffset`` below does.
+    """
     header = bytearray(1660)
     header[0:8] = b'ANDROID!'
     struct.pack_into('<10I', header, 8,
@@ -43,16 +53,80 @@ def make_image(kernel=b'KERNEL' * 200, ramdisk=b'RAMDISK' * 150,
     header[48:64] = b'test-product'.ljust(16, b'\0')
     cmd = b'console=ttyFIQ0 rdinit=/init'
     header[64:64 + len(cmd)] = cmd
-    struct.pack_into('<IQI', header, 1632, 0, 0, 1660)   # v1: dtbo size/offset, header_size
+    # Absolute file offset to the dtbo block, after the padded sections.
+    dtbo_off = PAGE + pad(len(kernel)) + pad(len(ramdisk)) + pad(len(second))
+    struct.pack_into('<IQI', header, 1632,
+                     len(dtbo), dtbo_off if dtbo else 0, 1660)  # v1
     struct.pack_into('<IQ', header, 1648, len(dtb), dtb_addr)  # v2
 
     out = bytearray()
     out += bytes(header) + bytes(PAGE - len(header))
     for part in (kernel, ramdisk, second):
         out += part + bytes(pad(len(part)) - len(part))
+    if dtbo:
+        out += dtbo + bytes(pad(len(dtbo)) - len(dtbo))
     out += dtb + bytes(pad(len(dtb)) - len(dtb))
     out += bytes(PAGE)  # the trailing header copy page
     return bytes(out)
+
+
+class DtboOffset(unittest.TestCase):
+    """The dtbo is addressed by an absolute offset, so resizing a section moves it.
+
+    Copying ``recovery_dtbo_offset`` from the base image is correct only when every
+    replacement part is the same size. Every artifact the project actually flashed
+    violated that: a 6.1 kernel is 3-5 MB larger than the stock 4.19 one, so the
+    header kept naming the stock position, which by then contained zero padding. The
+    loader was being handed an empty dtbo, and the round-trip check could not catch
+    it because a round-trip does not move anything.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.base = self.dir / 'base.img'
+        self.base.write_bytes(make_image(dtbo=DTBO))
+
+    def test_the_offset_points_at_the_dtbo_in_the_untouched_image(self):
+        h, _, _, _, v2 = repack.split(self.base.read_bytes())
+        self.assertEqual(h.recovery_dtbo_size, len(DTBO))
+        self.assertEqual(self.base.read_bytes()[h.recovery_dtbo_offset:
+                                                h.recovery_dtbo_offset + 4], DTBO[:4])
+
+    def test_a_larger_kernel_moves_the_offset_with_it(self):
+        big = b'BIG' * 1000          # crosses several pages, like a real kernel swap
+        kfile = self.dir / 'kernel.bin'
+        kfile.write_bytes(big)
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--kernel', str(kfile)]), 0)
+
+        data = out.read_bytes()
+        h, _, _, _, _ = repack.split(data)
+        expected = PAGE + pad(len(big)) + pad(len(b'RAMDISK' * 150)) \
+            + pad(len(b'SECOND' * 100))
+        self.assertEqual(h.recovery_dtbo_offset, expected,
+                         'offset must be recomputed, not copied')
+        self.assertEqual(data[h.recovery_dtbo_offset:
+                              h.recovery_dtbo_offset + 4], DTBO[:4],
+                         'the offset must name the real dtbo, not padding')
+        self.assertNotEqual(data[h.recovery_dtbo_offset:
+                                 h.recovery_dtbo_offset + 4], b'\0\0\0\0')
+
+    def test_a_shrinking_kernel_also_moves_the_offset(self):
+        small = b'k'
+        kfile = self.dir / 'kernel.bin'
+        kfile.write_bytes(small)
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--kernel', str(kfile)]), 0)
+        data = out.read_bytes()
+        h, _, _, _, _ = repack.split(data)
+        self.assertEqual(h.recovery_dtbo_offset, PAGE + PAGE + pad(len(b'RAMDISK' * 150))
+                         + pad(len(b'SECOND' * 100)))
+        self.assertEqual(data[h.recovery_dtbo_offset:
+                              h.recovery_dtbo_offset + 4], DTBO[:4])
 
 
 class HeaderOffsets(unittest.TestCase):
