@@ -1540,3 +1540,39 @@ from an empty result, and the RAM was lost when the unit was power-cycled to cle
 The previous entry said the DTBO was "a single explanation for every failure in the log".
 That was overstated. It explains why every earlier artifact was malformed, and it was
 necessary to fix, but it is **not sufficient**: A has a valid DTBO and still fails.
+
+## 2026-12-30 — the load address is accepted: the fault is the kernel binary
+
+Class: **CONFIRMED**.
+
+`eacf362de561a464c667b8d570669fcb2ec6b199cbd0d6eb4f523621445f3985` — the **stock
+4.19 kernel** with **only `kernel_addr` changed** from `0x10008000` to `0x10000000`,
+stock tree, valid DTBO.
+
+**It booted to the recovery UI.**
+
+Three things are therefore established, and they close off the alternatives:
+
+1. **`0x10000000` is an address this loader accepts.** The 2 MiB alignment rule for a
+   kernel with `text_offset = 0` is not just correct in theory, it works here.
+2. **The packer produces valid images.** C was built by the same tool and the same code
+   path as A, and it boots.
+3. **The DTBO fix is correct**, since C carries a DTBO at a recomputed offset.
+
+What remains: A (`058f8003…`) differs from C in **only the kernel binary and its size**
+(35,823,624 bytes versus 31,318,024; `kernel_size` follows). Environment, tree, DTBO,
+ramdisk, addresses and tooling are now all exonerated by a booting control.
+
+So the fault is in **our kernel Image** — either its size, or something about how it is
+built. `D` tests size with everything else identical: a 17,813,512-byte (16.99 MiB)
+kernel, stock tree, valid DTBO, same `0x10000000`.
+
+### The size hypothesis, stated before the test
+
+Every kernel known to boot on this unit is under 32 MiB; every kernel that has failed is
+over it by 2-3 MiB. `0x02000000` is exactly 32 MiB. The earlier attempt with a small
+kernel is **not** evidence either way: it carried a stale `recovery_dtbo_offset` and the
+stock 4.19 tree, so its failure had two independent explanations. D has neither defect.
+
+- D boots -> size or image layout is the blocker, and the kernel must be shrunk
+- D fails -> size is irrelevant and something in how the kernel is built is wrong
