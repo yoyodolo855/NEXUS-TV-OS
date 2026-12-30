@@ -1386,3 +1386,54 @@ Verified before shipping: same tree in both places; second's resource hash valid
 - `recovery-stock.img` booting to the recovery UI, and Android booting afterwards, is
   the control confirming the write path, the partition and the loader are all sound.
   Nothing about our kernel changes that.
+
+## 2026-12-30 — the stock kernel dies with our device tree too
+
+Class: **CONFIRMED** for the observation; the attribution is **NOT TESTED** — see the
+confound below, which is why a control is running.
+
+Until now every artifact carried our kernel, so "our kernel hangs" and "our device tree
+hangs" could not be separated. This test removed the kernel from the question: the
+**stock 4.19 kernel**, the stock recovery ramdisk and the stock load address, with only
+the device tree replaced by ours, in both locations, and no DTBO.
+
+Result: **the box lost power.** LED off, no TV signal. The `final61` artifact (our 6.1
+kernel + our tree) produced exactly the same symptom, and every artifact carrying the
+**stock** tree produced a freeze on the logo instead. Two different outcomes tracking the
+device tree, not the kernel:
+
+| Device tree | Kernel | Outcome |
+|---|---|---|
+| stock 4.19 | stock 4.19 | boots to the recovery UI |
+| stock 4.19 | ours (6.1) | freeze on logo |
+| ours | ours (6.1) | **power off** |
+| **ours** | **stock 4.19** | **power off** |
+
+### The confound, stated before the next result
+
+This test removed the DTBO as well as replacing the tree, relative to the stock recovery
+image that boots. The stock `boot` image carries no DTBO, so "no DTBO" is a valid
+configuration on this board — but it is still a second difference. `ctrl-nodtbo.img`
+closes it: **stock kernel, stock tree, no DTBO, nothing else changed.**
+
+- boots to the recovery UI -> the DTBO is irrelevant and **our device tree is the fault**
+- powers off -> the DTBO removal is the fault, and the tree is not yet implicated at all
+
+### What inspection already ruled out
+
+- **IO domain voltages are not the fault.** Ours sets `vccio1/4/6` to `vcc_1v8` and the
+  rest to `vcc_3v3`, and the stock live tree does exactly the same. The profile matches.
+- Every fixed regulator in our tree is `always-on` except `vcc5v0_otg`, which is a
+  GPIO-controlled USB rail; that can kill USB but not system power.
+- Stock has the same `syscon-reboot-mode` node, so that is not a difference.
+- Top-level node audit against stock found only non-fatal absences: `arm-pmu`,
+  `cpu0-opp-table`, `ddr_timing` and some regulators. The bootloader initialises DDR
+  before Linux, so a missing `ddr_timing` should not stop a kernel from starting.
+
+### Workflow change
+
+The recovery partition was written from the host over adb as root: push, verify the
+SHA-256 **on the box**, `dd`, then re-read the partition and verify again. 100 MB in
+about 20 seconds, with the hash matched at both ends before anything was triggered. This
+replaces Loader mode plus RKDevTool for image writes; a power-off still needs a physical
+power-on, because a dead box cannot be reached.
