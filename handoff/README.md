@@ -221,6 +221,36 @@ bindings that tree does not carry. This is the first artifact that pairs a 6.1 k
 with a 6.1 tree at a safe aligned address, so a boot or a hang now means something
 specific.
 
+
+## Tenth file: a kernel under 32 MiB — testing a size limit
+
+`handoff/smallkernel-recovery.img` — an existing minimal 6.1 kernel (**17,813,512
+bytes**) in the stock recovery shell, aligned address, stock ramdisk, stock DTB.
+
+| | |
+|---|---|
+| SHA-256 | `337a5d39dafba7cddd287d7da1663cb0fca405920130917c6feabb4349e93e2a` |
+| Size | 100,663,296 bytes |
+
+**The pattern that prompted it:**
+
+| Kernel | Size | Boots? |
+|---|---|---|
+| stock 4.19 | **29.9 MiB** | yes |
+| our diagnostic 6.1 | 34.2 MiB | no |
+| our defconfig 6.1 | 35.1 MiB | no |
+| this one | **17.0 MiB** | the test |
+
+Every kernel that boots is under 32 MiB; every kernel that fails is over it, by
+2–3 MiB. `0x02000000` is 32 MiB and the loader has a documented 2 MiB rounding step,
+so a size ceiling is a plausible explanation that has never been ruled out.
+
+**How to read the result.** This kernel is deliberately minimal and will not run the
+Android recovery userspace, so a recovery UI is *not* expected. What matters is
+whether the box behaves **differently from the hang**: a panic, a reset, or any
+change means the kernel was executed and size was the blocker. Exactly the same
+motionless logo, again, means size is not the answer.
+
 ## Verify after downloading
 
 ```sh
