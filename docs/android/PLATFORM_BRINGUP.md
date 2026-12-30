@@ -335,3 +335,32 @@ enforced, because it depended on someone watching a terminal.
 
 **This is not yet a Phase 5 pass.** A build that completes is the gate; a build that
 completes *and boots* is what the phase asks for. Nothing here claims either yet.
+
+### Resuming an interrupted build (measured 2026-12-30)
+
+The build runs in a `tmux` session, which survives an SSH disconnect but **not a VM
+reboot**. `m` is incremental, so a resumed build re-uses everything already compiled
+in `out/` and continues rather than restarting.
+
+```sh
+cd ~/aosp
+tmux new-session -d -s aospbuild "bash -lc '
+  cd \$HOME/aosp
+  source build/envsetup.sh >/dev/null 2>&1
+  lunch aosp_arm64-trunk_staging-userdebug
+  m -j4
+' > \$HOME/aosp-build.log 2>&1"
+```
+
+Progress is visible without re-running anything:
+
+```sh
+grep -oE '\[ *[0-9]+% [0-9]+/[0-9]+' ~/aosp-build.log | tail -1
+grep -cE '^FAILED:' ~/aosp-build.log      # must stay 0
+df -h /                                    # watch this, not memory
+```
+
+The product directory is `out/target/product/generic_arm64`. Verify the result with
+`scripts/build/check-aosp-artifacts.py` rather than the exit status — a build can exit
+0 without producing images, and this project has already been caught trusting a
+tool's success over the bytes.
