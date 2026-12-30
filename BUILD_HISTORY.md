@@ -1348,3 +1348,22 @@ reproducibility remains unverified.
   the expected architecture. On the real tree it finds **52 configs, 2 wrong**, and
   names both. 8 unit tests cover the failures and the cases that must pass, including
   the real shape of an x86 `.config` beside an arm64 `.config.old`.
+
+## 2026-12-30 defining "the build succeeded" before it finishes
+
+- **A build exiting 0 is not a build that produced bootable images**, and this project
+  has already been burned once by trusting a tool's success over the bytes (the arm64
+  `Image` measurements that reported OKAY while the output differed). So the Phase 5
+  question is answered by inspection, not by an exit status.
+- **`scripts/build/check-aosp-artifacts.py`** verifies that a product directory holds
+  `system.img`, `boot.img`, `ramdisk.img` and `userdata.img`, each above a sane
+  minimum size and each carrying the magic its format requires: Android boot image,
+  Android sparse, ext4 superblock, or a gzip/lz4/cpio/zstd archive for the ramdisk.
+- **My own fixture was wrong and it found a real gap.** The first test wrote
+  `ramdisk.img` as garbage and the checker rejected it — correctly, since AOSP
+  ramdisks are compressed cpio archives. The fix was to recognise the container
+  formats rather than assume gzip, and the tests now cover gzip, lz4, sparse, ext4,
+  Android and garbage.
+- **10 tests**, including a right-magic-but-tiny image (the shape of a step that
+  wrote nothing) and an unrecognised one. The tool prints "identified, not booted",
+  because booting is a different measurement.
