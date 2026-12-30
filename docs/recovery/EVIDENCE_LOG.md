@@ -1127,3 +1127,49 @@ That is worth knowing before the test, because it sets the interpretation:
 
 Recording the prediction before the observation, so the test cannot be read to fit
 whatever happens.
+
+## 2026-12-30 — the complete 48-option difference between the two kernels
+
+Class: **CONFIRMED**, and it replaces the earlier filtered summary with the full list.
+
+`rockchip_defconfig` versus the diagnostic config, every differing line:
+
+```
+diagnostic only (>)                     defconfig only (<)
+CRASH_CORE                              DEVMEM
+EROFS_FS (+ACL, SECURITY, XATTR, ZIP)   MAGIC_SYSRQ (+DEFAULT_ENABLE, SERIAL,
+FORTIFY_SOURCE                            SERIAL_SEQUENCE)
+INIT_ON_ALLOC_DEFAULT_ON                 MALI_DEBUG
+KEXEC, KEXEC_CORE                        MMC_BLOCK (+MINORS)
+NETCONSOLE, NETPOLL, NET_POLL_CONTROLLER ROCKCHIP_CIF_USE_DUMMY_BUF,
+RANDOMIZE_KSTACK_OFFSET_DEFAULT           ROCKCHIP_CIF_WORKMODE_PINGPONG,
+SECURITY_DMESG_RESTRICT                   ROCKCHIP_DRM_DEBUG,
+SERIAL_AMBA_PL011 (+CONSOLE)              ROCKCHIP_MMC_VENDOR_STORAGE,
+SLAB_FREELIST_HARDENED, RANDOM            ROCKCHIP_RKNPU (+DEBUG_FS, DRM_GEM),
+TRANS_TABLE                               ROCKCHIP_VENDOR_STORAGE_UPDATE_LOADER
+LOCALVERSION="-nexus"                     STRICT_DEVMEM
+                                          VIDEO_ROCKCHIP_CIF,
+                                          VIDEO_ROCKCHIP_ISP (+5 VERSION_*),
+                                          VIDEO_ROCKCHIP_ISPP (+VERSION_V20)
+```
+
+**48 lines in total**, and the split is exactly what the design says it should be:
+the diagnostic kernel *adds* observability and hardening (pstore-adjacent, netconsole,
+seccomp-adjacent fortify, slab hardening, kstack randomisation) and *removes* the
+storage and camera paths it must not touch (`MMC_BLOCK`, vendor storage, ISP/CIF) plus
+debug surfaces (`DEVMEM`, `STRICT_DEVMEM`, `SYSRQ`, `MALI_DEBUG`, `DRM_DEBUG`).
+
+**Two entries deserve to be remembered rather than filed away:**
+
+- `SERIAL_AMBA_PL011` and `SERIAL_AMBA_PL011_CONSOLE` are **enabled in the diagnostic
+  kernel and disabled in defconfig**. PL011 is the QEMU `virt` UART. It cannot bind
+  without an `arm,pl011` device-tree node, so on this board it should not probe — but
+  it is the one addition that touches the console path, and it exists because the
+  QEMU smoke test needed it.
+- `CONFIG_TRANS_TABLE` is enabled only in the diagnostic kernel. It changes early
+  memory setup.
+
+Neither is expected to hang a kernel before console output, and that is the point:
+**if the defconfig kernel also fails to boot, the configuration is exonerated rather
+than implicated**, and the cause lies in something common to both 6.1 builds in this
+tree. The prediction was recorded before the observation.
