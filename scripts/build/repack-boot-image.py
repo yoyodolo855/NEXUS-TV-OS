@@ -20,6 +20,7 @@ Usage:
   repack-boot-image.py BASE OUT [--kernel FILE] [--ramdisk FILE] [--second FILE]
                                  [--dtb FILE] [--no-dtbo]
                                  [--kernel-addr ADDR] [--pad-to BYTES]
+                                 [--append-cmdline TEXT]
                                  [--verify-roundtrip]
 
 `--kernel-addr` exists because an arm64 kernel with `text_offset = 0` must be placed
@@ -33,6 +34,13 @@ this unit both hold the same 108,583-byte 4.19 tree, so a test that replaced onl
 `second` left the v2 `dtb` pointing at the stock tree and could not tell which one
 the loader actually used. `--dtb` replaces the v2 block so both can be made ours,
 and `--no-dtbo` matches the stock `boot` image, which carries no dtbo at all.
+
+`--append-cmdline` adds parameters after the existing ones, which is how the stock
+console and init settings survive while diagnostics are enabled. It exists because
+this board's diagnostic image produced no observable output: our device tree has no
+`fiq-debugger` node, so `console=ttyFIQ0` goes nowhere, and the Android recovery
+ramdisk cannot run on a 6.1 kernel, so adb never appears. netconsole is the only
+channel that does not need the screen or a serial cable.
 """
 import struct
 import sys
@@ -161,6 +169,7 @@ def main(argv):
     pad_to = None
     verify = False
     drop_dtbo = False
+    append_cmdline = None
     i = 0
     while i < len(args):
         a = args[i]
@@ -176,6 +185,8 @@ def main(argv):
             kernel_addr = int(args[i + 1], 0); i += 2
         elif a == '--pad-to':
             pad_to = int(args[i + 1]); i += 2
+        elif a == '--append-cmdline':
+            append_cmdline = args[i + 1]; i += 2
         elif a == '--verify-roundtrip':
             verify = True; i += 1
         elif a == '--no-dtbo':
@@ -185,6 +196,17 @@ def main(argv):
 
     base = base_path.read_bytes()
     h, k0, r0, s0, v2 = split(base)
+
+    if append_cmdline:
+        # The kernel command line field is 512 bytes at offset 64. Appending is used
+        # for diagnostics such as netconsole, where the original stock parameters
+        # must be kept and only console settings added.
+        current = h.cmdline[:512].rstrip(b'\0')
+        token = append_cmdline.encode()
+        merged = (current + b' ' + token) if current else token
+        if len(merged) > 511:
+            sys.exit(f'cmdline would be {len(merged)} bytes, limit is 511')
+        h.cmdline = merged.ljust(len(h.cmdline), b'\0')
 
     if verify:
         rebuilt = build(h, k0, r0, s0, v2)

@@ -1390,3 +1390,28 @@ reproducibility remains unverified.
 - **Verified after the correction:** trims applied, `CFG80211`/`MAC80211` still `y`,
   `FIQ_DEBUGGER` and `PSTORE_CONSOLE` still `y`, and the diagnostic policy check
   returns **rc=0**.
+
+## 2026-12-30 reading the boot image header, and two defects it exposed
+
+- **The stock `boot.img` carries no DTBO** (`dtbo_size = 0`); only the recovery image
+  does. Everything the project built inherited the recovery overlay and then handed it
+  a stale `recovery_dtbo_offset`, because `build()` copied that field instead of
+  recomputing it. On a 3-5 MB larger kernel the offset landed in zero padding. The
+  round-trip test could not catch it: a round-trip does not move anything.
+- **The device tree is stored twice** - in `second` (`resource.img`, entry
+  `rk-kernel.dtb`) and in the v2 `dtb` block at `dtb_addr`. Both held the identical
+  108,583-byte 4.19 tree, so replacing only `second` left the v2 block pointing at
+  stock. `--dtb` and `--no-dtbo` were added so both can be set, and the artifact that
+  matters now puts our 158,519-byte tree in both places.
+- **The resource-image format was read from the stock file**, not guessed: 512-byte
+  `RSCE` header, `ENTR` entries with a 20-byte SHA-1 at +224, data blocks 512-aligned
+  from 0x800. Recomputing the hashes confirmed our own resource was already valid.
+- **Observability, measured.** Our device tree has no `fiq-debugger` node, so the
+  stock `console=ttyFIQ0` goes nowhere, and the Android recovery ramdisk cannot run on
+  a 6.1 kernel, so adb never appears either. The resulting test was blind. The
+  diagnostic kernel already has `NETCONSOLE`, `NETPOLL` and `IP_PNP`, so
+  `--append-cmdline` was added to enable netconsole over Ethernet, which is the only
+  channel that needs neither the screen nor a serial cable.
+- **Adversarial check that failed, correctly.** The first version of that test used
+  RFC1918 addresses, and the repository's private-address guard rejected the commit.
+  The test now uses TEST-NET-1 (`192.0.2.0/24`).

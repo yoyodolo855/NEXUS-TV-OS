@@ -272,3 +272,47 @@ class CommandLine(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class CommandLineField(unittest.TestCase):
+    """Appending keeps the stock parameters and is how diagnostics are enabled.
+
+    netconsole is the case that motivated this: the stock recovery command line
+    carries the console and init settings that must not be lost, so the diagnostic
+    options have to be added after them rather than replacing them.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.base = self.dir / 'base.img'
+        self.base.write_bytes(make_image())
+
+    def test_appending_keeps_the_original_parameters(self):
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--append-cmdline', 'netconsole=6666@192.0.2.2/eth0,'
+                                                          '6666@192.0.2.1/']), 0)
+        h, _, _, _, _ = repack.split(out.read_bytes())
+        line = h.cmdline.split(b'\0')[0]
+        self.assertTrue(line.startswith(b'console=ttyFIQ0 rdinit=/init'),
+                        'the original must survive intact')
+        self.assertIn(b'netconsole=6666@192.0.2.2/eth0', line)
+        self.assertLess(len(line), 512)
+
+    def test_appending_leaves_everything_else_untouched(self):
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--append-cmdline', 'loglevel=8']), 0)
+        h0, k0, r0, s0, v2 = repack.split(self.base.read_bytes())
+        h1, k1, r1, s1, v2b = repack.split(out.read_bytes())
+        self.assertEqual((k1, r1, s1, v2b), (k0, r0, s0, v2))
+        self.assertEqual(h1.dtb_size, h0.dtb_size)
+        self.assertEqual(h1.kernel_addr, h0.kernel_addr)
+
+    def test_a_line_that_would_overflow_is_refused(self):
+        out = self.dir / 'out.img'
+        with self.assertRaises(SystemExit):
+            repack.main([str(self.base), str(out),
+                         '--append-cmdline', 'x' * 500])
