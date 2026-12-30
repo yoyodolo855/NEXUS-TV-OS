@@ -195,6 +195,32 @@ Android recovery ramdisk used). What is left is the kernel and its configuration
 It was built with `-j4`, `EXIT=0`, `Image` 36,821,000 bytes. Write it like the others:
 `recovery` row at `0x0002E800`, tick only that row.
 
+
+## Ninth file: a 6.1 kernel with a 6.1 device tree
+
+`handoff/ourdtb-recovery.img` — plain `rockchip_defconfig` kernel, **our 6.1 device
+tree**, stock Android recovery ramdisk, aligned load address.
+
+| | |
+|---|---|
+| SHA-256 | `f28a9b5b05c377b7118d45660814a1391e6bfbeae955e92b2733b9aaa99b84de` |
+| Size | 100,663,296 bytes |
+
+**Why this combination and not another.** Every earlier attempt changed two things at
+once, which is why three failures produced two different symptoms and no conclusion:
+
+| Image | kernel tree | device tree | result |
+|---|---|---|---|
+| `layout.img` | 6.1 diagnostic | **ours** | powered off (kernel at `0xa00000`, where U-Boot lives) |
+| `ourkernel-recovery.img` | 6.1 diagnostic | stock | hangs |
+| `bisect-defconfig.img` | 6.1 defconfig | stock | hangs |
+| this one | 6.1 defconfig | **ours** | the test |
+
+The stock 4.19 device tree is the common factor in both hangs. A 6.1 kernel may need
+bindings that tree does not carry. This is the first artifact that pairs a 6.1 kernel
+with a 6.1 tree at a safe aligned address, so a boot or a hang now means something
+specific.
+
 ## Verify after downloading
 
 ```sh
