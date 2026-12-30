@@ -1663,3 +1663,59 @@ before it could be judged.
 kernel, our tree, valid DTBO**. This is the clean form of the power-off question: if a
 kernel that boots everything else also loses power with our tree and a valid DTBO, then
 the tree is proved fatal and the kernel is fully exonerated.
+
+## 2026-12-30 — the device tree is proved fatal on a kernel that boots
+
+Class: **CONFIRMED**. This is the clean form of the result.
+
+`32a90d6d91a716a77eafabaa2b20bb0b57fa8143f295b77711b3885a28bdd042` — the **stock
+4.19 kernel**, **our 6.1 device tree in both places**, and a **valid DTBO**.
+
+Result: **the box lost power.** LED off. Third time, and the first time with every other
+variable understood.
+
+### The complete matrix
+
+| Artifact | Kernel | Tree | DTBO | Result |
+|---|---|---|---|---|
+| stock recovery | stock | stock | valid | **recovery UI** |
+| C | stock | stock | valid, `0x10000000` | **recovery UI** |
+| A | ours | stock | valid | bootloader |
+| D | ours (16.99 MiB) | stock | valid | bootloader |
+| `dtonly` | **stock** | **ours** | none | power off |
+| B | **stock** | **ours** | **valid** | **power off** |
+| E | ours | **ours** | valid | power off |
+| `final61` | ours | **ours** | none | power off |
+
+Two independent defects, now cleanly separated:
+
+1. **Our device tree is fatal.** A stock kernel that boots every stock image loses power
+   with our tree, twice, with and without a DTBO. The kernel is exonerated for this
+   failure mode.
+2. **Our kernel does not start with the stock tree.** A and D differ from C only in the
+   kernel binary, and neither boots. This is a separate fault that the tree question was
+   masking.
+
+### What inspection ruled out
+
+IO domain voltages match stock exactly (`vccio1/4/6` on `vcc_1v8`, rest on `vcc_3v3`).
+USB regulators match exactly (OTG on pin 0x16 not `always-on`, host on pin 0x06
+`always-on`). Both kernels declare `flags = 0xa`, 4 KiB pages, relocatable. Kernel size
+is irrelevant (D). The load address is accepted (C). The packer and DTBO handling are
+correct (C was built by the same tool and boots).
+
+The one structural difference found and not explained: **the stock tree has no `/memory`
+node** — the bootloader injects it — while ours hardcodes three banks.
+
+### Conclusion for Phase 4
+
+The hand-written 6.1 device tree is not a viable base. It was authored from the live 4.19
+tree as a draft that had never booted, and it does not merely fail to boot: it cuts power,
+which the stock kernel never does with the stock tree. Every further experiment through
+it costs a power-off and a Loader-mode recovery.
+
+The sound next move is to stop treating this tree as something to debug and instead use
+the board's **own 6.1 device tree** from the Rockchip BSP for `rk3566-box-demo-v10`, which
+is the board the stock firmware was built for, together with Rockchip's kernel and
+toolchain. That removes the hand-written tree and the foreign Hardkernel tree in one
+step, which is what ADR-001 already specifies.
