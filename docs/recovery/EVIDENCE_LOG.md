@@ -1173,3 +1173,40 @@ Neither is expected to hang a kernel before console output, and that is the poin
 **if the defconfig kernel also fails to boot, the configuration is exonerated rather
 than implicated**, and the cause lies in something common to both 6.1 builds in this
 tree. The prediction was recorded before the observation.
+
+## 2026-12-30 — the bisection: a plain defconfig kernel fails the same way
+
+Class: **CONFIRMED**. The prediction was recorded before the observation.
+
+| Kernel in the stock recovery shell | Result |
+|---|---|
+| stock 4.19 (the control) | **recovery UI appears** |
+| our diagnostic 6.1 (aligned, stock DTB, stock ramdisk) | hangs on the boot logo |
+| **plain `rockchip_defconfig` 6.1** (aligned, stock DTB, stock ramdisk) | **hangs on the boot logo** |
+
+`adb reboot recovery` was issued at 18:03:52; the box did **not** return to the
+network within 480 seconds, on either of its two addresses.
+
+### What this settles
+
+The diagnostic configuration is **exonerated**. Its differences from defconfig are 48
+options, listed in full in this log, and none of them can explain a hang before console
+output. Two kernels that differ only in that list both fail identically, so the fault
+is **common to both 6.1 builds from this tree**.
+
+That removes configuration from the candidate list entirely and leaves three things:
+
+1. **the device tree** — every failing attempt used the **stock 4.19 DTB**, and a 6.1
+   kernel may need bindings that tree does not carry. The one artifact built with our
+   own 6.1 DTB (`layout.img`) *also* failed, but it declared the kernel at `0x00a00000`
+   where U-Boot itself is loaded, and it **powered off** rather than hanging — a
+   different symptom, so it never cleanly tested the tree.
+2. **the toolchain or kernel tree** — clang 18.1.3 on Hardkernel `3d9a2eac` may not
+   produce something this loader can start.
+3. **the loader's expectations** — what it will accept as a 6.1 kernel.
+
+**The untested combination that separates (1) from the rest is implicit in the above
+and had never been built:** a 6.1 kernel with a **6.1 device tree** at a **safe aligned
+address**, with the stock ramdisk. Every previous attempt changed the tree and the
+address together, or the ramdisk and the tree together, which is why three failures
+produced two different symptoms and no conclusion.
