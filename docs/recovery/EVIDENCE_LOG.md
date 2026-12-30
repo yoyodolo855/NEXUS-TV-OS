@@ -1576,3 +1576,42 @@ stock 4.19 tree, so its failure had two independent explanations. D has neither 
 
 - D boots -> size or image layout is the blocker, and the kernel must be shrunk
 - D fails -> size is irrelevant and something in how the kernel is built is wrong
+
+## 2026-12-30 — size is not the cause, and the last untested variable is the tree
+
+Class: **CONFIRMED**.
+
+`4ba2d028f4fcd4cff465bdbc349128c86d9eafd02976dbc44df74c6199e72b06` — a
+**16,781,512-byte** kernel? No: **17,813,512 bytes (16.99 MiB)**, stock tree, valid
+DTBO, `0x10000000`.
+
+Result: **the bootloader screen, unchanged.** No progress of any kind.
+
+So the size hypothesis is dead. Both a 16.99 MiB and a 35.82 MiB kernel fail where a
+31.32 MiB stock kernel boots, so there is no 32 MiB ceiling in play.
+
+### What has now been eliminated by booting controls
+
+| Artifact | Kernel | Tree | DTBO | Address | Result |
+|---|---|---|---|---|---|
+| stock recovery | stock | stock | valid | `0x10008000` | **boots** |
+| C | stock | stock | valid | `0x10000000` | **boots** |
+| A | ours 35.8 MiB | stock | valid | `0x10000000` | fail |
+| D | ours 17.8 MiB | stock | valid | `0x10000000` | fail |
+
+C booting rules out the address, the packer, the header layout, the DTBO handling and
+the ramdisk. D rules out size. What A and D have in common, and what C does not, is
+**the kernel binary**, and what A and D also share is the **stock 4.19 device tree**.
+
+### The combination that has never been run
+
+**Our 6.1 kernel has never been booted with a 6.1 device tree and a valid DTBO.**
+
+- `final61`: our tree, **no DTBO** -> power off
+- A, D: **stock 4.19 tree**, valid DTBO -> fail
+- E (queued): our tree, **valid DTBO** -> the gap
+
+A 6.1 kernel given a 4.19 device tree is a plausible reason to die before producing any
+output, and it is the only remaining difference that has not been isolated. E closes it.
+
+Its hash is recorded in the queue entry below when built.
