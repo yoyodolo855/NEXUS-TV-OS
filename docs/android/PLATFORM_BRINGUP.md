@@ -312,3 +312,26 @@ backup taken before the edit) so the tree stays faithful to upstream.
 blocked on memory, now with a precise reason: it is not that Go cannot be capped,
 it is that AOSP launches `soong_build` with a curated environment and finding the
 right seam needs more work than a single edit.
+
+### The build runs above 64 GB (2026-12-30)
+
+The host was enlarged again at the provider: **`MemTotal: 65841464 kB` (61.3 GiB),
+4 CPUs, 678 GB disk**. With that, the step that failed at 32 GB completed:
+
+| Stage | 31.3 GiB host (2026-12-29) | 61.3 GiB host (2026-12-30) |
+|---|---|---|
+| `repo sync`, `lunch` | ok | ok |
+| **`soong_build` analysis** | **26 GB RSS, 14.8 GB swap, 25.7% stall — stopped** | **completed**, ~14 GB in use, no swap pressure |
+| ninja compile phase | never reached | **running**, 15,882 of 240,300 targets at the first check |
+
+That is the measured difference the extra memory makes: the blocker was a
+single-threaded analysis step, not parallelism or disk, and it is now crossed.
+
+**Disk is the constraint to watch, not memory.** Free space fell 324 → 300 GB in
+about 15 minutes of compiling. A 60 GB floor is enforced by a watchdog in the
+build's own process tree (`scripts/build/aosp-build-guard.sh`), for the same reason
+the sync guard exists: the rule was already written down on 2026-12-29 and was not
+enforced, because it depended on someone watching a terminal.
+
+**This is not yet a Phase 5 pass.** A build that completes is the gate; a build that
+completes *and boots* is what the phase asks for. Nothing here claims either yet.

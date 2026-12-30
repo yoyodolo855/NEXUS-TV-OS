@@ -221,6 +221,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `scripts/build/check-worktree-arch.py` | Fails if any resolved config in a work tree was generated for another architecture, so a stale `Linux/x86` file cannot be read as evidence about an arm64 artifact |
 | `scripts/build/repack-boot-image.py` | Rebuilds an Android boot image with one component optionally swapped; `--verify-roundtrip` proves it reproduces the input byte for byte |
 | `scripts/build/check-diagnostic-hardening.py` | Verifies hardening implementation symbols are linked into a built `System.map`, not merely selected in the config |
+| `scripts/build/aosp-build-guard.sh` | Runs `m` under a free-space floor so a full AOSP build cannot fill a shared host; exit 3 when the floor stops it |
 | `scripts/build/aosp-sync-guard.sh` | Runs `repo sync` under a free-space floor so a shared host cannot be filled; exit 3 when the floor stops it |
 | `tests/build/run_static_checks.sh` | — | Syntax, ShellCheck, read-only audit, secret scan, unit-identifier and private-address scan, no tracked binaries |
 
