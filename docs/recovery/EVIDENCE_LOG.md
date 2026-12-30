@@ -1089,3 +1089,41 @@ file that has misled this work before.
 `rockchip_defconfig` 6.1 kernel with our ramdisk. If it boots, the diagnostic
 configuration is the fault and can be bisected; if it does not, this tree and
 toolchain produce kernels that do not run on this board at all.
+
+## 2026-12-30 — the defconfig and diagnostic kernels differ almost nowhere that matters
+
+Class: **CONFIRMED** from the two resolved configs.
+
+Diff of options **set in `rockchip_defconfig` but off in the diagnostic config**,
+restricted to what could affect boot before userspace:
+
+```
+CONFIG_MAGIC_SYSRQ_SERIAL=y      (sysrq over serial; irrelevant without a console)
+CONFIG_MMC_BLOCK=y               (deliberately off in the diagnostic kernel — the
+                                  kernel must not reach eMMC)
+```
+
+And on the platform side, only peripherals:
+
+```
+CONFIG_ROCKCHIP_RKNPU*           NPU
+CONFIG_ROCKCHIP_CIF*/ISP*/ISPP*  camera
+CONFIG_ROCKCHIP_MMC_VENDOR_STORAGE*, *_UPDATE_LOADER*
+CONFIG_ROCKCHIP_DRM_DEBUG
+```
+
+**Architecture, console, initramfs, clocks, pinctrl, regulators, GIC, PSCI and timer
+are identical between the two.** So if the defconfig kernel also fails to boot, the
+diagnostic *configuration* cannot be the explanation — the cause would be something
+common to both 6.1 builds in this tree, and the bisection would have eliminated the
+config rather than implicated it.
+
+That is worth knowing before the test, because it sets the interpretation:
+
+| defconfig kernel result | what it means |
+|---|---|
+| boots | something in this short list is at fault, and it is a two-item bisection — unlikely but cheap to settle |
+| hangs like the others | **not the config**; this tree or toolchain does not produce a kernel that runs on this board, which is a much larger finding |
+
+Recording the prediction before the observation, so the test cannot be read to fit
+whatever happens.
