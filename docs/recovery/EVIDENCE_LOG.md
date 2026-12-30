@@ -1719,3 +1719,51 @@ the board's **own 6.1 device tree** from the Rockchip BSP for `rk3566-box-demo-v
 is the board the stock firmware was built for, together with Rockchip's kernel and
 toolchain. That removes the hand-written tree and the foreign Hardkernel tree in one
 step, which is what ADR-001 already specifies.
+
+## 2026-12-30 — the board's own kernel and device tree were already on the build host
+
+Class: **CONFIRMED**, and it makes the hand-written device tree unnecessary.
+
+While looking for what to do about a fatal hand-written tree, the build host was
+inventoried. It already contained **three** kernel trees, and one of them is the board's
+own:
+
+| Path | Origin | Version |
+|---|---|---|
+| `kernel-6.1` | **`github.com/rockchip-linux/kernel`, branch `develop-6.1`** | 6.1.172 |
+| `kernel-ack-6.1` | `mateusseiboth/kernel-hy300-rk3566`, `hy300-ack-6.1` | 6.1.172 |
+| `kernel-hk-a14` | `hardkernel/linux`, `rk35_14.0.0_master` (the tree all our builds used) | 6.1.172 |
+
+`kernel-6.1` is Rockchip's official BSP tree and it contains
+`arch/arm64/boot/dts/rockchip/rk3566-box-demo-v10.dts`, which declares:
+
+```
+model = "Rockchip RK3566 BOX DEMO V10 ANDROID Board";
+compatible = "rockchip,rk3566-box-demo-v10", "rockchip,rk3566";
+```
+
+That is **character for character what the unit's stock device tree reports**, which
+means the retail box's tree *is* this file. Our hand-written draft was a re-creation of a
+file that was already present, in the very tree ADR-001 names.
+
+A compiled `rk3566-box-demo-v10.dtb` (162,163 bytes, valid FDT, compatible present) and a
+built `arch/arm64/boot/Image` (34,710,016 bytes, `text_offset 0`, `flags 0xa`, magic
+correct) were already in that tree, so nothing needed downloading or building.
+
+### Images built from the manufacturer's own descriptions
+
+Both rebuild the resource image so `rk-kernel.dtb` is the board's own tree, keeping the
+stock logos and recomputing each SHA-1; both place the same DTB in the v2 block and keep
+a valid DTBO at a recomputed offset.
+
+| Image | Kernel | Device tree | SHA-256 |
+|---|---|---|---|
+| **F** | Rockchip 6.1 BSP | board's `rk3566-box-demo-v10` | `c18c29bc411a60ef23cb66d9b0b62638a222595f228d3bda55de8cd7fab57540` |
+| **F1** | our diagnostic | board's `rk3566-box-demo-v10` | `e770550916e27a7943ec21ae2da5e34d52320a01114edb8060611b07b90d11b2` |
+
+Verified before flashing: `dtbo_offset` equals the real block position (`d7b7ab1e`), the
+dtb follows it at magic `d00dfeed` with totalsize 162163 equal to the header's
+`dtb_size`, and `rockchip,rk3566-box-demo-v10` is present in the tree that ships.
+
+F runs first: the board's own kernel with the board's own tree is the first image in this
+project built entirely from the manufacturer's own descriptions.
