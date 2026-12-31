@@ -48,9 +48,12 @@ jobs:
           cargo test --locked
           cargo clippy --locked --all-targets --all-features -- -D warnings
           cargo build --frozen --release
-          # Proves the exit-code contract scripts depend on. A missing argument
-          # must be 2, not a crash or 0.
-          ./target/release/dt-compare >/dev/null 2>&1; test $? -eq 2
+          # Proves the exit-code contract scripts depend on: a missing argument must
+          # be 2. Captured this way because the step runs under `bash -e`, where a
+          # bare failing command aborts before its status can be tested.
+          code=0
+          ./target/release/dt-compare >/dev/null 2>&1 || code=$?
+          test "$code" -eq 2
       - name: Validate boot image verifier
         working-directory: tools/nexus-boot-verify
         run: |
@@ -59,7 +62,9 @@ jobs:
           cargo clippy --locked --all-targets --all-features -- -D warnings
           cargo build --frozen --release
           # A missing argument must be a usage error, not a crash or silence.
-          ./target/release/nexus-boot-verify >/dev/null 2>&1; test $? -eq 2
+          code=0
+          ./target/release/nexus-boot-verify >/dev/null 2>&1 || code=$?
+          test "$code" -eq 2
       - name: Check shared performance library
         working-directory: platform/performance
         run: |
