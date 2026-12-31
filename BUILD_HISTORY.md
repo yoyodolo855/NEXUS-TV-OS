@@ -1442,7 +1442,7 @@ reproducibility remains unverified.
   tree, vendor blobs and a product makefile for this board — which is Phase 4's job, not
   something another platform build can supply.
 
-## 2026-12-31 the diagnostic profile cannot currently be rebuilt from the pinned tree
+## 2026-12-31 an apparent diagnostic-profile build failure (claim retracted below)
 
 - **Finding:** building the diagnostic configuration (`rockchip_defconfig` + `android-14.config`
   + the project fragments, as used for the published diagnostic Image) **fails to compile**
