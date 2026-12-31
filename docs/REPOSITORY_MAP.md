@@ -46,6 +46,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | File | Purpose |
 |---|---|
 | `0001-led-boot-marker.patch` | Diagnostic-only: drives the front-panel status LED high from the kernel's first instructions, as a progress channel with no serial console. Verified to assemble against the pinned tree; not applied by default |
+| `0002-rtw88-sdio-8821cs-backport.diff` | The 111-line core delta that makes mainline's rtw88 SDIO driver build on 6.1; the three imported files are fetched from tag `v6.4` and their hashes are in `docs/research/RTW88_SDIO_BACKPORT.md`. Verified to build; not applied by default |
 
 ## `kernel/`
 
