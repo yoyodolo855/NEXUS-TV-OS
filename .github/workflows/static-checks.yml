@@ -88,7 +88,7 @@ jobs:
           bash tests/build/test_run_verdict.sh
           bash tests/build/test_lab_isolation.sh
           bash tests/build/test_launcher_core.sh
-          for suite in build host product recovery; do
+          for suite in build host product recovery security; do
             python3 -B -m unittest discover -s "tests/$suite" -v
           done
           # Covers the whole signing suite; the artifact guard needs the
