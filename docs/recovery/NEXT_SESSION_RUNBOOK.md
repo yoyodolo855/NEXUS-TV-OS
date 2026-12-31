@@ -99,3 +99,48 @@ The candidates are, in order: the DTB we pass as `second`, the console/FIQ
 initialisation, and the kernel configuration. The memory map, PSCI, the ARMv8
 timer and GICv3 were compared against the live tree on 2026-12-29 and **match**,
 so the DTB's most load-bearing parts are already ruled out.
+
+## One-command test loop
+
+`scripts/device/box-test.py` replaces the hand-typed sequence. It verifies the image
+locally, pushes it, verifies the hash **on the device**, writes the partition, reads it
+back and verifies again, and only then can trigger. Any mismatch stops the run before the
+next step.
+
+```sh
+# check reachability and partition size without writing anything
+python3 scripts/device/box-test.py IMAGE --sha256 <sha256> --dry-run
+
+# write and verify, do not boot it yet
+python3 scripts/device/box-test.py IMAGE --sha256 <sha256>
+
+# write, verify, boot it, and wait for the unit to return
+python3 scripts/device/box-test.py IMAGE --sha256 <sha256> --trigger
+
+# clear the Android boot command so the next power-on goes to Android
+python3 scripts/device/box-test.py --clear-misc
+```
+
+Exit codes: **0** verified (and returned), **1** a verification step failed, **2** usage or
+device unreachable, **3** written and triggered but the unit did not come back.
+
+`--trigger` reports the uptime before and after, and only counts as returned when the
+uptime is **lower**, because adb keeps answering for several seconds during shutdown and
+a plain reachability poll would score the old boot as a success.
+
+## The hard limit, stated once
+
+**No script can recover a unit that stops responding.** When a test image fails, the box
+is unreachable on every interface and the only recovery is a physical power cycle. That is
+why the loop still needs a person at the unit, and no amount of host automation changes it.
+
+Removing that dependency needs hardware, not software:
+
+| Option | Effect |
+|---|---|
+| **Smart plug / relay on the 12 V supply** | power cycle remotely; then `--clear-misc` over adb recovers the unit unattended |
+| **USB-TTL on UART2 `0xfe660000` at 1,500,000 8N1** | not just power, but the boot log that says *why* it failed |
+| Neither | every failed test costs one power cycle and one Loader-mode `misc` clear by hand |
+
+The second option is the one that pays for itself, because it removes the guessing rather
+than the button pressing.

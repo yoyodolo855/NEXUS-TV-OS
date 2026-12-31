@@ -210,6 +210,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `summarize-inventory.py` | Private offline evidence review of one inventory |
 | `inventory-sections.txt` | Sections collected |
 | `identity_baseline.py` | Capture and compare the pre/post-run identity baseline (properties, kernel, partition digests, BCB) |
+| `box-test.py` | Write one boot image to a device partition with hash checks at both ends, optionally trigger it, and clear the boot command; refuses to continue on any mismatch |
 
 ### `scripts/signing/`
 
