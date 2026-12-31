@@ -2014,3 +2014,35 @@ console [ttyFIQ0] enabled
 **Consequence for the serial session: no special image is required.** The failing images
 already print to the serial port if the kernel executes at all, because the loader enables
 early console before the kernel starts.
+
+## 2026-12-31 — the DTBO is boot plumbing, not a hardware overlay
+
+Class: **CONFIRMED**, decompiled from the verified `dtbo.img` in the backup.
+
+`dtbo.img` holds one overlay (559 bytes). Full contents:
+
+```
+fragment@0 -> chosen:      bootargs_ext = "androidboot.boot_devices=fe310000.sdhci,fe330000.nandc"
+fragment@1 -> reboot_mode: mode-bootloader mode-charge mode-fastboot
+                           mode-loader mode-normal mode-recovery
+```
+
+It sets one command-line extension and the reboot-mode magic values. It contains **no**
+clock, regulator, IO-domain, pinmux or memory content.
+
+Two consequences:
+
+1. Applying this overlay to a 6.1 device tree was never a hardware risk. Any failure
+   attributed to the overlay was misattributed.
+2. Its presence is nonetheless **required**: the control image with the DTBO removed
+   failed to boot while everything else was stock. That requirement is therefore about
+   the loader's expectations, not about hardware configuration. The DTBO must be carried
+   and its offset must be correct, but its contents do not describe the board.
+
+### Checked and not concluded
+
+The DRAM subtype is **still unknown**. The live `ddr_timing` node carries properties for
+every supported type (`ddr2/3/4`, `lpddr2/3/4`) and **all of their values are zero** —
+the real timings come from the bootloader, not from Linux. The presence of
+`phy_lpddr4_odt` therefore proves nothing, and no conclusion is drawn from it. Phase 1's
+DRAM gate stays open.
