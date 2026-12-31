@@ -38,8 +38,11 @@ Every document states its own evidence status. Treat claims as follows:
 | [ADR-006 Release signing](architecture/ADR-006-release-signing.md) | Keys and signing boundary |
 | [ADR-007 Rust artifact guard](architecture/ADR-007-rust-artifact-guard.md) | Pre-signing artifact validation |
 | [ADR-008 Rust maintenance service](architecture/ADR-008-rust-maintenance-service.md) | Maintenance service language choice |
+| [ADR-009 Platform feasibility on the available host](architecture/ADR-009-platform-feasibility-on-the-available-host.md) | Whether the current builder can produce the platform |
+| [ADR-010 De-Googled distribution and app store](architecture/ADR-010-degoogled-distribution-and-app-store.md) | F-Droid only, no Play, and what that costs |
 | [Product profile](android/PRODUCT_PROFILE.md) | Package and product definition |
-| [GMS and Play Store](android/GMS_AND_PLAY_STORE.md) | Why GMS is excluded |
+| [GMS and Play Store](android/GMS_AND_PLAY_STORE.md) | Why Play and GMS are withdrawn |
+| [App store integration](android/APP_STORE_INTEGRATION.md) | How F-Droid is bundled into the ROM |
 | [Platform bringup](android/PLATFORM_BRINGUP.md) | Android platform integration plan |
 
 ## Hardware
