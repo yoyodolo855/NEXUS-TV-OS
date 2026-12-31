@@ -1595,3 +1595,13 @@ output directories. So this is the known behaviour, not a new discrepancy.
 
 The fragment change that disabled both drivers has been **reverted**. It was justified by a
 claim that is now disproven, and leaving it would encode a wrong reason in the profile.
+
+## 2026-12-31 the rebuilt diagnostic config is byte-identical to the documented one
+
+The clean-directory rebuild with both vendor drivers enabled produced
+`O/.config` SHA-256 `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`,
+the exact digest recorded in `docs/kernel/BUILD_LEDGER.md`. The embedded banner is
+`Linux version 6.1.172-nexus (nexusbuild@kamyar) ... clang 18.1.3 ... LLD 18.1.3`.
+So the documented build command reproduces the configuration byte-for-byte; only the
+Image digest varies across output directories, as the ledger already records
+(`-fdebug-compilation-dir`).

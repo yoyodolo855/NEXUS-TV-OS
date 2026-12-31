@@ -12,9 +12,11 @@
 > - **Writes are one command now.** `scripts/flash/box-test.py` verifies locally, pushes,
 >   verifies on the device, writes, reads back, verifies again, and optionally triggers.
 >   The hand-typed sequence below is kept only as historical detail.
-> - **The diagnostic profile cannot currently be rebuilt** — two vendor drivers do not
->   compile. See `BUILD_HISTORY.md` 2026-12-31. Do not flash the old diagnostic Image
->   assuming it can be regenerated.
+> - **The diagnostic profile builds.** A fresh rebuild from the merged fragments on
+>   2026-12-31 finished with exit 0, zero errors, Image 35,823,624 bytes, and a `.config`
+>   byte-identical to the documented `afe3d2f06d…`. Both vendor drivers labelled
+>   "do not compile" in an earlier note compile and link; that note came from a
+>   corrupted reused build directory and is retracted (see `BUILD_HISTORY.md`).
 > - **Two out-of-band instruments exist**: the [serial console](SERIAL_CONSOLE.md), and the
 >   [status-LED progress channel](KERNEL_PROGRESS_CHANNEL.md), which needs no hardware.
 >
