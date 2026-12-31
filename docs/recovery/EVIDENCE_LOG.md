@@ -2085,3 +2085,30 @@ properties**; the node it adds is `/memory`, which is absent from the shipped tr
 The fixups are benign: no clock, regulator or power-domain content is injected. So a
 replacement tree cannot be failing because of what the loader patches, and the power-off
 is not caused by a fixup colliding with the tree.
+
+## 2026-12-31 — Rockchip's current U-Boot is still 2017.09
+
+Class: **CONFIRMED** from the source itself.
+
+`https://raw.githubusercontent.com/rockchip-linux/u-boot/next-dev/Makefile`:
+
+```
+VERSION = 2017
+PATCHLEVEL = 09
+```
+
+`next-dev` is the branch Rockchip uses for current work. The unit's installed bootloader
+is `U-Boot 2017.09-gda9cccb-210610`, built 2021-08-02. **The base version is the same.**
+
+This settles the question in the direction that matters: replacing the bootloader with
+Rockchip's newest tree would not change its generation, only its patch level. Combined
+with the earlier finding that the arm64 hand-off contract is unchanged between 4.19 and
+6.1, and that the installed ATF advertises PSCI 1.1 and SMCCC 1.2, there is no remaining
+source-level reason to expect a bootloader update to make a 6.1 kernel start.
+
+The experiment is therefore **not** worth its risk. Flashing the `uboot` FIT would cost a
+recoverable-but-real brick risk to test a hypothesis that the vendor's own source
+contradicts.
+
+The serial console remains the only measurement that can separate "the loader never
+jumped" from "the kernel ran and died". Everything else is now inference.
