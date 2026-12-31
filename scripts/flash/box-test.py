@@ -196,7 +196,12 @@ def main(argv):
             print(f"device did not return within {POLL_SECONDS * POLL_LIMIT}s")
             print("It needs a physical power cycle. After power-on, run --clear-misc.")
             return 3
-        print(f"device returned after about {secs}s")
+        # Record what came back, not just that something did: a recovery boot and a
+        # fallback to Android are different outcomes and must not be conflated.
+        info, _ = adb(args.device, "shell",
+                      "echo kernel=$(uname -r) bootreason=$(getprop ro.boot.bootreason) "
+                      "uptime=$(cut -d' ' -f1 /proc/uptime)", check=False, timeout=30)
+        print(f"device returned after about {secs}s: {info or 'no response'}")
         return 0
 
     except SystemExit_code as e:
