@@ -189,3 +189,33 @@ the first 200 lines and the last 50 are enough — say which part was cut.
 | Text appears only after Android starts | adapter connected too late, or logging started too late | set logging first, then power on |
 | Works until it doesn't, then nothing | loose dupont wire | reseat; these are friction fit only |
 | Adapter gets hot | VCC connected to something | disconnect VCC immediately |
+
+## Why SSH and adb cannot replace this
+
+This question comes up every session, so it is answered here once. The limit is not the
+transport — adb and SSH are both fine — it is **when each channel exists**.
+
+| Phase of a boot | adb | SSH | network | serial |
+|---|---|---|---|---|
+| U-Boot / loader | no | no | no | **yes** |
+| Kernel before drivers | no | no | no | **yes** |
+| Kernel after network comes up | no | no | maybe | **yes** |
+| Android running | **yes** | **yes** | yes | yes |
+| Hung, or powered off | no | no | no | **yes**, because the adapter is independent |
+
+Everything logged in from a running Android system is available over adb or SSH, and has
+been used: the vendor kernel configuration (`/proc/config.gz`), the live device tree
+(`/sys/firmware/fdt`), `/proc/iomem`, the regulator, power-domain and clock summaries,
+partitions, the IR and LED nodes, and the Widevine/TEE state. None of that needed a console.
+
+**The data that is missing comes from a boot that fails.** A 6.1 image that does not boot
+produces no `adbd`, no `sshd` and no network stack, because those are all part of the
+system that failed to start. Nothing can be extracted remotely from a machine whose network
+is not up — that is not a tooling gap, it is the definition of the failure.
+
+The serial adapter works where the others cannot because it is **out of band**: it does not
+depend on the software that is failing. That is what it is for.
+
+A second, cheaper out-of-band channel exists and needs no hardware at all — the status LED,
+driven by the kernel's first instructions. See
+[KERNEL_PROGRESS_CHANNEL.md](KERNEL_PROGRESS_CHANNEL.md).
