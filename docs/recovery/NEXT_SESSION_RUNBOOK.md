@@ -1,4 +1,35 @@
-# Next session at the box — one cycle, no ADB needed
+# Next session at the box
+
+> **Status as of 2026-12-31: this page is partly superseded. Read this block first.**
+>
+> What changed since it was written on 2026-12-29:
+>
+> - **The image header's `kernel_addr` is ignored.** The loader places the kernel at
+>   `0x00a00000` from `kernel_addr_r`. Anything here that reasons about that field is moot.
+> - **The `misc` trap is avoidable.** `python3 scripts/flash/box-test.py --clear-misc
+>   --device HOST:PORT` zeroes the boot command from a running system, so Loader mode is no
+>   longer needed to undo a failed test.
+> - **Writes are one command now.** `scripts/flash/box-test.py` verifies locally, pushes,
+>   verifies on the device, writes, reads back, verifies again, and optionally triggers.
+>   The hand-typed sequence below is kept only as historical detail.
+> - **The diagnostic profile cannot currently be rebuilt** — two vendor drivers do not
+>   compile. See `BUILD_HISTORY.md` 2026-12-31. Do not flash the old diagnostic Image
+>   assuming it can be regenerated.
+> - **Two out-of-band instruments exist**: the [serial console](SERIAL_CONSOLE.md), and the
+>   [status-LED progress channel](KERNEL_PROGRESS_CHANNEL.md), which needs no hardware.
+>
+> **When you are back at the unit, in order:**
+>
+> 1. Serial: capture an ordinary boot first, as the control. If that produces nothing, stop
+>    — the capture path is wrong and every later result would be uninterpretable.
+> 2. Capture one 6.1 image. The question is only whether the log shows U-Boot then nothing,
+>    or U-Boot then kernel messages.
+> 3. If no adapter yet: boot the LED-marked kernel and watch the `work-led`. Lit means the
+>    CPU executed our code.
+> 4. After any failure, `--clear-misc` before powering on, so the unit returns to Android.
+
+## Historical procedure, 2026-12-29 (kept for detail)
+
 
 **Written 2026-12-29. Nothing here has been run.** Read
 [EVIDENCE_LOG.md](EVIDENCE_LOG.md) 2026-12-29 first: the previous attempt left a
