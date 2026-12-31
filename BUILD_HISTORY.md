@@ -1470,3 +1470,15 @@ reproducibility remains unverified.
   question being asked — "does a 6.1 kernel execute at all" — does not depend on that
   profile. When the diagnostic profile is needed again it must first be made buildable, and
   the two failing drivers are the starting point.
+
+- **Fix and verification, same day.** The diagnostic fragment now sets
+  `CONFIG_CHARGER_SC8551=n` and `CONFIG_IIO_ST_LSM6DSR=n`. After merging
+  `rockchip_defconfig` + `android-14.config` + the project fragments the resulting config
+  contains `# CONFIG_CHARGER_SC8551 is not set` and `# CONFIG_IIO_ST_LSM6DSR is not set`,
+  which is the config-level proof. A full compile is still the real proof and has not been
+  re-run.
+
+  **Process trap worth knowing:** the first attempt to verify this appeared to fail because
+  the merge used the fragments copied into `handoff/src` on the build host, not the edited
+  files in the repository. Repository edits to `kernel/configs/` must be copied to that
+  location before a build or a verification, or the old config is silently used.
