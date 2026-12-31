@@ -80,3 +80,112 @@ exactly where it died.
 The raw captured text. Save to a file and paste it in full; do not summarise or trim the
 first lines, and do not attempt to make it look tidy. If it is long, the first 200 lines
 and the last 50 are enough, but say which part was cut.
+
+## Windows walkthrough, start to finish
+
+This is the whole procedure for the first session with the adapter. It assumes no prior
+serial experience and no Linux machine.
+
+### 1. What you need
+
+| Item | Detail |
+|---|---|
+| USB-to-TTL adapter | **3.3 V** logic level. CH340, CP2102 or FT232 all work; avoid PL2303 clones at this baud. |
+| Wires | 3 female-to-female dupont leads (GND, TX, RX) |
+| Multimeter | optional but useful for finding ground |
+| Software | PuTTY (single .exe, no install) |
+
+**Do not connect the adapter's VCC pin.** The box has its own power supply. Feeding 3.3 V
+into a powered board is how hardware gets damaged.
+
+### 2. Find the debug header
+
+Look on the board for a row of **3 or 4 unpopulated pads**, often near the SoC under the
+heatsink or beside the eMMC, sometimes labelled `DEBUG`, `UART`, `GND/TX/RX`, or `J1`.
+
+- **Ground** can be confirmed with a multimeter: continuity (or near-zero resistance) to
+  the outer barrel of the DC jack, or to any large metal can/shield.
+- If there are 4 pads and one reads a steady 3.3 V against ground, that is VCC — **leave it
+  unconnected**.
+- The other two are TX and RX. You will not know which is which until you try; swapping them
+  is harmless.
+
+Work with the box **unplugged** from power while attaching wires.
+
+### 3. Install the adapter driver
+
+Plug the adapter into the PC. Open **Device Manager** (Win+X → Device Manager).
+
+- Under **Ports (COM & LPT)** you should see something like `USB-SERIAL CH340 (COM5)`.
+- If you see an unknown device with a yellow mark, install the vendor driver for the chip
+  (CH340 → WCH, CP2102 → Silicon Labs, FT232 → FTDI).
+- **Note the COM number.** That is what goes into PuTTY.
+
+### 4. Wire it up
+
+| Adapter | Board |
+|---|---|
+| GND | GND |
+| RX | board **TX** |
+| TX | board **RX** |
+| VCC | **not connected** |
+
+TX and RX cross over: the adapter listens on the board's transmit line.
+
+### 5. Configure PuTTY
+
+1. Session → Connection type: **Serial**
+2. Serial line: `COM5` (whatever Device Manager said)
+3. Speed: **1500000**
+4. Connection → Serial: Data bits **8**, Stop bits **1**, Parity **None**, Flow control
+   **None**
+5. **Session → Logging**: choose *All session output*, set a filename such as
+   `C:\nexus-evidence\serial-<date>.log`, and pick *Always append*
+
+**Set logging before you power on.** The interesting part is the first two seconds, and a
+log started afterwards is missing exactly that.
+
+### 6. Capture a normal boot first — this is the control
+
+With the adapter connected and PuTTY open and logging, **power the box on normally** (no
+test image, ordinary Android boot).
+
+You should see the bootloader's banner and then kernel messages. This step proves the
+adapter, the baud rate, the wiring and the logging all work. **Without it, silence later
+means nothing** — that mistake has already cost this project several tests.
+
+What a good capture looks like, in order:
+
+1. a line naming U-Boot and its build date
+2. memory and storage detection
+3. `earlycon: uart8250 at MMIO32 0xfe660000`
+4. `Linux version 4.19.172` and `Machine model: Rockchip RK3566 BOX DEMO V10`
+5. driver messages, then Android starting
+
+### 7. Then capture the test
+
+Only after step 6 succeeds. Tell me you are ready; I flash the test image over adb and
+trigger it, and you capture that boot the same way.
+
+The result is read like this:
+
+| What the log shows | Meaning |
+|---|---|
+| U-Boot banner, then **nothing** | the loader never handed over, or the kernel died before `earlycon` |
+| U-Boot banner, then **kernel messages that stop at a specific line** | the kernel started and failed at that line — the log is the diagnosis |
+| **Recovery UI or Android up** | it booted |
+
+### 8. Send me the log
+
+Save the file from step 5 and send it whole. Do not trim the beginning. If it is large,
+the first 200 lines and the last 50 are enough — say which part was cut.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Nothing at all, not one character | TX/RX the wrong way round, or no ground | swap TX and RX; check GND |
+| Garbage characters (`�`, `ÿ`) | wrong baud | confirm **1500000**; if still garbage try **115200** |
+| Text appears only after Android starts | adapter connected too late, or logging started too late | set logging first, then power on |
+| Works until it doesn't, then nothing | loose dupont wire | reseat; these are friction fit only |
+| Adapter gets hot | VCC connected to something | disconnect VCC immediately |
