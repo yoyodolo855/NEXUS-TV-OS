@@ -219,6 +219,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `summarize-inventory.py` | Private offline evidence review of one inventory |
 | `inventory-sections.txt` | Sections collected |
 | `identity_baseline.py` | Capture and compare the pre/post-run identity baseline (properties, kernel, partition digests, BCB) |
+| `check-commit.sh` | Run the static checks against a commit in a temporary worktree, so a commit that is missing part of its intended changes fails locally instead of in CI |
 
 ### `scripts/flash/`
 
