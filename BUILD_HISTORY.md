@@ -1533,3 +1533,39 @@ reproducibility remains unverified.
 - The image is **not packed into a boot artefact yet**; that is deliberate, because the LED
   artefact is the one the next hardware session needs and packing another 100 MB image with
   no plan to flash it would only add clutter.
+
+## 2026-12-31 correction: the "does not compile" claim was probably an artefact
+
+The entry above concluded that the diagnostic profile could not be built because two vendor
+drivers do not compile. **That conclusion is now in doubt**, and the reasoning was faulty in
+a way worth recording.
+
+What was actually done: a build was run against `work/diagpolicy.ssHA5HZ2/diag`, whose
+`.config` had been reused across several attempts and whose `.config.old` is a **stale x86
+config**. Comparing that `.config` with a freshly merged one shows
+`CONFIG_ARCH_ROCKCHIP: n -> y`, which is not a plausible diagnostic profile at all — a kernel
+for this board cannot have Rockchip platform support disabled. The build directory was
+therefore corrupt, and the compile errors were produced under it.
+
+What contradicts the claim directly: both identifiers the drivers "could not find" **are
+defined in the tree, unconditionally**:
+
+| Identifier | Defined at |
+|---|---|
+| `POWER_SUPPLY_PROP_CP_CHARGING_ENABLED` | `include/linux/power_supply.h:202`, a plain enum member |
+| `IIO_STEP_COUNTER`, `IIO_GESTURE` | `include/uapi/linux/iio/types.h`, plain enum members |
+
+Nothing guards them, so a driver referencing them compiles whenever it is built.
+
+**So the honest current position is:**
+
+- A freshly merged profile **does build**: `BUILD_RC=0`, zero errors, Image 35,756,040 bytes,
+  hardening PASS — but that build had the two drivers disabled by the fragment change.
+- Whether it builds **with** them enabled is being tested in a fresh directory, from the
+  merged fragments, with those two lines stripped. Until that finishes, "the profile does not
+  compile" is unproven and should not be relied on.
+- The earlier `reproducibility problem` framing was premature. A corrupted build directory is
+  not a broken profile.
+
+The lesson is the same one this project keeps re-learning: **the build directory is state, and
+state that is reused across configurations produces failures that look like source defects.**
