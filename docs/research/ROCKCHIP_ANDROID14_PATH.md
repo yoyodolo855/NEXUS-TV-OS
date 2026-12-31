@@ -49,3 +49,39 @@ The honest target is not "boot our 6.1 kernel from the stock Android 11 layout".
 board's device tree and its own boot chain, with our changes layered on top. Phase 4's
 kernel experiments remain worth finishing — they are cheap and they answer a real question
 — but they should be understood as diagnostics, not as the delivery mechanism.
+
+## Addendum, same day: the manifest is public, the sources behind it are not
+
+The chain was followed to the end, because "use the vendor SDK" is only useful if the
+vendor SDK can actually be obtained.
+
+1. `github.com/radxa/manifests` has a branch **`Android14-rkr6-rock3c`**. That is a real
+   Android 14, rkr6 (kernel 6.1) manifest for a **RK3566** board, and it is public.
+2. Its `rockchip-u1-release.xml` sets every Rockchip remote to
+   **`https://gitlab.com/rockchip_android14_radxa_rkr6`**.
+3. Anonymous `git ls-remote` against that path asks for credentials, which is what a
+   missing or private repository looks like.
+4. The GitLab API answers **200** for the group, so it exists, but it lists exactly
+   **one** public project: `rktools`, on branch `radxa_andorid14_rkr6_u1`.
+
+**Conclusion: the manifest is obtainable; the tree behind it is not, anonymously.** A
+public Android 14 rkr6 source tree for RK3566 was not found through this route.
+
+### Why this matters for D11
+
+[D11](../../DECISIONS.md) accepts the Rockchip BSP 6.1 kernel and cites a "Radxa ROCK 3C
+Android 14 manifest" as the reason it is achievable. That citation is **correct about the
+manifest existing** and **silent about the sources being private**. The distinction matters:
+the decision's premise is fine for the *kernel*, which is public at
+`github.com/rockchip-linux/kernel` (branch `develop-6.1`, and already on the build host),
+but the *platform* tree that would produce a device image is not publicly available at
+that path.
+
+### What this leaves
+
+- **Kernel work is unblocked**, as it has been: `develop-6.1` is public and pinned.
+- **A device-target platform build needs either** vendor access to that GitLab group,
+  **or** the generic AOSP tree plus our own device configuration and vendor blobs taken
+  from the unit's own partitions. The second is slower and entirely within our control.
+- The earlier conclusion stands and is now better supported: this project's realistic route
+  is AOSP + our own device target, not "sync the vendor SDK and build".
