@@ -1511,3 +1511,25 @@ reproducibility remains unverified.
 - **Why `rockchip_defconfig` and not the diagnostic profile**: the profile does not compile
   (see above), and the question this artefact answers — does the CPU execute our kernel at
   all — does not depend on it.
+
+## 2026-12-31 the diagnostic profile builds again, verified
+
+- **Result: `BUILD_RC=0`, 0 compiler errors**, Image **35,756,040 bytes**,
+  SHA-256 `e36fd31115583eebf1da54c4e0e4a1d6b1a717f157e7958d1a30b66023e4d560`,
+  `CONFIG_LOCALVERSION="-nexus"`, arm64 magic valid, `text_offset 0`, `flags 0xa`.
+- **Built from the profile as merged**, not from a hand-edited config: `rockchip_defconfig` +
+  `android-14.config` + `nexus_x88pro.config` + `diagnostic.config`, with the two vendor
+  drivers disabled in the fragment. Both disables were confirmed inside the build before
+  compiling (`CHECK_8551=1`, `CHECK_IMU=1`), so the success is the profile's and not an
+  accident of a stale config.
+- **Hardening policy satisfied**: `scripts/build/check-diagnostic-hardening.py` reports
+  **PASS — 9 implementation symbols present** (init_on_alloc, kstack offset randomisation,
+  three seccomp symbols among them). Its own note applies: this shows the code is linked,
+  not that any path executes it.
+- **Reproducibility restored.** The entry above recorded that the published diagnostic Image
+  could not be rebuilt. It can now, and the new image is not byte-identical to the old one
+  because two drivers are disabled — so the old `f6d3341…` remains an artefact of unknown
+  provenance, while this one has a recorded recipe.
+- The image is **not packed into a boot artefact yet**; that is deliberate, because the LED
+  artefact is the one the next hardware session needs and packing another 100 MB image with
+  no plan to flash it would only add clutter.
