@@ -115,6 +115,16 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `src/main.rs` | Fail-closed pre-signing validation: path traversal, symlinks, size, SHA-256, private-key rejection |
 | `Cargo.toml`, `Cargo.lock` | Binary crate, no dependencies, edition 2021, MSRV 1.75 |
 
+## `tools/dt-compare/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Usage, exit codes, a worked example from real `dtc` output, and the limits of the filter |
+| `src/lib.rs` | Flattened-device-tree parser (header, reservations, structure and strings blocks), tree model, diff, relevance filter, argument parsing |
+| `src/main.rs` | Loads two blobs, prints the report header, maps the result to an exit status |
+| `src/tests.rs` | 43 tests, every blob constructed in the test code, including a dozen malformed-blob cases each asserting a specific parse error |
+| `Cargo.toml`, `Cargo.lock` | Binary plus library, no dependencies, edition 2021, MSRV 1.75 |
+
 ## `vendor/`, `config/`, `bootloader/`, `release/`
 
 | File | Purpose |

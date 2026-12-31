@@ -5,8 +5,9 @@ Compare two flattened device trees and report what actually changed.
 This exists because a 6.1 kernel does not boot on a board whose stock kernel is
 4.19, and the device tree is one of the few inputs that changed between those
 boots. Doing that comparison with `dtc -I dtb -O dts` and a text diff is slow and
-misleading: `dtc` reorders properties, renumbers phandles, and prints a property
-that gained a cell in a way that is easy to miss. This reads the blobs.
+misleading: `dtc` sorts properties, and a property whose value gained or lost a
+cell prints as one more or one fewer number in a list, which is exactly the
+change a text diff makes hardest to see. This reads the blobs.
 
 ## Usage
 
