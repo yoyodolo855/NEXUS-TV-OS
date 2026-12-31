@@ -90,3 +90,32 @@ stays blocked and reported as blocked until then.
 None of the Phase 4 work depends on this decision. The kernel, the diagnostic
 artifacts, the loader audit, the recovery path and the device documentation are
 useful under every option, and the boot experiment remains the next step regardless.
+
+## Measured outcome, 2026-12-31: the blocking premise no longer holds
+
+This ADR was opened because `soong_build` needed 26 GB RSS on a 31.3 GiB host. The host has
+since been upgraded to **61.3 GiB**, and the same tree was built to completion:
+
+| Measurement | Value |
+|---|---|
+| Target | `android-17.0.0_r2`, unmodified |
+| Result | **`Build Succeeded: 231893 steps`, `EXIT=0`** |
+| Elapsed | **28 h 36 m** (2.29 steps/s) |
+| Disk | about 260 GB for tree plus `out/`; 182 GB free afterwards |
+| Product | `generic_arm64` — **not a bootable device image** |
+
+So the specific constraint this ADR was raised about — memory pressure making
+`soong_build` impossible — **is resolved by the upgrade**. Options A (larger host) and B
+(reduced Android tree) are no longer motivated by memory.
+
+What remains true, and is a different concern:
+
+- the build is **slow** rather than impossible, which matters for iteration but not for
+  feasibility;
+- the completed product is a **generic platform**, not a device image. There is no kernel
+  to pack, so `boot.img` is absent and `ramdisk.img` is a stub. "AOSP builds" and "the
+  device boots" are separate gates, and only the first is demonstrated.
+
+**The decision in this ADR is left to the owner.** The evidence now supports keeping the
+existing direction (build the platform on this host) rather than changing platform target,
+because the host completed the work it was said to be unable to do.
