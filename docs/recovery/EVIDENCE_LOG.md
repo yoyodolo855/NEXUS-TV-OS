@@ -1903,3 +1903,34 @@ because MASKROM/Loader mode can restore it.
   Under investigation in `docs/research/BOOTLOADER_HANDOFF.md`.
 - Whether the power-off is ATF panicking (PSCI SYSTEM_OFF) or the PMU being cut. Both
   remain possible; distinguishing them needs a console.
+
+## 2026-12-31 — queued: two tests for the power-off mechanism
+
+Class: **PREPARED, not yet run.** Recorded so the reasoning survives the gap between
+sessions.
+
+The research established that the arm64 hand-off contract is unchanged between 4.19 and
+6.1, and that Rockchip still pairs 6.1 with this same U-Boot/BL31 generation. That
+removes the "bootloader is too old" explanation this project had been leaning on.
+
+What the evidence then points at: a **6.1-era device tree powers the box off even under
+the stock 4.19 kernel** (`dtonly`, then `B`). A kernel that boots every stock image
+cannot be failing at hand-off, so the mechanism is likely power domains or clocks being
+torn down as unused. That has a documented escape flag.
+
+| Image | Kernel | Tree | Command line addition | SHA-256 |
+|---|---|---|---|---|
+| H1 | Rockchip 6.1 | vendor, `vccio1/4/6` at 1.8 V | `clk_ignore_unused pd_ignore_unused` | `9b18dbe3360b63e83b230361ca92eeab4075733a964d3f0da22078011a186e66` |
+| H2 | **stock 4.19** | our tree | same | `9d292f7c699116f5ef39605547ecbc594926a4eab0983d6f07c294c9616224df` |
+
+Both verified before queueing: DTBO offset equals the real block, bytes `d7b7ab1e`, and
+the appended parameters sit at the end of the 512-byte command line.
+
+H2 runs first and is the sharper test. It is the combination that already fails with a
+kernel known to boot, so it isolates the mechanism with the fewest moving parts.
+
+- **H2 boots** -> power domains or clocks are being switched off as unused, which is a
+  device tree declaration problem and is fixable in the tree.
+- **H2 still powers off** -> the teardown theory is wrong, and the next discriminator is
+  the one the research recommends: whether the USB port stays enumerated after a failed
+  boot, which separates "the loader never jumped" from "the kernel ran and died".
