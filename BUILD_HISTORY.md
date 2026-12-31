@@ -1441,3 +1441,32 @@ reproducibility remains unverified.
   demonstrated for the platform tree. "Boots" needs a **device target** — kernel, device
   tree, vendor blobs and a product makefile for this board — which is Phase 4's job, not
   something another platform build can supply.
+
+## 2026-12-31 the diagnostic profile cannot currently be rebuilt from the pinned tree
+
+- **Finding:** building the diagnostic configuration (`rockchip_defconfig` + `android-14.config`
+  + the project fragments, as used for the published diagnostic Image) **fails to compile**
+  in the pinned Hardkernel tree at `3d9a2eac4`. Two vendor drivers break it:
+
+  | File | Error |
+  |---|---|
+  | `drivers/power/supply/sc8551_charger.c` | `POWER_SUPPLY_PROP_CP_*` identifiers undeclared (10+) |
+  | `drivers/iio/imu/st_lsm6dsr/st_lsm6dsr_core.c` | `IIO_STEP_COUNTER`, `IIO_STEP_DETECTOR`, `IIO_SIGN_MOTION`, `IIO_TILT`, `IIO_GESTURE` undeclared |
+
+  Both are Rockchip/vendor drivers enabled by the defconfig whose sources are inconsistent
+  with this tree's headers. The tree cannot build that configuration as it stands.
+
+- **Contradiction with the record:** the published diagnostic Image (`f6d3341…`, built
+  2026-12-25) is attributed to this tree and this profile. Either the tree or the config
+  differed at that point. **The diagnostic kernel is therefore not currently reproducible**,
+  and that is a project-integrity problem, not a build annoyance.
+
+- **What does build:** `rockchip_defconfig` alone compiles — it is what produced
+  `bisect-defconfig.img` (100,663,296 bytes, `85b4241e…`). So the tree is not broken; the
+  *profile* is.
+
+- **Consequence for the LED test:** the boot-progress kernel is being built from
+  `rockchip_defconfig` with the marker patch, not from the diagnostic profile, because the
+  question being asked — "does a 6.1 kernel execute at all" — does not depend on that
+  profile. When the diagnostic profile is needed again it must first be made buildable, and
+  the two failing drivers are the starting point.
