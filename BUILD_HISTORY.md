@@ -1482,3 +1482,32 @@ reproducibility remains unverified.
   the merge used the fragments copied into `handoff/src` on the build host, not the edited
   files in the repository. Repository edits to `kernel/configs/` must be copied to that
   location before a build or a verification, or the old config is silently used.
+
+## 2026-12-31 the LED-marked kernel builds, and the marker is verified in the binary
+
+- **Built from `rockchip_defconfig`** with `0001-led-boot-marker.patch` applied, in a fresh
+  directory, `LOCALVERSION="-nexus-led"`. Result **`BUILD_RC=0`**, Image **36,821,000
+  bytes**, and the pinned tree left **clean** afterwards.
+- **The marker is in the kernel, not just in the patch.** Disassembly of `head.o` at
+  `primary_entry`:
+
+  ```
+  0: d2bfbac9  mov  x9, #0xfdd60000
+  4: 52a0010a  mov  w10, #0x80000
+  8: b900052a  str  w10, [x9, #0x4]     ; SWPORT_DDR: pin 19 output
+  c: b900012a  str  w10, [x9]           ; SWPORT_DR: drive high
+  ```
+
+  The exact 16-byte sequence is present in the final Image. `primary_entry` links at
+  `0xffffffc009d6921c` while `_text` is at `0xffffffc008000000`, which is why the bytes sit
+  at image offset `0x1d6921c` rather than near the start — the linker does not place the
+  entry first, and searching for it near offset 0 would have wrongly suggested it was
+  missing.
+
+- **Artefact**: `LED1`, hash
+  `5be656715c69ab390942f6a39993bdbefadd7bfa136e0fef148a8eb9fab8ab53`, marked kernel with
+  the stock device tree, stock ramdisk and a valid DTBO at a recomputed offset.
+
+- **Why `rockchip_defconfig` and not the diagnostic profile**: the profile does not compile
+  (see above), and the question this artefact answers — does the CPU execute our kernel at
+  all — does not depend on it.
