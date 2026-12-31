@@ -3,6 +3,17 @@
 **Status: analysis and ordered next actions. NOT executed, NOT authorized by
 this page.**
 
+> **Superseded artefact (2026-12-31).** The `layout.img` section below was built on
+> 2026-12-27 with `mkbootimg`, which writes no recovery DTBO (`dtbo_size = 0`). The
+> 2026-12-30 control (`ctrl-nodtbo`, stock kernel and tree with the DTBO removed)
+> failed to boot, so an artefact without a DTBO is not a viable handoff candidate
+> for this board. Every later pack therefore repacks a stock image with
+> `scripts/build/repack-boot-image.py` so the DTBO is carried with a recomputed offset.
+> The current test artefacts are `LED1` (`5be65671…`, stock recovery plus the
+> LED-marked 6.1 kernel) and the fresh diagnostic build
+> (`dddc388f…`, Image 35,823,624 B, config `afe3d2f0…`). Keep this page for the
+> analysis and ordering; do not rebuild `layout.img` from it as a handoff image.
+
 This page holds one thing: the order in which the open questions should be
 closed before a handoff is attempted. It does not restate the loader conclusion
 or the gate definitions.
