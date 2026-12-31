@@ -76,3 +76,67 @@ Notes:
 - The image written equals the content already on the partition, so the box state did not change. The test proves the write path (permissions, block device, `dd`, flush, read-back) on this unit.
 - One `iflag=direct` read-back returned an empty stream (toybox `dd` direct-I/O on this block device). A normal read after flushing gave the correct hash. Use a normal read after `blockdev --flushbufs` for verification.
 - No reboot was done. Booting with a restored `boot`/`uboot` is a separate, higher-risk test (NOT TESTED).
+
+## What this backup already answers
+
+This section exists because the same information was re-derived from scratch more than
+once. **Before investigating the boot chain, the partition layout or the stock device
+tree, read here first and read the images themselves** — the backup is the authoritative
+source and it is already on the build server.
+
+Every item below was read directly out of the gzip images in this backup, not inferred
+from a datasheet or a vendor page.
+
+### Boot chain
+
+| Component | Value | Where it lives |
+|---|---|---|
+| U-Boot | `U-Boot 2017.09-gda9cccb-210610 #foxluo` built 2021-08-02, with `aarch64-linux-gnu-gcc (Linaro GCC 6.3-2017.05) 6.3.1` | inside the `uboot` FIT |
+| ATF / BL31 | `v2.3():v2.3-134-gc2d509965-dirty`, SCMI over SMCCC | inside the `uboot` FIT |
+| OP-TEE | present, same FIT | inside the `uboot` FIT |
+| `trust` partition | **4,194,304 bytes of zeros** | its own partition |
+
+The FIT describes itself as "FIT Image with ATF/OP-TEE/U-Boot" and holds two redundant
+copies. **A change to ATF therefore means rebuilding and flashing the whole `uboot` FIT,
+not the `trust` partition** — flashing `trust` would do nothing.
+
+### Stock boot and recovery images
+
+| | `boot` | `recovery` |
+|---|---|---|
+| kernel | 31,318,024 at `0x10008000` | same |
+| ramdisk | 822,484 | **38,342,727** |
+| `second` (resource image) | 5,641,728 | 5,641,728 |
+| DTBO | **none** | 623 bytes |
+| v2 `dtb` | 108,583 at `0x11f00000` | same |
+
+The stock command line is in the header and reads
+`console=ttyFIQ0 … init=/init rootwait ro loop.max_part=7 … buildvariant=userdebug`.
+
+### Device tree
+
+The board's tree is stored twice and the two copies are **byte-identical**: as
+`rk-kernel.dtb` inside the `second` resource image, and as the v2 `dtb` block. It is
+108,583 bytes and declares `rockchip,rk3566-box-demo-v10`.
+
+### DTBO
+
+`dtbo.img` holds exactly **one overlay with a 559-byte payload**. That is the whole
+recovery-mode overlay; it is small enough to decompile and read if its contents ever
+matter.
+
+### What the backup cannot answer
+
+- **The stock kernel configuration.** `IKCONFIG` is **not** enabled in this kernel, so no
+  `.config` can be extracted from the image. If the vendor's configuration is needed it
+  must come from `/proc/config.gz` on a running system, and that has to be checked rather
+  than assumed.
+- `userdata` and RPMB, as recorded above.
+
+### Restore readiness
+
+Re-verified 2026-12-31: `uboot`, `trust`, `head`, `boot` and `recovery` all match their
+`FILES.sha256` entries, and `uboot.img.gz` decompresses to exactly 4,194,304 bytes — the
+partition size. The restore path for the boot chain is therefore intact and the images
+fit their partitions exactly. **Restore of `boot` or `uboot` has never been tested**;
+only `misc` has.
