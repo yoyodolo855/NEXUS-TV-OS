@@ -53,8 +53,9 @@ store, and does not pretend to be a certified device.
 
 ## Release checks
 
-- `python3 scripts/product/audit_packages.py --profile minimal ...` remains the package
-  gate. The `licensed-play` profile is retired and must not be used for a release.
+- `python3 scripts/product/audit_packages.py --base ...` remains the package gate. The
+  `licensed-play` profile has been **removed** from the tool, not merely retired, so no
+  release path can select it.
 - Network observation during setup, idle, playback and update must show **no Google
   endpoints**. Package membership cannot prove that; only measurement can.
 

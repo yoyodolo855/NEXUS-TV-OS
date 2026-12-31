@@ -1,4 +1,5 @@
-# Minimum identity checks for licensed-play; not a distribution manifest.
+# Google package IDs that must never appear in a release (D23). A denylist, not a
+# distribution manifest: any of these on the device is a failure.
 com.android.vending
 com.google.android.gms
 com.google.android.gsf

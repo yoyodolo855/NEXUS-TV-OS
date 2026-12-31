@@ -72,8 +72,9 @@ attempt will be made to spoof attestation or integrity to recover it.
 
 ## Verification
 
-- `scripts/product/audit_packages.py --profile minimal` remains the release gate.
-- The `licensed-play` profile stays in the tool but is **retired**: it must not be used for
-  a release, and its removal is deferred so this change stays doc-only.
+- `scripts/product/audit_packages.py` remains the release gate.
+- The `licensed-play` profile has been **removed from the tool**, with the tests updated so
+  the flag cannot return unnoticed. Keeping an unused licence path in a de-Googled release
+  would be a trap for the next person.
 - Network observation during setup, idle, playback and update must show no Google
   endpoints. This is a release check, not a one-off.

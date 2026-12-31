@@ -12,19 +12,19 @@
 
 ## Offline package gate
 
-1. Derive `base.txt` independently from the pinned product build, module manifests and dependency review. List **every expected installed package** for the reference user, including `android`, overlays and disabled packages. For `licensed-play`, also prepare `play.txt` containing only the exact approved additions, including the [core IDs](../../config/product/play-core.txt). Lists use one bare case-sensitive ID per line, optional blank lines and whole-line `#` comments. No patterns or duplicates. Keep a review record per ID with purpose, source, version, signer, licence, dependency evidence and reviewer. Tie both lists to the build and setup stage. Never approve a list copied blindly from the observed inventory.
+1. Derive `base.txt` independently from the pinned product build, module manifests and dependency review. List **every expected installed package** for the reference user, including `android`, overlays and disabled packages. There is no Play variant (D23). The [core IDs](../../config/product/play-core.txt) are a denylist of Google packages that must never appear. Lists use one bare case-sensitive ID per line, optional blank lines and whole-line `#` comments. No patterns or duplicates. Keep a review record per ID with purpose, source, version, signer, licence, dependency evidence and reviewer. Tie both lists to the build and setup stage. Never approve a list copied blindly from the observed inventory.
 2. On a future authorized clean test build before personal installs or restores, save a complete listing for each relevant user. Example **READ**, Linux host with an already authorized test connection: `adb shell pm list packages --user 0 > installed.txt`. Expect successful exit and `package:ID` lines. Verify the intended TV user; substitute its numeric ID and use its matching baseline. On command failure, discard the capture and resolve access or user selection. Do not enable debugging on a release device for this check. See [ADB package manager](https://developer.android.com/tools/adb#pm). Keep captures and reports private.
 3. On a Linux host from the repository root, with Python 3 and the private files in `$WORKDIR`, run the matching comparison:
 
 ```sh
-python3 scripts/product/audit_packages.py --profile minimal --base "$WORKDIR/base.txt" "$WORKDIR/installed.txt"
+python3 scripts/product/audit_packages.py --base "$WORKDIR/base.txt" "$WORKDIR/installed.txt"
 ```
 
 ```sh
-python3 scripts/product/audit_packages.py --profile licensed-play --base "$WORKDIR/base.txt" --dependencies "$WORKDIR/play.txt" "$WORKDIR/installed.txt"
+
 ```
 
-Exit **0**: JSON `PASS` for exact package membership. **1**: JSON `FAIL`; investigate `missing`, `excluded` and `unreviewed` IDs against source and build changes. **2**: invalid arguments, files or policy; check stderr and correct the inputs. Block release on either error. Review at build time; the tool never changes packages. [Explicit exclusions](../../config/product/excluded.txt) are examples enforced for both profiles. The base reserves `com.google.*` and Play core IDs for review; names cannot establish ownership. If a required platform component conflicts, stop and review the rule and provenance before proceeding.
+Exit **0**: JSON `PASS` for exact package membership. **1**: JSON `FAIL`; investigate `missing`, `excluded` and `unreviewed` IDs against source and build changes. **2**: invalid arguments, files or policy; check stderr and correct the inputs. Block release on either error. Review at build time; the tool never changes packages. [Explicit exclusions](../../config/product/excluded.txt) are examples of enforced exclusions. The base reserves `com.google.*` and Play core IDs for review; names cannot establish ownership. If a required platform component conflicts, stop and review the rule and provenance before proceeding.
 
 This checks only supplied package names. It cannot verify capture completeness, signatures, enabled state, running code, other users, system partition contents, Android version, licensing or certification. Separately inspect the built images, native services, modular system packages (APEX), privileged grants and enabled components. **Package membership cannot prove network isolation.** Review endpoint configuration and measure traffic during setup, idle, playback, updates and Play use, including platform connectivity checks, time sync and third-party app traffic. Record destinations, purpose and observation limits; preserve essential security and connectivity functions.
 

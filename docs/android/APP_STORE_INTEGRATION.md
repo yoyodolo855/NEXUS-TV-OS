@@ -82,7 +82,7 @@ Both IDs must be present, and "Unknown sources" must remain **disabled** while a
 still completes. That last part is the real test: package presence alone does not prove the
 privileged path works.
 
-The package audit (`scripts/product/audit_packages.py --profile minimal`) will need both
+The package audit (`scripts/product/audit_packages.py`) will need both
 IDs in the reviewed base list, with the provenance recorded as for any other package.
 
 ## Sources
