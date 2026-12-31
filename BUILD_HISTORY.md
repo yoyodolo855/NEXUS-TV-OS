@@ -1569,3 +1569,29 @@ Nothing guards them, so a driver referencing them compiles whenever it is built.
 
 The lesson is the same one this project keeps re-learning: **the build directory is state, and
 state that is reused across configurations produces failures that look like source defects.**
+
+## 2026-12-31 confirmed: the diagnostic profile builds with those drivers enabled
+
+The retest finished and settles it. Built from `rockchip_defconfig` + `android-14.config` +
+`nexus_x88pro.config` + `diagnostic.config` **with the two `=n` lines stripped**, in a fresh
+output directory:
+
+| Result | Value |
+|---|---|
+| Exit | **0**, zero compiler errors |
+| Image | **35,823,624 bytes** — the same size as the shipped `f6d3341…` |
+| `sc8551` symbols in `System.map` | **26** |
+| `st_lsm6dsr` symbols in `System.map` | **165** |
+| Digest | `dddc388f12c47c005cdb2e27425f09072afa54571fb2ce934209cfc153df42d4` |
+
+So the two drivers **compile and link**. The earlier failures came from the corrupted
+`work/diagpolicy.ssHA5HZ2/diag` build directory, whose `.config` had
+`CONFIG_ARCH_ROCKCHIP=n` — not from the source, and not from the profile.
+
+The digest differs from the shipped image, which is **already documented** in
+`docs/kernel/BUILD_LEDGER.md`: a full rebuild through the real script produced the same
+35,823,624 bytes and a different digest, attributed to `-fdebug-compilation-dir` across
+output directories. So this is the known behaviour, not a new discrepancy.
+
+The fragment change that disabled both drivers has been **reverted**. It was justified by a
+claim that is now disproven, and leaving it would encode a wrong reason in the profile.
