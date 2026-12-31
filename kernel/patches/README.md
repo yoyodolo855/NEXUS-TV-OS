@@ -41,3 +41,20 @@ git checkout -- .                                          # leave the tree clea
 The pinned tree must be clean after every build. A build that leaves it modified will
 silently contaminate the next one, and this has already happened once: an interrupted
 session left the LED patch applied and the following build raced with it.
+
+## Verification (2026-12-31)
+
+Against the pinned tree at `3d9a2eac4`, with the tree clean beforehand:
+
+| Check | Result |
+|---|---|
+| `git apply --check 0001-led-boot-marker.patch` | applies |
+| `git apply --check 0002-... 0003-...` as one series | applies |
+| Tree state afterwards | unchanged, 0 modified files |
+| `0001` compiled | `head.o` built; marker confirmed in the disassembly and in the linked Image |
+| `0002` + `0003` compiled | four modules, `rtw88_8821cs.ko` with vermagic `6.1.172` |
+
+`git apply --check` reads the patches without writing them, so the tree is not touched by the
+verification itself. Note that a patch staged under `/tmp` by one user and read by another
+must be mode `644`; a `600` file makes `git apply` report "does not apply", which looks like a
+content problem and is not.
