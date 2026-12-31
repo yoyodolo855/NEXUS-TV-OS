@@ -1813,3 +1813,44 @@ this board's tree. That the box still boots normally afterwards was verified bef
 drawing any conclusion. G is built from the same vendor tree with only the three supply
 phandles corrected, so its IO configuration matches the stock tree that this box already
 runs successfully.
+
+## 2026-12-30/31 — correcting the IO voltage is necessary but not sufficient
+
+Class: **CONFIRMED**.
+
+`1a5f4559b8217e9e41dd01a9cfa850340d3f27c07155c89be919f47067ba3895` — Rockchip's own
+6.1 kernel, the vendor `rk3566-box-demo-v10` tree with **`vccio1/4/6` repointed to
+`vcc_1v8`** so the domain voltages match this box exactly, stock ramdisk, valid DTBO.
+
+Result: **the box lost power.** At 00:09 UTC, off-network for 400 s.
+
+So the 3.3 V / 1.8 V mismatch was **real and worth fixing** — it is a genuine defect of
+the vendor tree on this hardware, and it was capable of damaging the SoC — but it is not
+the whole cause of the power-off.
+
+### What the full picture now says
+
+Every **4.19** kernel boots on this unit. Every **6.1** kernel fails, and the way it fails
+depends on the tree:
+
+| Kernel | Tree | Result |
+|---|---|---|
+| stock 4.19 | stock | **boots** |
+| stock 4.19 | our hand-written | power off |
+| our 6.1 | stock 4.19 | bootloader |
+| Rockchip 6.1 | stock 4.19 | bootloader |
+| our 6.1 | ours | power off |
+| Rockchip 6.1 | vendor box-demo | power off |
+| Rockchip 6.1 | vendor box-demo + 1.8 V fix | power off |
+
+The pattern that survives every change is the **kernel major version**: 4.19 boots,
+6.1 does not, on this bootloader. That moves the prime suspect from the device tree to
+the **handoff between the stock U-Boot/ATF and a 6.1 kernel**, which is a different
+investigation and the focus of the overnight work.
+
+### Friday's first read, before any further writes
+
+While Android is running, dump the `uboot` and `trust` partitions (read-only) and read
+the bootloader version. If this U-Boot predates Rockchip's 6.1 support, no 6.1 payload
+will start regardless of how the image is built, and the correct fix is a matched
+U-Boot/ATF — not another image permutation.
