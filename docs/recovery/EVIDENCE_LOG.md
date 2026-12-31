@@ -1854,3 +1854,52 @@ While Android is running, dump the `uboot` and `trust` partitions (read-only) an
 the bootloader version. If this U-Boot predates Rockchip's 6.1 support, no 6.1 payload
 will start regardless of how the image is built, and the correct fix is a matched
 U-Boot/ATF — not another image permutation.
+
+## 2026-12-31 — the boot chain is identified, and it predates 6.1 support
+
+Class: **CONFIRMED**, read from the project's own verified eMMC backup rather than from
+a downloaded image. No firmware download was needed and none was performed.
+
+| Component | Identity |
+|---|---|
+| U-Boot | `U-Boot 2017.09-gda9cccb-210610 #foxluo (Aug 02 2021 - 16:41:33 +0800)` |
+| Toolchain that built it | `aarch64-linux-gnu-gcc (Linaro GCC 6.3-2017.05) 6.3.1` |
+| ATF / BL31 | `v2.3-134-gc2d509965-dirty`, SCMI over SMCCC |
+| OP-TEE | present |
+| `uboot` partition | 4 MiB FIT containing **U-Boot + ATF + OP-TEE** |
+| `trust` partition | **4 MiB of zeros** — the ATF is not there, it is in the uboot FIT |
+
+Source: `~/nexus/private/emmc-backup-20261222/uboot.img.gz`, one of 42 images with a
+SHA-256 per file, re-verified offline. The FIT declares itself "FIT Image with
+ATF/OP-TEE/U-Boot" and contains two redundant copies.
+
+### Why this matters
+
+A 2017.09-era Rockchip BSP U-Boot with ATF v2.3 is the generation of bootloader that
+ships with 4.19 kernels. Every 6.1 kernel tried on this unit — ours, a minimal 16.99 MiB
+one, and Rockchip's own `develop-6.1` build — was handed over by this boot chain, and
+none of them started.
+
+That is now the leading explanation for the whole failure series, and it fits the
+observations better than any tree or packaging hypothesis:
+
+- every 4.19 payload boots, regardless of tree
+- every 6.1 payload fails, and *how* it fails depends on the tree it was given
+- correcting the one real hardware-tree defect (IO voltages) changed nothing
+- the property-level tree comparison found no remaining power-relevant difference
+  capable of powering the board off
+
+### The consequence, stated plainly
+
+If the handoff is the problem, **no further image permutation can succeed.** The fix is a
+boot chain that supports 6.1 — a U-Boot and ATF built from Rockchip's matching sources —
+flashed to the `uboot` partition. That is the most delicate operation in this project so
+far, and it is only acceptable because the original FIT is backed up and verified, and
+because MASKROM/Loader mode can restore it.
+
+### Not yet established
+
+- Whether a 6.1-capable Rockchip U-Boot exists for RK3566 and which branch carries it.
+  Under investigation in `docs/research/BOOTLOADER_HANDOFF.md`.
+- Whether the power-off is ATF panicking (PSCI SYSTEM_OFF) or the PMU being cut. Both
+  remain possible; distinguishing them needs a console.

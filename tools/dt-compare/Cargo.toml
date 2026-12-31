@@ -1,0 +1,20 @@
+[package]
+name = "dt-compare"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "Apache-2.0"
+description = "Compare two flattened device trees and report the differences"
+
+[lib]
+name = "dt_compare"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dt-compare"
+path = "src/main.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
