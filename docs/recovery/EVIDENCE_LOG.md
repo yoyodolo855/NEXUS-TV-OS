@@ -2046,3 +2046,42 @@ every supported type (`ddr2/3/4`, `lpddr2/3/4`) and **all of their values are ze
 the real timings come from the bootloader, not from Linux. The presence of
 `phy_lpddr4_odt` therefore proves nothing, and no conclusion is drawn from it. Phase 1's
 DRAM gate stays open.
+
+## 2026-12-31 — what the bootloader actually injects, read from the live tree
+
+Class: **CONFIRMED**, read from `/sys/firmware/fdt` on the running unit (110,720 bytes)
+and compared against the pre-fixup tree in the recovery image (108,583 bytes).
+
+The bootloader's fixup is small and precise. It **adds one node and changes 37
+properties**; the node it adds is `/memory`, which is absent from the shipped tree.
+
+| Injected | Value |
+|---|---|
+| `/memory` reg | `0x00200000 + 0x08200000`, `0x09400000 + 0xe6c00000`, `0x1_00000000 + 0x80000000` |
+| `chosen bootargs` | the full command line, including the loader's own `earlycon` |
+| `chosen bootargs_ext` | `androidboot.boot_devices=fe310000.sdhci,fe330000.nandc` |
+| `chosen linux,initrd-start` / `-end` | `0x0A200000` / `0x0A2C8CD4` |
+| `/ serial-number` | the unit's serial |
+
+### Two consequences worth keeping
+
+1. **Our hard-coded `/memory` node was correct.** The three banks the loader injects are
+   byte-identical to the ones the hand-written tree declared, all the way down to the
+   16 MiB hole at `0x08400000`. That part of the tree never needed writing.
+
+2. **The loader places the ramdisk itself, at `0x0A200000`**, which is not the
+   `0x11000000` the image header requests. Combined with image C booting at a kernel
+   address (`0x10000000`) different from stock's (`0x10008000`), this is strong evidence
+   that **the loader uses its own load addresses and ignores the header's**. The `/proc/iomem`
+   `reserved` window at `0x0A200000-0x0A2C8FFF` is this initrd.
+
+   If that holds, then the `kernel_addr` field in the image header is not a lever at all,
+   and the earlier effort spent reasoning about 2 MiB alignment of that field was solving
+   a problem that does not exist on this loader. The alignment still matters to the
+   kernel's own relocation, but not as something the image can request.
+
+### What it does not explain
+
+The fixups are benign: no clock, regulator or power-domain content is injected. So a
+replacement tree cannot be failing because of what the loader patches, and the power-off
+is not caused by a fixup colliding with the tree.
