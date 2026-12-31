@@ -79,3 +79,4 @@ to claim remote support is solved.
   own configuration for it.
 - Treat "remote works" as a release gate alongside boot, because it fails in a way that
   looks like a broken OS.
+- Candidate input helpers on F-Droid are listed in [default app candidates](DEFAULT_APPS_CANDIDATES.md).
