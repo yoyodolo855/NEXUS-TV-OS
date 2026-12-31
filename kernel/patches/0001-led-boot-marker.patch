@@ -1,0 +1,23 @@
+diff --git a/arch/arm64/kernel/head.S b/arch/arm64/kernel/head.S
+index cf67828ec..f4d8a95ab 100644
+--- a/arch/arm64/kernel/head.S
++++ b/arch/arm64/kernel/head.S
+@@ -86,6 +86,18 @@
+ 	 *  x28        create_idmap()                           callee preserved temp register
+ 	 */
+ SYM_CODE_START(primary_entry)
++	/*
++	 * NEXUS diagnostic marker, not upstream. Drives the front-panel status LED
++	 * high through the GPIO bank this board's device tree describes as
++	 * work-led (gpio@fdd60000, pin 19). Physical addressing still works here
++	 * because the MMU is off, so this is two stores and no driver. If the LED
++	 * lights, the CPU executed this kernel; if it stays dark, it did not.
++	 * Apply only to diagnostic builds.
++	 */
++	mov	x9, #0xfdd60000
++	mov	w10, #0x80000		/* 1 << 19 */
++	str	w10, [x9, #4]		/* SWPORT_DDR: pin 19 output */
++	str	w10, [x9, #0]		/* SWPORT_DR: drive high */
+ 	bl	preserve_boot_args
+ 	bl	init_kernel_el			// w0=cpu_boot_mode
+ 	mov	x20, x0

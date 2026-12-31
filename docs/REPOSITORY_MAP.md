@@ -41,6 +41,12 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `diagnostic/init.c` | Diagnostic initramfs PID 1: writes `NEXUS_DIAG` lines to fd 1 **and** `/dev/kmsg`, emits the effective-DT proof block and a pmsg marker, then idles |
 | `diagnostic/kexec-load.c` | Opt-in diagnostic utility (`NEXUS_RAMDISK_KEXEC=1` → `/kexec-load`): validates `--kernel/--initrd/--dtb/--cmdline`, prints the legacy arm64 `kexec_load(2)` segment plan, refuses non-regular/oversize/empty inputs; dry-run only, does **not** synthesise a purgatory |
 
+## `kernel/patches/`
+
+| File | Purpose |
+|---|---|
+| `0001-led-boot-marker.patch` | Diagnostic-only: drives the front-panel status LED high from the kernel's first instructions, as a progress channel with no serial console. Verified to assemble against the pinned tree; not applied by default |
+
 ## `kernel/`
 
 | File | Purpose |
