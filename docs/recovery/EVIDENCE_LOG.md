@@ -1934,3 +1934,83 @@ kernel known to boot, so it isolates the mechanism with the fewest moving parts.
 - **H2 still powers off** -> the teardown theory is wrong, and the next discriminator is
   the one the research recommends: whether the USB port stays enumerated after a failed
   boot, which separates "the loader never jumped" from "the kernel ran and died".
+
+## 2026-12-31 — reading the running stock system as an instrument
+
+Class: **CONFIRMED**. All of this was read from the live unit with root over adb, with no
+reboot and no write.
+
+### The vendor's kernel configuration is now in the repository
+
+`/proc/config.gz` exists on the unit (35,658 bytes compressed, 6,013 lines) and is
+committed as `kernel/configs/stock-4.19-rk3566.config`. This is the configuration the
+hardware actually runs, and it settles a question left open earlier: `IKCONFIG` is
+enabled **in the kernel** and `IKCONFIG_PROC` is on, so the config can be read from a
+running system even though it cannot be extracted from the boot image.
+
+What it shows about placement, which had been a candidate cause:
+
+| Option | Stock 4.19 |
+|---|---|
+| `CONFIG_ARM64_VA_BITS_39` | yes, 39-bit VA |
+| `CONFIG_ARM64_PA_BITS_48` | yes |
+| `CONFIG_RELOCATABLE` | yes |
+| `CONFIG_RANDOMIZE_BASE` | **yes, KASLR on** |
+| `CONFIG_PM_GENERIC_DOMAINS` | yes |
+
+Both the stock kernel and ours run KASLR, so randomisation is not a difference.
+
+### Firmware capability, from dmesg
+
+```
+psci: PSCIv1.1 detected in firmware.
+psci: SMC Calling Convention v1.2
+```
+
+The installed ATF advertises **PSCI 1.1** and **SMCCC 1.2**. That is current enough for a
+6.1 kernel, which further weakens the "bootloader too old" explanation.
+
+### Reserved memory is identical across all three trees
+
+| Region | Stock 4.19 | Vendor 6.1 | Ours |
+|---|---|---|---|
+| `linux,cma` | `0x10000000`, 8 MiB | same | same |
+| `ramoops` | `0x110000`, `0xf0000` | same | same |
+| `drm-logo`, `drm-cubic-lut` | size 0, patched by the loader | same | same |
+| `rknpu` | disabled | disabled | disabled |
+
+The live values after the loader's fixup are `drm-logo` at `0xedf00000` and
+`drm-cubic-lut` at `0xeff00000`, matching `/proc/iomem`. Since a foreign tree declaring
+different reserved regions could corrupt the secure world, this was a strong candidate
+for the power-off. **It is ruled out**: the regions agree.
+
+### Runtime regulator state confirms which tree is correct
+
+From `regulator_summary` on the running unit:
+
+```
+vcc_1v8 1800mV -> io-domains-vccio6, vccio4, vccio1
+vcc_3v3 3300mV -> vccio7, vccio5, vccio3, pmuio2, pmuio1
+```
+
+This independently confirms the IO voltage finding: `vccio1/4/6` are **1.8 V** on this
+board, so the vendor demo tree's 3.3 V was wrong and our own tree was right.
+
+### The serial path is already active on every boot
+
+The **bootloader itself injects** `earlycon=uart8250,mmio32,0xfe660000` — it is not in the
+boot image's command line but appears in `/proc/cmdline`. `dmesg` confirms:
+
+```
+earlycon: uart8250 at MMIO32 0x00000000fe660000 (options '')
+bootconsole [uart8250] enabled
+console [ttyFIQ0] enabled
+```
+
+`rockchip,serial-id = 2` confirms UART2, and `rockchip,baudrate` byteswaps to 1,500,000.
+`fe650000.serial: ttyS1` is a **different** UART and is the reason `/proc/iomem` shows
+`serial` at `fe650000`; that entry is not the console.
+
+**Consequence for the serial session: no special image is required.** The failing images
+already print to the serial port if the kernel executes at all, because the loader enables
+early console before the kernel starts.

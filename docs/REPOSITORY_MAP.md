@@ -50,6 +50,7 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `configs/x88-hardening.config` | Hardening: module signature enforcement, BPF/Yama/lockdown, slab and init-on-alloc |
 | `configs/g52.config` | Mali-G52 driver selection |
 | `configs/diagnostic.config` | Phase 4 diagnostic profile: FIQ `ttyFIQ0`, PSTORE/ramoops, KEXEC, NETCONSOLE, GMAC/PHYLIB, no MMC block |
+| `configs/stock-4.19-rk3566.config` | The vendor's own 4.19.172 configuration, extracted from `/proc/config.gz` on the running unit; reference for which drivers and options this hardware actually runs |
 | `configs/diagnostic-small.config` | Trims subsystems the diagnostic kernel cannot use (ext4, f2fs, UFS, USB ethernet) to bring the Image under 32 MiB; wireless is deliberately kept because the project policy requires it |
 | `configs/isolated-off.txt` | Symbols stripped for the console-only isolated candidate |
 | `configs/diagnostic-boot-4.19.config` | Fragment for the stock 4.19 kernel (kexec/netconsole/pstore) |
