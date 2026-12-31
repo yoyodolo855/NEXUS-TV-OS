@@ -102,23 +102,23 @@ so the DTB's most load-bearing parts are already ruled out.
 
 ## One-command test loop
 
-`scripts/device/box-test.py` replaces the hand-typed sequence. It verifies the image
+`scripts/flash/box-test.py` replaces the hand-typed sequence. It verifies the image
 locally, pushes it, verifies the hash **on the device**, writes the partition, reads it
 back and verifies again, and only then can trigger. Any mismatch stops the run before the
 next step.
 
 ```sh
 # check reachability and partition size without writing anything
-python3 scripts/device/box-test.py IMAGE --sha256 <sha256> --dry-run
+python3 scripts/flash/box-test.py IMAGE --sha256 <sha256> --device HOST:PORT --dry-run
 
 # write and verify, do not boot it yet
-python3 scripts/device/box-test.py IMAGE --sha256 <sha256>
+python3 scripts/flash/box-test.py IMAGE --sha256 <sha256> --device HOST:PORT
 
 # write, verify, boot it, and wait for the unit to return
-python3 scripts/device/box-test.py IMAGE --sha256 <sha256> --trigger
+python3 scripts/flash/box-test.py IMAGE --sha256 <sha256> --device HOST:PORT --trigger
 
 # clear the Android boot command so the next power-on goes to Android
-python3 scripts/device/box-test.py --clear-misc
+python3 scripts/flash/box-test.py --clear-misc --device HOST:PORT
 ```
 
 Exit codes: **0** verified (and returned), **1** a verification step failed, **2** usage or

@@ -210,7 +210,15 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `summarize-inventory.py` | Private offline evidence review of one inventory |
 | `inventory-sections.txt` | Sections collected |
 | `identity_baseline.py` | Capture and compare the pre/post-run identity baseline (properties, kernel, partition digests, BCB) |
-| `box-test.py` | Write one boot image to a device partition with hash checks at both ends, optionally trigger it, and clear the boot command; refuses to continue on any mismatch |
+
+### `scripts/flash/`
+
+These tools change the device, so they are kept out of `scripts/device/`, which is
+read-only by policy and enforced by `tests/security/test_readonly_scripts.sh`.
+
+| File | Purpose |
+|---|---|
+| `box-test.py` | Write one boot image to a device partition with hash checks at both ends, optionally trigger it, and clear the boot command; stops at the first mismatch |
 
 ### `scripts/signing/`
 

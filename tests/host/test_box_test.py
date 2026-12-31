@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-SCRIPT = pathlib.Path(__file__).resolve().parents[2] / 'scripts/device/box-test.py'
+SCRIPT = pathlib.Path(__file__).resolve().parents[2] / 'scripts/flash/box-test.py'
 ZERO = '0' * 64
 
 

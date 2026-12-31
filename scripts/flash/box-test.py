@@ -3,8 +3,7 @@
 
 Written because the manual loop was error-prone: every step was a hand-typed command,
 a hash comparison was sometimes skipped, and a bad transfer could reach a partition. This
-does the same work with the checks in a fixed order and refuses to continue on any
-mismatch.
+does the same work with the checks in a fixed order and stops at the first mismatch.
 
 The image is verified twice — once locally, once on the device after the push — and the
 partition is read back and verified after writing. `dd` runs only after both the local and
@@ -15,8 +14,8 @@ image fails to boot, the unit is unreachable and only a physical power cycle bri
 back. No script can fix that.
 
 Usage:
-  box-test.py IMAGE --sha256 HEX [--device ADDR] [--trigger] [--dry-run]
-  box-test.py --clear-misc [--device ADDR]
+  box-test.py IMAGE --sha256 HEX --device ADDR [--trigger] [--dry-run]
+  box-test.py --clear-misc --device ADDR
 
 Exit codes:
   0  verified (and, with --trigger, the device returned)
@@ -32,7 +31,6 @@ import subprocess
 import sys
 import time
 
-DEFAULT_DEVICE = "192.168.100.8:5555"
 DEFAULT_PARTITION = "recovery"
 POLL_SECONDS = 10
 POLL_LIMIT = 48          # 8 minutes; observed fallbacks took 3-6 minutes
@@ -130,7 +128,7 @@ def main(argv):
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", nargs="?", type=pathlib.Path)
     p.add_argument("--sha256", help="expected SHA-256 of the image; required when writing")
-    p.add_argument("--device", default=DEFAULT_DEVICE)
+    p.add_argument("--device", required=True, help="device as HOST:PORT for adb")
     p.add_argument("--partition", default=DEFAULT_PARTITION)
     p.add_argument("--trigger", action="store_true", help="reboot into the written image")
     p.add_argument("--dry-run", action="store_true", help="verify and check, write nothing")
