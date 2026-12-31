@@ -27,4 +27,4 @@
 - Vendor blobs are referenced by name + SHA-256 (`vendor/firmware-inventory/`), never committed.
 - Update strategy (A/B, virtual A/B or recovery) is chosen after the partition layout and bootloader are known.
 - Security features are claimed only after on-device tests.
-- Google apps are not included. The build keeps standard AOSP interfaces so licensed GMS could be added by an authorised party.
+- Google apps and services are not included, and **cannot be added by this project**: the release is de-Googled and ships F-Droid as its only store ([ADR-010](ADR-010-degoogled-distribution-and-app-store.md)). AOSP itself, being Apache-2.0, stays.

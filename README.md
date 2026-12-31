@@ -21,7 +21,7 @@ Other X88 Pro 20 units ship with different RAM and Wi-Fi parts. Only the unit ab
 
 - **Fast and lightweight:** a small system image, a custom TV launcher, no background bloat.
 - **Secure:** `user` build, SELinux enforcing, no root, ADB off by default, Verified Boot (AVB) where the hardware can enforce it.
-- **Ad-free, no GMS:** no Google Mobile Services, no vendor or advertising services. See [GMS_AND_PLAY_STORE](docs/android/GMS_AND_PLAY_STORE.md).
+- **De-Googled, F-Droid only:** no Google Play, no Google Mobile Services, no vendor or advertising services; the release ships [F-Droid](https://f-droid.org/) as its only app store. See [GMS_AND_PLAY_STORE](docs/android/GMS_AND_PLAY_STORE.md) and [ADR-010](docs/architecture/ADR-010-degoogled-distribution-and-app-store.md).
 - **Signed updates from this repository only:** OTA packages signed with project keys; the box rejects anything else. Bootloader updates are excluded from OTA.
 - **Maintenance app:** a built-in app for storage cleanup, RAM/performance status and a security check.
 - **Recoverable:** installation and stock-restore guides written for non-programmers.
