@@ -1415,3 +1415,29 @@ reproducibility remains unverified.
 - **Adversarial check that failed, correctly.** The first version of that test used
   RFC1918 addresses, and the repository's private-address guard rejected the commit.
   The test now uses TEST-NET-1 (`192.0.2.0/24`).
+
+## 2026-12-31 the full AOSP build completes on the 61.3 GiB host
+
+- **Result: `Build Succeeded: 231893 steps`, `EXIT=0`, elapsed 28 h 36 m.** `soong_build`
+  completed, and the whole tree built on the host that ADR-009 had judged marginal. That
+  settles the feasibility question ADR-009 was opened for: the host is sufficient for a
+  full, unmodified `android-17.0.0_r2` platform build, just slow (2.29 steps/s).
+- **Disk**: 182 GB free after the build; the tree plus `out/` consumed about 260 GB.
+- **The artifacts are not a bootable device.** `scripts/build/check-aosp-artifacts.py`
+  against `out/target/product/generic_arm64` reports:
+
+  | Artifact | Result |
+  |---|---|
+  | `system.img` | ok, 1,943,572,480 bytes, ext4 |
+  | `ramdisk.img` | **258 bytes**, expected at least 262144 |
+  | `boot.img` | **missing** |
+  | `userdata.img` | **missing** |
+
+  This is the expected shape for a generic target with no device configuration: there is
+  no kernel to pack, so no boot image is produced, and the generic ramdisk is a stub. **A
+  zero exit status is not evidence of a bootable image**, which is why the checker reads
+  magic and sizes instead.
+- **What this changes for Phase 5**: "build reproducible from manifest" is now
+  demonstrated for the platform tree. "Boots" needs a **device target** — kernel, device
+  tree, vendor blobs and a product makefile for this board — which is Phase 4's job, not
+  something another platform build can supply.
