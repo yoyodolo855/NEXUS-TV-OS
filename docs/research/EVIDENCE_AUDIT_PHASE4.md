@@ -99,3 +99,31 @@ Solid: the packer was broken (#1), the unit needs 1.8 V there (#3), the address 
    one-observation claim carrying a lot of weight.
 4. **Retest #8 against a 6.1-capable kernel**, since "fatal" and "incompatible with 4.19"
    demand different work.
+
+## Post-audit correction, same day
+
+While looking for statements elsewhere in the repository that this session had
+contradicted, the answer was already recorded and I had missed it. `RAM_BOOT_READINESS.md`
+and `BUILD_LEDGER.md` carry a disassembly finding: this board's `boot_android` path reads
+**`kernel_addr_r`** (value `0x00a80000`) and rounds it down to `0x00a00000`. `android_addr_r`
+is not used.
+
+That corrects claims #6 and #10 above, and it corrects how they should be worded:
+
+| Claim | Recorded as | Correct statement |
+|---|---|---|
+| #6 | "`0x10000000` is an acceptable load address" | The header's `kernel_addr` is **ignored**, so image C booting says nothing about that address. It says the field is unused. |
+| #10 | "The loader probably uses its own addresses" | **Confirmed by disassembly**, not by inference from the initrd address. The loader places the kernel at `0x00a00000` regardless of the header. |
+
+Two consequences:
+
+1. **Every experiment that varied `kernel_addr` was meaningless.** That includes the
+   earlier effort reasoning about 2 MiB alignment of that field, and it includes
+   `layout-stockaddr` versus `layout`. The field can be set to anything without effect.
+2. **The `final61` power-off was never caused by its address**, and neither was anything
+   else attributed to placement. The "loader destination" question that Phase 4 was said to
+   be blocked on was answered before this session began, and the artefacts were built
+   against a value the loader overwrites.
+
+This is a second instance of the same failure mode the audit is about: a conclusion drawn
+from one system's behaviour without checking what the project had already measured.
