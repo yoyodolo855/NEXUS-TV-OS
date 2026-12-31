@@ -116,6 +116,16 @@ Counts at the last review: 186 tracked files, of which 81 Markdown, 37 shell,
 | `src/main.rs` | Fail-closed pre-signing validation: path traversal, symlinks, size, SHA-256, private-key rejection |
 | `Cargo.toml`, `Cargo.lock` | Binary crate, no dependencies, edition 2021, MSRV 1.75 |
 
+## `tools/nexus-boot-verify/`
+
+| File | Purpose |
+|---|---|
+| `README.md` | Which invariants a boot image must satisfy, the exit codes, and the limits |
+| `src/lib.rs` | Header, section arithmetic, DTBO offset, DTBO and FDT magic, arm64 header, RSCE entry SHA-1 (implemented in-crate), optional partition fit |
+| `src/main.rs` | Loads one image, prints one line per check, maps the result to an exit status |
+| `src/tests.rs` | 34 tests, every image built in the test code, including the stale-DTBO-offset defect this tool exists to catch |
+| `Cargo.toml`, `Cargo.lock` | Binary plus library, no dependencies, edition 2021, MSRV 1.75 |
+
 ## `tools/dt-compare/`
 
 | File | Purpose |

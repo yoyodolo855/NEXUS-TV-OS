@@ -1,0 +1,20 @@
+[package]
+name = "nexus-boot-verify"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "Apache-2.0"
+description = "Verify a built Android boot image before it is written to a partition"
+
+[lib]
+name = "nexus_boot_verify"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nexus-boot-verify"
+path = "src/main.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"

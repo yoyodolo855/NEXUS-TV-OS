@@ -51,6 +51,15 @@ jobs:
           # Proves the exit-code contract scripts depend on. A missing argument
           # must be 2, not a crash or 0.
           ./target/release/dt-compare >/dev/null 2>&1; test $? -eq 2
+      - name: Validate boot image verifier
+        working-directory: tools/nexus-boot-verify
+        run: |
+          cargo fmt --check
+          cargo test --locked
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo build --frozen --release
+          # A missing argument must be a usage error, not a crash or silence.
+          ./target/release/nexus-boot-verify >/dev/null 2>&1; test $? -eq 2
       - name: Check shared performance library
         working-directory: platform/performance
         run: |
