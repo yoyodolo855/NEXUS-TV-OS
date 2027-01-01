@@ -85,6 +85,12 @@ access and recovery requirements before adopting this tradeoff. No release
 configuration changed. The stock Android 11 runtime reported `kernel.sysrq=0`
 on 2026-12-24; this says nothing about how Android init will configure NEXUS.
 
+> **Superseded note (2027-01-01).** The `cc71e27d…` hardened output below predates the
+> five hardening settings added to `kernel/configs/x88-hardening.config`. A clean rebuild
+> with all of them is recorded in `BUILD_HISTORY.md`: config
+> `b3f2ad46…`, Image `2b2e3c61…`, with matching RTL8821CS modules passing the ABI check.
+> Prefer that build for new work; the 2026-12-24 results remain as history.
+
 ## Incremental compile on the VM
 
 Use only the trusted, stationary `cc71e27d…` hardened output and its original

@@ -28,9 +28,10 @@ keeps the current state and the artifact tables.
   from board DTS SHA-256
   `a80e9e85667514f97326b90138be7cba498c9c5ed8761b68a9fc4f52910dddf3`. Compiled
   only; see [LIVE_DT_RECONCILIATION.md](docs/recovery/LIVE_DT_RECONCILIATION.md).
-- **Latest shipped hardened kernel:** `6.1.172-nexus-x88-test`, config SHA-256
-  `cc71e27d5bd1629da97c87b0fe0c16c2ad1dffb8385341821940396a18636690`, Image
-  SHA-256 `fb06710b059267e06ac121214e755dd5b4aa7eda78f33cd54108223942078d32`.
+- **Latest hardened kernel:** `6.1.172-nexus-x88-test`, config SHA-256
+  `b3f2ad46043bcb289d5951332d1a4c0fa7bbd40e86e9655fc62fc334a00e0194`, Image
+  SHA-256 `2b2e3c613587fed3a8b15a1007d7e812b0333d456761c1b573d1f08035d5f083`
+  (rebuilt 2027-01-01 with all pinned hardening settings; supersedes `cc71e27d…`).
 - **Diagnostic layout:** still **BLOCKED** on placement under the stock-address
   hypothesis. The loader ignores the v2 header addresses and `fastboot boot`
   arms a reboot, so no packed layout is cleared to run. See
@@ -1699,3 +1700,10 @@ on the pinned tree, with the configs/synced from the repo, now includes them:
 The disposable certificate remains embedded in the config value and no reusable private key
 is retained. This is compile/link/config evidence; hardware execution of this exact image
 is not tested yet.
+
+
+- **Matching RTL8821CS modules rebuilt against this kernel:** WIFI_DONE, all four
+  modules pass the ABI/firmware check (`rtw_core` 114 kernel imports, `rtw_sdio` 57,
+  `rtw_8821c` 5, `rtw_8821cs` 3; alias `sdio:c*v024CdC821*`); module hashes
+  `960db92e…` (core), `3a455acc…` (sdio), `17732f86…` (8821c), `d63092fb…` (8821cs),
+  firmware `2ef409bc…`. Loading on the unit is still untested.
