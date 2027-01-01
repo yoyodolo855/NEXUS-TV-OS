@@ -2112,3 +2112,86 @@ contradicts.
 
 The serial console remains the only measurement that can separate "the loader never
 jumped" from "the kernel ran and died". Everything else is now inference.
+
+## 2027-01-01 — 6.1 kernel boots on the hardware; the real packer defect was the boot image id
+
+Class: **CONFIRMED** from UART serial logs and on-box read-back, owner present at the unit.
+
+### The packer defect that had rejected every modified image
+
+Serial capture of the first LED-marked test showed U-Boot rejecting the recovery image
+before any kernel code ran:
+
+```
+ANDROID: reboot reason: "recovery"
+Vboot=0, AVB images, AVB verify
+...
+get image from preloaded partition...
+Hash from header:
+    0xe3deb0a0e2cc3df15a9c72c8e7530c036271b997
+Hash real:
+    0xf13ada5ce04066fd683cb38580c0f027c63dca0b
+Failed to load android image
+AVB verify failed
+Android boot failed, error -1.
+```
+
+`Hash from header` is the 20-byte SHA-1 in the Android boot image header at offset 576.
+`Hash real` is SHA-1 over kernel, ramdisk, second, dtbo and dtb each followed by its
+32-bit length (`mkbootimg` order). `scripts/build/repack-boot-image.py` read the header
+with shifted offsets (`cmdline 64:1088`, `id 1088:1096` instead of `64:576`, `576:608`)
+and copied the stock id unchanged, so every image with a changed payload was unloadable.
+`--append-cmdline` additionally zeroed the id as part of the 1024-byte cmdline.
+
+Fixed in commit `9a50574`: correct header layout, SHA-1 recomputed exactly as
+`mkbootimg` does, `--append-cmdline` preserves id/extra cmdline, and tests now pin both.
+The header `kernel_addr` remains inert as the load-path audit showed; the verified
+payload display is unaffected.
+
+### 6.1 boots on the RK3566
+
+With the id fixed, two serial-backed hardware boots were captured:
+
+- **LED1-fixed** (stock recovery base, only kernel replaced by `6.1.172-nexus-led`,
+  `5adaa7f7…`, id `f13ada5c…`): U-Boot printed `ANDROID: Hash OK`, `Starting kernel ...`,
+  then the 6.1 banner, `earlycon uart8250 at 0xfe660000`, `Registered fiq debugger
+  ttyFIQ0`, DRAM/regulators/USB/SDIO drivers, and reached the Mali module message at
+  `3.489634 s` before the board reset without a panic or oops line.
+- **Diagnostic image `diag-fixed2.img`** (script-built Image `f7194f98…` with
+  `6.1.172-nexus-diagnostic`, our 6.1 DTB `71ebb9b3…` in both places, diagnostic ramdisk
+  `f9e4aaa6…`, fixed id `0d372eba…`, 100,663,296 bytes SHA-256
+  `c465094796a69052624afc4c87f5f920365f9d6bb75ca0fa8e5f5cd09d8a51f9`):
+  U-Boot `ANDROID: Hash OK`, `Starting kernel ...`, then PID 1 ran the diagnostic init:
+
+```
+[    1.388993] Linux version 6.1.172-nexus-diagnostic (nexus@diagnostic) ... Thu Dec 24 00:00:00 UTC 2026
+[    1.401366] earlycon: uart8250 at MMIO32 0x00000000fe660000
+[    2.159248] NEXUS_DIAG_EARLY_MARKER_6_1_DIAGNOSTIC
+[    2.159351] NEXUS_DIAG: PID=1 machine=aarch64 release=6.1.172-nexus-diagnostic
+[    2.160288] NEXUS_DIAG_DT /proc/device-tree/compatible str=nexus,x88pro2,rockchip,rk3566
+[    2.160368] NEXUS_DIAG_DT /proc/device-tree/chosen/bootargs str=storagemedia=emmc ...
+[    2.160566] NEXUS_DIAG_PMSG marker-written
+[    2.160629] NEXUS_DIAG_PANIC_AFTER_IDLE: warm reset in about a minute
+[   62.161565] Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000000b
+```
+
+  The diagnostic boot is **complete**: kernel + our DTB + our ramdisk reach PID 1, emit
+  the whole marker set, idle for 60 s, and panic by design. A second recovery boot began
+  because `misc` still held the boot-recovery command; `misc` and stock recovery were
+  restored afterwards and Android booted normally.
+
+**Consequence:** physical execution of the 6.1 kernel and the diagnostic profile on
+RK3566 are proven; the earlier "power off/hang" results were loader rejection from the
+stale header id. LED1's reset at 3.49 s remains unexplained (it used the stock 4.19 DTB
+and stock recovery ramdisk); the diagnostic image did not reset. Phase 4's remaining
+gates are a non-persistent RAM-boot path and recovery proof.
+
+### Hardware identities captured while the UART was connected
+
+- Loader DDR banner: `LPDDR4, 324MHz`, `BW=32 Col=10 Bk=8 ... CS=2 Die BW=16 Size=6144MB`
+  — **RAM type CONFIRMED LPDDR4, size CONFIRMED 6144 MB** (closes the Phase 1 DRAM gate).
+- Board photographs: silkscreen **`X88PRO-RK3566-4D32-V1.0`**, **`2021-03-26`**;
+  Wi-Fi module **Fn-Link 8221A-SRC** (RTL8821CS). PCB identity CONFIRMED; Phase 1 gate closed.
+- Loader banner also shows `DDR Version V1.06 20210326`, U-Boot
+  `2017.09-ga1f6fc00a0-210413 #ldq` in SPL and `2017.09-gda9cccb-210610 #foxluo` in
+  U-Boot proper, BL31 `v2.3-134-gc2d509965-dirty`, OP-TEE `3.6.0-307`.

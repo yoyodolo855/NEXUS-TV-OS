@@ -378,6 +378,18 @@ class CommandLineField(unittest.TestCase):
         self.assertEqual(h1.dtb_size, h0.dtb_size)
         self.assertEqual(h1.kernel_addr, h0.kernel_addr)
 
+    def test_appending_recomputes_the_header_id(self):
+        import hashlib
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--append-cmdline', 'loglevel=8']), 0)
+        data = out.read_bytes()
+        sha = hashlib.sha1()
+        for part in (b'KERNEL' * 200, b'RAMDISK' * 150, b'SECOND' * 100, b'', b'DTB' * 90):
+            sha.update(part)
+            sha.update(struct.pack('<I', len(part)))
+        self.assertEqual(data[576:608], sha.digest().ljust(32, b'\0'))
+
     def test_a_line_that_would_overflow_is_refused(self):
         out = self.dir / 'out.img'
         with self.assertRaises(SystemExit):

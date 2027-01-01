@@ -1663,3 +1663,17 @@ because an arm64 Image with `text_offset 0` must sit on a 2 MiB boundary. Re-pac
 `--kernel-addr 0x10000000`, which is also the value the booted test images used. This is
 header cleanliness, not a claim that the loader honours the field — the load-path audit
 already established it does not.
+
+## 2027-01-01 boot image id fixed; hardware boot proven
+
+- Root cause of all loader-stage failures: `repack-boot-image.py` read Android boot
+  header fields at shifted offsets and never recomputed the 20-byte SHA-1 id at offset
+  576. U-Boot serial log printed `Hash from header` != `Hash real`, then `Failed to load
+  android image`; `--append-cmdline` also zeroed the id. Fixed in `9a50574` with tests.
+- First real hardware 6.1 boots: LED1-fixed (`5adaa7f7…`) starts `6.1.172-nexus-led`
+  and reaches 3.49 s before reset with the stock DTB/ramdisk; diagnostic image
+  `diag-fixed2.img` (id `0d372eba…`, hash `c4650947…`) reaches PID 1 with the full
+  diagnostic marker set over UART2, idles 60 s and panics by design. See
+  `docs/recovery/EVIDENCE_LOG.md` 2027-01-01.
+- Phase 1 closed from UART DDR banner (`LPDDR4`, 6144 MB) and board photos
+  (`X88PRO-RK3566-4D32-V1.0`, 2021-03-26 / Fn-Link 8221A-SRC).

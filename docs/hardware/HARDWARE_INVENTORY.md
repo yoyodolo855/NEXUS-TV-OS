@@ -1,10 +1,10 @@
 # Hardware Inventory: X88 Pro20 (RK3566)
 
-Status: **Phase 1. Full non-root inventory (E4) parsed 2026-12-20.** Root-only sections (fdt, iomem, clk_summary, root dmesg, root kernel config, root partitions) were skipped and stay UNKNOWN.
+Status: **Phase 1 closed 2027-01-01. Full non-root inventory (E4) parsed 2026-12-20.** Root-only sections (fdt, iomem, clk_summary, root dmesg, root kernel config, root partitions) were skipped and stay UNKNOWN.
 
 Confidence levels (`docs/project/ENGINEERING_POLICY.md`): **CONFIRMED** (read from this unit) · **REPORTED** (maintainer/seller/forum statement) · **INFERRED** (derived from confirmed data or reference sources) · **UNKNOWN** · **CONFLICTING**.
 
-Last updated: 2026-12-20
+Last updated: 2027-01-01
 
 ## Evidence sources used
 
@@ -21,6 +21,8 @@ Last updated: 2026-12-20
 | S3 | Armbian forum threads 48381 and 18255 | 2026-12-20 | Read threads | REPORTED |
 | R1 | Rockchip BSP kernel `develop-4.19` @ `f39b590ea11da2d897644e42119ba5099b2eefc8` | 2026-12-20 | `rk3566-box-demo-v10.dts(i)`, `rk3566-box.dtsi` | Reference design, not our PCB |
 | R2 | Mainline Linux `rk356x-base.dtsi` | 2026-12-20 | Address check | |
+| E7 | UART serial capture, 1,500,000 8N1 on RK3566 UART2 (private log) | 2027-01-01 | Putty serial log of stock, 6.1 and diagnostic boots | Memory, LPDDR4 type and kernel boot proof |
+| E8 | Board photographs (private) | 2027-01-01 | Visual inspection of both PCB sides | Board model/revision/date; module markings |
 
 ## Inventory
 
@@ -28,8 +30,8 @@ Last updated: 2026-12-20
 |---|---|---|---|---|---|
 | 1 | SoC | Rockchip RK3566 | CONFIRMED | E4 `cpuinfo` SoC id `35662000`; DT compatible `rockchip,rk3566-box-demo-v10` | Chip photo optional |
 | 2 | CPU | 4 × Cortex-A55 r2p0, 408–1800 MHz, governor `interactive` | CONFIRMED | E4 `cpuinfo`, `cpufreq` | |
-| 3 | RAM size | **6 GiB** physical. Stock MemTotal exceeds managed RAM by 2 GiB | INFERRED (strong) | E5/E6 live DT ends at 6 GiB; E4 boot map and E6 present pages agree at 6,010,880 KiB | DRAM chip markings or UART DDR banner needed |
-| 4 | RAM type / vendor | **LPDDR family, one of LPDDR2/3/4/4X**; vendor and part number UNKNOWN. DDR3 and DDR4 excluded | CONFIRMED that it is one of those four (2026-12-28): the unit's own DDR init carries a four-entry name table and an `unsupported dram type` branch, and the unit boots with it. The maintainers' and seller's `DDR3` is contradicted. Which of the four is not yet known | Live DT `ddr_timing` lists every type, so it does not discriminate | Photo of a DRAM chip marking, or the UART DDR banner (`DDR Version V1.06 20210326`), narrows it to one. **No longer blocks loader or recovery work**, because the stock init selects the type at runtime |
+| 3 | RAM size | **6 GiB** physical (6144 MB). Stock MemTotal exceeds managed RAM by 2 GiB | CONFIRMED | E7 loader banner `LPDDR4, 324MHz ... Size=6144MB`; agrees with E5/E6 | |
+| 4 | RAM type / vendor | **LPDDR4**, dual CS, 6 GiB; vendor and part number UNKNOWN. DDR3 and DDR4 excluded | CONFIRMED for type via E7 loader banner: `LPDDR4, 324MHz`, `BW=32 Col=10 Bk=8 CS0 Row=17 CS1 Row=17 CS=2 Die BW=16 Size=6144MB` (loader `DDR Version V1.06 20210326`) | E7 UART boot log; agrees with E5/E6 | DRAM vendor/part markings |
 | 4c | Reset button | Next to the LAN port | REPORTED (maintainers) | DT has `adc-keys` (vol-up at ≈0 V on saradc ch0) and no gpio-keys, so the button is probably the ADC recovery key (INFERRED) | Not pressed; function NOT TESTED |
 | 4a | DMC (DDR) frequency | 324–920 MHz devfreq | CONFIRMED | E4 `devfreq` | DDR type still unknown |
 | 4b | zram | 3.94 GB, lz4, swappiness 100 | CONFIRMED | E4 `memory` | |
@@ -40,7 +42,7 @@ Last updated: 2026-12-20
 | 5d | microSD slot | `mmc0` at `fe2b0000` | CONFIRMED (controller) | E4 | Max card size not tested |
 | 6 | Product model | `X88Pro20` | CONFIRMED | E4 `00_summary` | |
 | 7 | DT model / compatible | "Rockchip RK3566 BOX DEMO V10 ANDROID Board", `rockchip,rk3566-box-demo-v10` | CONFIRMED | E4 `devicetree_strings` | |
-| 8 | PCB model / revision | UNKNOWN. The DT name is Rockchip's reference design | UNKNOWN | | Board photo |
+| 8 | PCB model / revision | **`X88PRO-RK3566-4D32-V1.0`, dated `2021-03-26`** | CONFIRMED | E8 board photographs of both sides | |
 | 9 | Build | Android 11 (SDK 30), `RQ2A.210505.003`, patch 2021-06-05, **userdebug** with release-keys, built 2021-08-02 by the OEM (Hugsun), Rockchip SDK `ANDROID11_RKR7` / `rk356x_ANDROID11.0_BOX_V1.0` | CONFIRMED | E4 `00_summary`, `build_props` | |
 | 9a | Build fingerprint | **Spoofed** to a Google Pixel 5 (`google/redfin`) fingerprint, Pixel feature flags set | CONFIRMED | E4 `build_props` | NEXUS never spoofs fingerprints (no certification claims) |
 | 9b | Treble / partitions | Treble on, dynamic partitions on, VNDK 30, vendor manifest target-level 5 | CONFIRMED | E4 | |
@@ -69,7 +71,7 @@ Last updated: 2026-12-20
 | 24b | Encoders (OMX) | AVC and HEVC 1080p60 | CONFIRMED (declared) | E4 | |
 | 24c | Codec2 | Software only; no vendor Codec2 | CONFIRMED | E4 | Matters for Android 14+ (OMX deprecated) |
 | 24d | DRM (Widevine) | Widevine HAL 1.3 present | CONFIRMED (service) | E4 `hals` | Security level (L1/L3) UNKNOWN |
-| 25 | Wi-Fi | **Realtek RTL8821CS over SDIO** (SDIO ID `024C:C821`) on `mmc1` at `fe2c0000`; driver `8821cs.ko` v5.12.0-8, firmware v24.8, 1T1R 802.11ac | CONFIRMED | E4 `sdio_bus`, `modules`, `wifi` | DT still says `ap6398s` (generic value) |
+| 25 | Wi-Fi | **Realtek RTL8821CS over SDIO** (SDIO ID `024C:C821`) on `mmc1` at `fe2c0000`; driver `8821cs.ko` v5.12.0-8, firmware v24.8, 1T1R 802.11ac. Module fitted: Fn-Link `8221A-SRC` | CONFIRMED | E4 `sdio_bus`, `modules`, `wifi`; E8 module marking | DT still says `ap6398s` (generic value) |
 | 26 | Bluetooth | Realtek, UART H5 on `/dev/ttyS1` (`rtkbt.conf`), BT HAL 1.0 | CONFIRMED | E4 `bluetooth` | BT version (seller 4.2) |
 | 27 | Ethernet | `rk_gmac-dwmac`, RGMII; PHY id `0x001cc916` = Realtek RTL8211F, bound to the Generic PHY driver | CONFIRMED | E4 `network_interfaces`, dmesg | Gigabit link NOT TESTED |
 | 28 | Audio | HDMI over I2S (`fe400000`), SPDIF (`fe460000`). Active output AUX_DIGITAL, PCM16, 44.1 kHz stereo. Audio HAL 6.0. `ro.support.lossless.bitstream=true` | CONFIRMED | E4 `audio` (partial, rc=1) | Passthrough (DD/DTS) UNKNOWN |
