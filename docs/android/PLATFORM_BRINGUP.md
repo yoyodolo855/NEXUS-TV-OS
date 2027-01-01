@@ -2,6 +2,12 @@
 
 **Evidence date: 2026-12-24 UTC. Status: BLOCKED before platform sync.** Research included anonymous VM ref checks, shallow fetches of selected projects, static inspection of public files and reads of the existing kernel checkout. No full SDK sync, build, device operation or compatibility test was performed for this report. The [project status](../../PROJECT_STATUS.md) records a kernel and DT compile only. There is no known working NEXUS lunch target or firmware.
 
+> **Status update (2027-01-01):** the platform tree has since built to completion on the
+> upgraded VM, ADR-009 is accepted (continue Android on the VM), and the 6.1 kernel with
+> our DTB has booted to PID 1 on hardware. The dated sections below record the earlier
+> measurements and the bring-up research; the next step is a bootable device target, not
+> another platform-sync feasibility attempt.
+
 [ADR-001](../architecture/ADR-001-platform-strategy.md) sets the version sequence; [ADR-004](../architecture/ADR-004-clean-build-sourcing.md) selects LineageOS ATV, with AOSP as fallback. Treat the Rockchip Android 14 SDK as a vendor integration reference. Stock Android 11 supplies measurements only. The ROCK 3C, ODROID and HY300 are different products; none supplies this box's board configuration.
 
 ## 1. Select and freeze the platform
