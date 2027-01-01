@@ -86,7 +86,7 @@ the diagnostic Image and ramdisk with the `loader` placement of
 addresses `boot_android` uses rather than the stock fixture's
 `0x10008000`-family values.
 
-**Build inputs** (build VM `/home/nexusbuild/nexus`):
+**Build inputs** (build VM `$HOME/nexus`):
 
 | Input | SHA-256 |
 |---|---|

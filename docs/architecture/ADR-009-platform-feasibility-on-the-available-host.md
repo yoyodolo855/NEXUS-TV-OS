@@ -1,6 +1,6 @@
 # ADR-009 — Platform feasibility on the available build host
 
-**Status: PROPOSED, 2026-12-29. Not accepted. No direction has been changed.**
+**Status: ACCEPTED, 2027-01-01. Decision: keep the existing Android platform direction on the upgraded build VM (Option A path; Options C and D rejected).**
 This record exists because a measured constraint has invalidated an assumption in
 ADR-001, and the project's own rules say a change of direction is decided in an
 ADR rather than by drift.
@@ -119,3 +119,26 @@ What remains true, and is a different concern:
 **The decision in this ADR is left to the owner.** The evidence now supports keeping the
 existing direction (build the platform on this host) rather than changing platform target,
 because the host completed the work it was said to be unable to do.
+
+## Decision (2027-01-01)
+
+The owner confirmed the build VM was upgraded to 64 GB class RAM with sufficient disk
+(the host reports 62 GiB visible and 214 GiB free after workspace cleanup) and directed
+all project work to that VM. The owner also reiterated that the target remains the
+de-Googled Android-based NEXUS TV OS and that the Rust preference is independent of host
+size.
+
+**Accepted: continue the existing Android platform plan on the build VM.** The
+memory-pressure blocker that opened this ADR is gone; the completed `android-17.0.0_r2`
+platform build demonstrates the host can do the work. Options B (reduced tree), C
+(non-Android Linux userspace) and D (kernel only over stock Android) are not chosen:
+C and D would abandon the Android TV ecosystem the owner wants, and B is unnecessary now
+that the full tree builds.
+
+Rust remains the preferred language for new userspace components under D22; that is a
+code-quality choice, not a reason to change the platform or host.
+
+Consequences: Phase 5 is unblocked and moves from "build the platform" to "build a
+bootable device target", using the verified 6.1 kernel/DTB, the fixed boot-image packer,
+the matching RTL8821CS modules and a NEXUS device product configuration. The platform
+build is still not a device image until that target boots on hardware.

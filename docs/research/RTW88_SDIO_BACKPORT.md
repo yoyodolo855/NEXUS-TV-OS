@@ -23,11 +23,11 @@ a small amount of 6.4-era `rtw88` core that the 6.1 tree does not have.
 
 | Item | Value |
 |---|---|
-| Build host | `kamyar.ene.cx`, Ubuntu, kernel 6.8.0-155-generic, 4 cores, 62 GiB RAM, 182 GiB free |
+| Build host | Ubuntu build VM, 62 GiB RAM, 4 cores |
 | Toolchain | Ubuntu clang 18.1.3, LLD 18.1.3, GNU Make 4.3 |
-| Kernel tree | `/home/nexusbuild/nexus/kernel-hk-a14`, Linux 6.1.172, HEAD `3d9a2eac47af7496d54715c33045d89e9a27213b` (2026-09-10) |
-| Scratch copy | `/home/nexusbuild/nexus/work/rtw88-backport` (2.1 GB, `cp -a`, includes `.git` and `out/`) |
-| Change set | `/home/nexusbuild/nexus/work/rtw88-backport-delta.diff` (238 lines) |
+| Kernel tree | `$HOME/nexus/kernel-hk-a14`, Linux 6.1.172, HEAD `3d9a2eac47af7496d54715c33045d89e9a27213b` (2026-09-10) |
+| Scratch copy | `$HOME/nexus/work/rtw88-backport` (2.1 GB, `cp -a`, includes `.git` and `out/`) |
+| Change set | `kernel/patches/0002-rtw88-sdio-8821cs-backport.diff` (238 lines) |
 
 The pinned tree was **not** modified. It was already dirty before this work:
 `git status --porcelain` reported ` M arch/arm64/kernel/head.S` at the first inspection, a
@@ -67,7 +67,7 @@ The `master` `sdio.c` is 51,079 bytes and 2,019 lines; the difference against `v
 Reference material read from `v6.4` for the port: `Kconfig`, `Makefile`, `reg.h`,
 `debug.h`, `tx.c`, `tx.h`, `main.h`, `rtw8821c.c`, `include/linux/mmc/sdio_ids.h`,
 `include/linux/mmc/sdio_func.h`. Copies are in
-`/home/nexusbuild/nexus/work/upstream/rtw88-v6.4/`.
+`$HOME/nexus/work/upstream/rtw88-v6.4/`.
 
 ## Attempt 1: master files do not build
 
@@ -295,15 +295,15 @@ the build itself accounting for less than a day of that.
 
 ## Where the evidence is
 
-- Scratch tree: `/home/nexusbuild/nexus/work/rtw88-backport` (`out-rtw88`, `out-rk2`,
+- Scratch tree: `$HOME/nexus/work/rtw88-backport` (`out-rtw88`, `out-rk2`,
   `out-min`).
-- Patch: `/home/nexusbuild/nexus/work/rtw88-backport-delta.diff`.
+- Patch: `kernel/patches/0002-rtw88-sdio-8821cs-backport.diff`.
 - Logs, in the scratch tree: `build1.log` (master), `build2.log` (v6.4 verbatim),
   `build3.log` (definitions only), `build4.log` (final module build), `rk24.log`
   (`rockchip_defconfig`), `min-build.log` and `mv2.log` (full build, before and after
   `MODVERSIONS`).
-- Upstream copies: `/home/nexusbuild/nexus/work/upstream/rtw88-v6.4/` and the sparse clone
-  at `/home/nexusbuild/nexus/work/upstream/linux-master/`.
+- Upstream copies: `$HOME/nexus/work/upstream/rtw88-v6.4/` and the sparse clone
+  at `$HOME/nexus/work/upstream/linux-master/`.
 
 ## Not established
 

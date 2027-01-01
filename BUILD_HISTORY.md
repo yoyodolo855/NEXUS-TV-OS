@@ -852,8 +852,8 @@ reproducibility remains unverified.
   not a pass. Disk is the tighter constraint at 302 GB free against 400 GB
   required. Nothing here is promoted from NOT TESTED.
 - **Shared host, checked rather than assumed.** The machine also carries
-  unrelated workloads owned by other users. This project's builds run as a
-  dedicated `nexusbuild` account with its own home, so `rustup`, `ccache` and the
+  unrelated workloads owned by other users. This project's builds run under a
+  dedicated build account with its own home, so `rustup`, `ccache` and the
   build trees are separate and there is no toolchain or cache collision. Only CPU
   and disk are shared, which the `nice -n 15` convention already covers. Nothing
   belonging to those workloads was read, executed or modified, and this record
@@ -1108,7 +1108,7 @@ reproducibility remains unverified.
   had already described QPR2 as a moving branch, so this is confirmation rather
   than surprise — but a build needs a pin that does not move, and `android-17.0.0_r2`
   is a tagged release.
-- **`repo` 2.75 installed user-space** into `~nexusbuild/bin`, because `apt` on this
+- **`repo` 2.75 installed user-space** into `~/bin`, because `apt` on this
   host is broken by a pre-existing systemd dependency conflict and `--fix-broken`
   would change system packages on a shared machine. `qemu-guest-agent` was left
   alone as instructed.
@@ -1337,8 +1337,8 @@ reproducibility remains unverified.
   arm64 page-size check. Each time the file was real and current — just about a
   different build — so no amount of "does the file exist" care helps.
 - **It is not contamination from the other workload on the host.** Measured:
-  `/home/nexusbuild` is `drwxr-x--- nexusbuild:nexusbuild`, and `aegis` (uid 999)
-  cannot write into it. Both stale files are owned by `nexusbuild` — our own stray
+  the build account's home is private to it, and another user (uid 999) cannot
+  write into it. Both stale files belong to the build account — our own stray
   `make` without `ARCH=arm64`.
 - **It does not affect artifacts.** `build-diagnostic-kernel.sh` creates a fresh
   output directory and regenerates the config from fragments; it never reads a stale
@@ -1602,7 +1602,7 @@ claim that is now disproven, and leaving it would encode a wrong reason in the p
 The clean-directory rebuild with both vendor drivers enabled produced
 `O/.config` SHA-256 `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9`,
 the exact digest recorded in `docs/kernel/BUILD_LEDGER.md`. The embedded banner is
-`Linux version 6.1.172-nexus (nexusbuild@kamyar) ... clang 18.1.3 ... LLD 18.1.3`.
+`Linux version 6.1.172-nexus` (build user and host redacted) `... clang 18.1.3 ... LLD 18.1.3`.
 So the documented build command reproduces the configuration byte-for-byte; only the
 Image digest varies across output directories, as the ledger already records
 (`-fdebug-compilation-dir`).
@@ -1617,7 +1617,7 @@ matches `afe3d2f0…`, but `scripts/build/build-diagnostic-kernel.sh` also pins
 `LOCALVERSION=-diagnostic`, `KBUILD_BUILD_USER=nexus`, `KBUILD_BUILD_HOST=diagnostic`,
 `KBUILD_BUILD_VERSION=1` and `KBUILD_BUILD_TIMESTAMP='Thu Dec 24 00:00:00 UTC 2026'`,
 and runs the fail-closed config checks before and after the build. Without those make
-variables the ad-hoc Image identifies as `6.1.172-nexus (nexusbuild@kamyar)` and its QEMU
+variables the ad-hoc Image identifies as `6.1.172-nexus` with the build user/host string and its QEMU
 smoke run fails the release check (`NEXUS_DIAG: PID=1 ... release=6.1.172-nexus`).
 So a matching `.config` is necessary but not sufficient; the build command itself is
 part of the artifact definition.
@@ -1707,3 +1707,20 @@ is not tested yet.
   `rtw_8821c` 5, `rtw_8821cs` 3; alias `sdio:c*v024CdC821*`); module hashes
   `960db92e…` (core), `3a455acc…` (sdio), `17732f86…` (8821c), `d63092fb…` (8821cs),
   firmware `2ef409bc…`. Loading on the unit is still untested.
+
+## 2027-01-01 workspace cleanup, documentation sanitization and ADR-009 accepted
+
+- Cleaned superseded scratch artifacts after confirming the evidence and recipes were
+  recorded: VM work build directories went from 55 GB to 7.7 GB (kept `x88h2`,
+  `x88h2.rtw88.*`, `diagscript`, the rtw88 backport scratch/upstream source, the pinned
+  source trees, private eMMC backup, AOSP tree/out and handoff); VM test images/logs in
+  `/tmp` were removed; phone-side temporary images and local source copy were removed
+  (phone free space rose from 1.2 GB to 2.6 GB). Disk on the VM rose from 164 GB to
+  214 GB free.
+- Documentation scrub: hostname, build account name and absolute build-home paths were
+  replaced with generic build-host wording in `BUILD_HISTORY.md`, `PLATFORM_BRINGUP.md`,
+  `BOOTLOADER_HANDOFF.md`, `HARDWARE_HANDOFF_STEPS.md` and `RTW88_SDIO_BACKPORT.md`.
+  Tests use only synthetic example identifiers.
+- ADR-009 accepted: continue the Android platform on the upgraded VM; Options C/D
+  rejected; Rust preference for new userspace components remains D22 and is independent
+  of host size. Phase 5 is unblocked for a device-target build.

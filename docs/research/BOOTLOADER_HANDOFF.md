@@ -3,7 +3,7 @@
 Question: can this unit's stock U-Boot / ATF hand control to a Linux 6.1 kernel, and
 if not, why does the box lose power instead of hanging?
 
-Sources: the Rockchip BSP tree on the build VM (`/home/nexusbuild/nexus/kernel-6.1`,
+Sources: the Rockchip BSP tree on the build VM (`$HOME/nexus/kernel-6.1`,
 `rockchip-linux/kernel` `develop-6.1`, commit `77168c8d5ab82399f65a80e9f807b50ba37cf483`,
 6.1.172), the hash-verified eMMC backup on the build VM, and the public repositories
 named per statement. No device was contacted and nothing was written.

@@ -191,7 +191,7 @@ is a tagged release, so it does not move under us, which is what a reproducible
 build needs.
 
 **Tooling, installed without touching system packages.** `repo` 2.75 was fetched
-into `~nexusbuild/bin`. `apt` on this host is already broken by a pre-existing
+into `~/bin`. `apt` on this host is already broken by a pre-existing
 systemd dependency conflict and was not repaired, because `--fix-broken` would
 change system packages on a shared machine. `ninja` and a host JDK are still
 missing; modern AOSP builds take the JDK from the in-tree `prebuilts/jdk`, and
