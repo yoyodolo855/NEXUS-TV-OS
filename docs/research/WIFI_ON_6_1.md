@@ -73,3 +73,23 @@ must be shipped in `/vendor/etc/firmware` — the stock command line already poi
 - Whether the SDIO controller path (`mmc1`, `dwmmc@fe2b0000`) needs board-specific
   properties we have not verified. The stock boot log shows `mmc1: new ultra high speed
   SDR50 SDIO card`, so the controller works under 4.19; 6.1 uses the same `dw_mmc` driver.
+
+## Hardware status on 6.1 (2027-01-01)
+
+The 6.1 diagnostic boot reached SDIO enumeration on `mmc1`:
+
+```
+dwmmc_rockchip fe2c0000.dwmmc: allocated mmc-pwrseq
+mmc_host mmc1: card is non-removable.
+[WLAN_RFKILL]: wlan_platdata_parse_dt: enable wifi power control.
+[WLAN_RFKILL]: wlan_platdata_parse_dt: wifi power controled by gpio.
+[WLAN_RFKILL]: rfkill_set_wifi_bt_power: 1
+mmc1: new ultra high speed SDR50 SDIO card at address 0001
+```
+
+So the 6.1 device tree, `mmc-pwrseq` and rfkill power GPIOs get the card to enumerate
+at SDR50 (50 MHz). The tree still carries `wifi_chip_type = ap6398s`; that string is the
+generic ODM value and did not stop the RTL8821CS from enumerating. What remains
+untested is the rtw88 driver itself: module load, firmware download, probe and association.
+The backport modules (see [RTW88_SDIO_BACKPORT.md](RTW88_SDIO_BACKPORT.md)) are built and
+ABI-checked against `6.1.172-nexus-x88-test`; no initramfs has loaded them on the unit yet.

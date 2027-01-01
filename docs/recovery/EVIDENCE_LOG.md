@@ -2195,3 +2195,13 @@ gates are a non-persistent RAM-boot path and recovery proof.
 - Loader banner also shows `DDR Version V1.06 20210326`, U-Boot
   `2017.09-ga1f6fc00a0-210413 #ldq` in SPL and `2017.09-gda9cccb-210610 #foxluo` in
   U-Boot proper, BL31 `v2.3-134-gc2d509965-dirty`, OP-TEE `3.6.0-307`.
+
+### 2027-01-01 — SDIO WiFi card enumerates under 6.1 with our DTB
+
+Class: **CONFIRMED** from the diagnostic boot serial log. `mmc1` on `fe2c0000.dwmmc`
+allocates its `mmc-pwrseq`, rfkill parses the WLAN power GPIOs and sets
+`rfkill_set_wifi_bt_power: 1`, and the card enumerates:
+`mmc1: new ultra high speed SDR50 SDIO card at address 0001`. The DTB still carries the
+generic `wifi_chip_type = ap6398s` string; the RTL8821CS card enumerates regardless.
+Driver probe/firmware/association remain untested. Records updated in
+`docs/research/WIFI_ON_6_1.md` and `docs/research/RTW88_SDIO_BACKPORT.md`.

@@ -1,5 +1,10 @@
 # A progress channel without a serial console: the status LED
 
+> **Status 2027-01-01: serial console is now the primary instrument.** The UART adapter
+> captured the complete 6.1 diagnostic boot. The LED-marker kernel was built and booted
+> (`6.1.172-nexus-led` reached 3.49 s), but the marker result was not needed once serial
+> worked. This page is kept for the marker design and the alternatives table.
+
 Prepared 2026-12-31. The problem this solves: we cannot tell whether a 6.1 kernel
 **executes at all** on this unit, because every symptom looks the same on a screen that
 shows the bootloader's own logo, and the unit is unreachable afterwards. The serial

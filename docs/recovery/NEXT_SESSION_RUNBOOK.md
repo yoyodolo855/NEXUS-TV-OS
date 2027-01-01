@@ -1,34 +1,28 @@
 # Next session at the box
 
-> **Status as of 2026-12-31: this page is partly superseded. Read this block first.**
+> **Status as of 2027-01-01: the 6.1 kernel boots on the unit.**
 >
-> What changed since it was written on 2026-12-29:
+> - **Boot image header SHA-1 (offset 576) was the blocker.** `repack-boot-image.py` had
+>   shifted header fields and left the stock id in place; U-Boot rejected every modified
+>   image with `Hash from header` != `Hash real` before executing the kernel. Fixed in
+>   `9a50574`; tests cover the id and `--append-cmdline`.
+> - **Hardware boot proven:** with the fixed id, the script-built diagnostic Image
+>   (`6.1.172-nexus-diagnostic`) with our 6.1 DTB and diagnostic ramdisk reached PID 1,
+>   emitted the full marker set over UART2, idled 60 s and panicked by design. See
+>   `EVIDENCE_LOG.md` 2027-01-01.
+> - **Hardware identity closed:** loader DDR banner `LPDDR4, 324MHz ... Size=6144MB`;
+>   board photos `X88PRO-RK3566-4D32-V1.0`, 2021-03-26, Fn-Link `8221A-SRC`.
+> - **Serial works and is the primary instrument:** UART2 at `0xfe660000`, 1,500,000
+>   8N1; Putty session logging captured the complete boot. `LED1` boots our 6.1 kernel
+>   with the stock DTB/ramdisk but resets at 3.49 s; the diagnostic image with our DTB
+>   does not.
+> - **Use `scripts/flash/box-test.py`** to push/verify/write/trigger, and
+>   `--clear-misc` to remove a pending recovery command. After restoring `misc` and
+>   `recovery` the box is back on stock Android.
 >
-> - **The image header's `kernel_addr` is ignored.** The loader places the kernel at
->   `0x00a00000` from `kernel_addr_r`. Anything here that reasons about that field is moot.
-> - **The `misc` trap is avoidable.** `python3 scripts/flash/box-test.py --clear-misc
->   --device HOST:PORT` zeroes the boot command from a running system, so Loader mode is no
->   longer needed to undo a failed test.
-> - **Writes are one command now.** `scripts/flash/box-test.py` verifies locally, pushes,
->   verifies on the device, writes, reads back, verifies again, and optionally triggers.
->   The hand-typed sequence below is kept only as historical detail.
-> - **The diagnostic profile builds.** A fresh rebuild from the merged fragments on
->   2026-12-31 finished with exit 0, zero errors, Image 35,823,624 bytes, and a `.config`
->   byte-identical to the documented `afe3d2f06d…`. Both vendor drivers labelled
->   "do not compile" in an earlier note compile and link; that note came from a
->   corrupted reused build directory and is retracted (see `BUILD_HISTORY.md`).
-> - **Two out-of-band instruments exist**: the [serial console](SERIAL_CONSOLE.md), and the
->   [status-LED progress channel](KERNEL_PROGRESS_CHANNEL.md), which needs no hardware.
->
-> **When you are back at the unit, in order:**
->
-> 1. Serial: capture an ordinary boot first, as the control. If that produces nothing, stop
->    — the capture path is wrong and every later result would be uninterpretable.
-> 2. Capture one 6.1 image. The question is only whether the log shows U-Boot then nothing,
->    or U-Boot then kernel messages.
-> 3. If no adapter yet: boot the LED-marked kernel and watch the `work-led`. Lit means the
->    CPU executed our code.
-> 4. After any failure, `--clear-misc` before powering on, so the unit returns to Android.
+> **Next hardware test:** a 6.1 image with a usable initramfs (or the NEXUS device target
+> once the platform decision is made). The old sequence below is retained only as
+> historical detail.
 
 ## Historical procedure, 2026-12-29 (kept for detail)
 

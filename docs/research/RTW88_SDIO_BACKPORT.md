@@ -315,3 +315,10 @@ the build itself accounting for less than a day of that.
   that kernel is built.
 - That the checksum and queue-mapping code added to the 6.1 core behaves as the 6.4 core
   does at runtime.
+
+## Hardware status (2027-01-01)
+
+The 6.1 diagnostic boot log shows `mmc1: new ultra high speed SDR50 SDIO card at address
+0001` after `rfkill_set_wifi_bt_power: 1`, so the SDIO host, power sequence and card
+enumeration work under 6.1 with our DTB. The rtw88 modules have not yet been loaded on
+the unit; probe, firmware and association remain untested.
