@@ -5,6 +5,18 @@
 This document records what bundling it correctly requires, from F-Droid's own project
 documentation, so the build work does not start from guesswork.
 
+> **Update 2027-01-01 — F-Droid 2.0 removes Privileged Extension installation.**
+> The research below describes the legacy F-Droid 1.x design. F-Droid 2.0.0 explicitly
+> removed installation through the Privileged Extension; 2.0.3 only migrates old
+> PrivExt users. Since F-Droid 1.19 the **Session Installer** handles later updates after
+> the first user-approved install, with no root/PrivExt. The recommended product store
+> is therefore **F-Droid Basic 2.0.3** (`org.fdroid.basic`, GPL-3.0-or-later, Android 7+,
+> includes Android TV banners and omits Nearby/panic features), with the official repo
+> only by default. First install still needs user approval; zero-touch provisioning is
+> not provided. Keep Privileged Extension only for a legacy F-Droid 1.23.2 fallback if
+> zero-touch installation is proven mandatory. See
+> [BUILTIN_APPS.md](BUILTIN_APPS.md) for the current selection.
+
 ## The requirement most projects miss
 
 Since Android 5.0, **F-Droid cannot be given install privileges by itself, not even as a

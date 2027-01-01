@@ -9,6 +9,13 @@ Two candidates matter more than the rest because they close risks already record
 [ADR-010](../architecture/ADR-010-degoogled-distribution-and-app-store.md): that F-Droid's
 own client is not remote-friendly, and that no home launcher had been chosen.
 
+> **Update 2027-01-01:** the owner supplied the built-in application
+> requirements and a new research/selection record is in
+> [BUILTIN_APPS.md](BUILTIN_APPS.md). That document supersedes this survey's
+> undecided framing; F-Droid Basic 2.0.3, NEXUS Center, Material Files, Aves,
+> Open Camera, OpenCalc, KeePassDX and Brave are the current candidates, while
+> launcher/default-app choices not listed there remain open.
+
 ## Closes a recorded risk: a TV-friendly F-Droid client
 
 | | |
