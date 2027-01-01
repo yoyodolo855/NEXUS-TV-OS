@@ -9,6 +9,7 @@ The first version of the tool had the v1/v2 header fields at the wrong offsets a
 produced a subtly wrong image; the round-trip caught seven differing bytes. The
 offset tests below pin those fields so the mistake cannot come back.
 """
+import hashlib
 import importlib.util
 import struct
 import subprocess
@@ -53,6 +54,11 @@ def make_image(kernel=b'KERNEL' * 200, ramdisk=b'RAMDISK' * 150,
     header[48:64] = b'test-product'.ljust(16, b'\0')
     cmd = b'console=ttyFIQ0 rdinit=/init'
     header[64:64 + len(cmd)] = cmd
+    sha = hashlib.sha1()
+    for part in (kernel, ramdisk, second, dtbo, dtb):
+        sha.update(part)
+        sha.update(struct.pack('<I', len(part)))
+    header[576:608] = sha.digest().ljust(32, b'\0')
     # Absolute file offset to the dtbo block, after the padded sections.
     dtbo_off = PAGE + pad(len(kernel)) + pad(len(ramdisk)) + pad(len(second))
     struct.pack_into('<IQI', header, 1632,
@@ -127,6 +133,67 @@ class DtboOffset(unittest.TestCase):
                          + pad(len(b'SECOND' * 100)))
         self.assertEqual(data[h.recovery_dtbo_offset:
                               h.recovery_dtbo_offset + 4], DTBO[:4])
+
+
+class BootImageId(unittest.TestCase):
+    """The header carries a SHA-1 id that the loader checks before booting.
+
+    A real unit log showed U-Boot printing "Hash from header" (the stock id) and
+    "Hash real" (the new payloads' digest), then "Failed to load android image".
+    The repacker had the cmdline/id offsets shifted and never touched offset 576,
+    so every image with a replaced kernel/ramdisk/DTB was rejected before the
+    kernel ran. These tests pin the layout and the digest.
+    """
+
+    def expected_id(self, kernel, ramdisk, second, dtbo, dtb):
+        sha = hashlib.sha1()
+        for part in (kernel, ramdisk, second, dtbo, dtb):
+            sha.update(part)
+            sha.update(struct.pack('<I', len(part)))
+        return sha.digest().ljust(32, b'\0')
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.base = self.dir / 'base.img'
+        self.base.write_bytes(make_image(dtbo=DTBO))
+
+    def test_header_offsets_match_the_android_boot_image_header(self):
+        h = repack.Header(self.base.read_bytes())
+        self.assertEqual(len(h.cmdline), 512)
+        self.assertEqual(len(h.id), 32)
+        self.assertEqual(len(h.extra_cmdline), 1024)
+        self.assertEqual(h.cmdline[:22], b'console=ttyFIQ0 rdinit')
+        self.assertEqual(h.id[:20], self.expected_id(
+            b'KERNEL' * 200, b'RAMDISK' * 150, b'SECOND' * 100, DTBO, b'DTB' * 90)[:20])
+        self.assertEqual(h.id[20:], bytes(12))
+
+    def test_swapping_the_kernel_updates_the_header_id(self):
+        new_kernel = b'NEWKERNEL' * 250
+        kfile = self.dir / 'kernel.bin'
+        kfile.write_bytes(new_kernel)
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--kernel', str(kfile)]), 0)
+        data = out.read_bytes()
+        h, _, _, _, _ = repack.split(data)
+        expected = self.expected_id(new_kernel, b'RAMDISK' * 150, b'SECOND' * 100,
+                                    DTBO, b'DTB' * 90)
+        self.assertEqual(data[576:608], expected)
+        self.assertNotEqual(h.id, repack.Header(self.base.read_bytes()).id)
+
+    def test_swapping_the_dtb_and_dropping_dtbo_updates_the_id(self):
+        new_dtb = b'\xd0\x0d\xfe\xed' + b'N' * 5000
+        f = self.dir / 'dtb.bin'
+        f.write_bytes(new_dtb)
+        out = self.dir / 'out.img'
+        self.assertEqual(repack.main([str(self.base), str(out),
+                                      '--dtb', str(f), '--no-dtbo']), 0)
+        data = out.read_bytes()
+        expected = self.expected_id(b'KERNEL' * 200, b'RAMDISK' * 150,
+                                    b'SECOND' * 100, b'', new_dtb)
+        self.assertEqual(data[576:608], expected)
 
 
 class DeviceTreeSections(unittest.TestCase):

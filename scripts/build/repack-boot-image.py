@@ -42,6 +42,7 @@ this board's diagnostic image produced no observable output: our device tree has
 ramdisk cannot run on a 6.1 kernel, so adb never appears. netconsole is the only
 channel that does not need the screen or a serial cable.
 """
+import hashlib
 import struct
 import sys
 from pathlib import Path
@@ -63,9 +64,14 @@ class Header:
          self.second_size, self.second_addr, self.tags_addr, self.page_size,
          self.header_version, self.os_version) = struct.unpack('<10I', data[8:48])
         self.product = data[48:64]
-        self.cmdline = data[64:1088]
-        self.id = data[1088:1096]
-        self.extra_cmdline = data[1096:1600]
+        # Android boot image header layout (boot_img_hdr_v2):
+        #   name[16] @48, cmdline[512] @64, id[32] @576, extra_cmdline[1024] @608
+        # The previous offsets were shifted and left the real id at 576 untouched,
+        # so a repacked image carried the stock id and the loader rejected it with
+        # "Hash from header" != "Hash real" before executing the kernel.
+        self.cmdline = data[64:576]
+        self.id = data[576:608]
+        self.extra_cmdline = data[608:1632]
         # v1 and v2 fields. The layout is fixed by the boot image format:
         #   v0 header ends at 1632
         #   v1: recovery_dtbo_size @1632, recovery_dtbo_offset @1636, header_size @1644
@@ -123,8 +129,9 @@ def build(h: Header, kernel, ramdisk, second, v2, dtb=None,
     if dtb is not None:
         dtb_part = dtb
 
-    # 1660 for a v2 header; the remainder of the first page is padding.
-    header = bytearray(1660 if h.header_version >= 2 else 1632)
+    # 1660 for v2, 1648 for v1, 1632 for v0; the rest of the first page is padding.
+    header_len = 1660 if h.header_version >= 2 else (1648 if h.header_version == 1 else 1632)
+    header = bytearray(header_len)
     header[0:8] = MAGIC
     struct.pack_into('<10I', header, 8,
                      len(kernel), h.kernel_addr,
@@ -132,9 +139,24 @@ def build(h: Header, kernel, ramdisk, second, v2, dtb=None,
                      len(second), h.second_addr,
                      h.tags_addr, page, h.header_version, h.os_version)
     header[48:64] = h.product
-    header[64:1088] = h.cmdline
-    header[1088:1096] = h.id
-    header[1096:1600] = h.extra_cmdline
+    header[64:576] = h.cmdline
+    header[608:1632] = h.extra_cmdline
+    # Recompute the boot image id exactly as mkbootimg does: SHA-1 over each
+    # section followed by its 32-bit length, in v2 order. The loader compares this
+    # id with the real digest before booting, so a stale id makes every modified
+    # image unloadable even when the header is otherwise valid.
+    sha = hashlib.sha1()
+    def add_section(part):
+        sha.update(part)
+        sha.update(struct.pack('<I', len(part)))
+    add_section(kernel)
+    add_section(ramdisk)
+    add_section(second)
+    if h.header_version > 0:
+        add_section(dtbo_part[:dtbo_size] if dtbo_size else b'')
+    if h.header_version > 1:
+        add_section(dtb_part[:dtb_size])
+    header[576:608] = sha.digest().ljust(32, b'\0')
     v2_offset = (page + h.padded(len(kernel)) + h.padded(len(ramdisk))
                  + h.padded(len(second)))
     if h.header_version >= 1:
