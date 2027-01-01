@@ -1677,3 +1677,25 @@ already established it does not.
   `docs/recovery/EVIDENCE_LOG.md` 2027-01-01.
 - Phase 1 closed from UART DDR banner (`LPDDR4`, 6144 MB) and board photos
   (`X88PRO-RK3566-4D32-V1.0`, 2021-03-26 / Fn-Link 8221A-SRC).
+
+## 2027-01-01 hardened x88-test kernel rebuilt with the five added hardening settings
+
+The previous x88-test build (`cc71e27d…` config / `fb06710b…` Image) predated the five
+hardening additions pinned in `kernel/configs/x88-hardening.config`
+(`BPF_UNPRIV_DEFAULT_OFF`, `SECURITY_YAMA`, `SECURITY_LOCKDOWN_LSM`/`_EARLY`,
+`RANDOMIZE_MODULE_REGION_FULL`). A clean rebuild through `scripts/build/build-x88-test.sh`
+on the pinned tree, with the configs/synced from the repo, now includes them:
+
+| Item | Value |
+|---|---|
+| Result | `X88_TEST_COMPILE_DONE`, exit 0, 0 errors |
+| `.config` | `b3f2ad46043bcb289d5951332d1a4c0fa7bbd40e86e9655fc62fc334a00e0194` |
+| Image | 35,774,472 bytes, `2b2e3c613587fed3a8b15a1007d7e812b0333d456761c1b573d1f08035d5f083` |
+| Release | `6.1.172-nexus-x88-test` |
+| Selected | all five new options plus `MODULE_SIG_FORCE`, `FORTIFY_SOURCE`, `INIT_ON_ALLOC_DEFAULT_ON`, `SLAB_FREELIST_HARDENED`, `DEBUG_FS_ALLOW_NONE`, `SECURITY_DMESG_RESTRICT`, `RANDOMIZE_KSTACK_OFFSET_DEFAULT` |
+| Symbols in `System.map` | `__stack_chk_fail`, `fortify_panic`, `__check_heap_object`, `__check_object_size`, `init_on_alloc`, `randomize_kstack_offset`, `seccomp_*`, `module_sig_check`, `lockdown_reasons`, `yama_ptrace_access_check`, `sysctl_unprivileged_bpf_disabled` |
+| Pinned tree after build | clean (0 modified) |
+
+The disposable certificate remains embedded in the config value and no reusable private key
+is retained. This is compile/link/config evidence; hardware execution of this exact image
+is not tested yet.
