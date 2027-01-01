@@ -1605,3 +1605,37 @@ the exact digest recorded in `docs/kernel/BUILD_LEDGER.md`. The embedded banner 
 So the documented build command reproduces the configuration byte-for-byte; only the
 Image digest varies across output directories, as the ledger already records
 (`-fdebug-compilation-dir`).
+
+## 2027-01-01 the diagnostic rebuild must go through the script; QEMU smoke now runs locally
+
+Two corrections and one new verification.
+
+**The earlier ad-hoc rebuild was not the documented artifact.** `work/diagplain/arch/arm64/boot/Image`
+(`dddc388f…`) was built with plain `make Image` from the merged fragments. Its `.config`
+matches `afe3d2f0…`, but `scripts/build/build-diagnostic-kernel.sh` also pins
+`LOCALVERSION=-diagnostic`, `KBUILD_BUILD_USER=nexus`, `KBUILD_BUILD_HOST=diagnostic`,
+`KBUILD_BUILD_VERSION=1` and `KBUILD_BUILD_TIMESTAMP='Thu Dec 24 00:00:00 UTC 2026'`,
+and runs the fail-closed config checks before and after the build. Without those make
+variables the ad-hoc Image identifies as `6.1.172-nexus (nexusbuild@kamyar)` and its QEMU
+smoke run fails the release check (`NEXUS_DIAG: PID=1 ... release=6.1.172-nexus`).
+So a matching `.config` is necessary but not sufficient; the build command itself is
+part of the artifact definition.
+
+**The real script build passes, including QEMU.** Run from `handoff/src` with the synced
+`kernel/configs/diagnostic.config` (the VM copy still carried the reverted `=n` driver
+lines and had to be replaced first), fresh output directory:
+
+| Check | Result |
+|---|---|
+| Exit | 0 (`DIAGNOSTIC_KERNEL_DONE`) |
+| `.config` | `afe3d2f06da48a918bce8c68eae8b97d8f8c72049e561cd4c3982e6b42567bc9` |
+| `include/config/kernel.release` | `6.1.172-nexus-diagnostic` |
+| Banner | `Linux version 6.1.172-nexus-diagnostic (nexus@diagnostic) ... Thu Dec 24 00:00:00 UTC 2026` |
+| Image | 35,823,624 B, SHA-256 `f7194f98170508ae2b6cf05be8e7f8f873d8c9ccc0b48cf27cf99ee0f2db1667` |
+| `smoke-qemu.sh` | **PASS** with `NEXUS_DIAG: PID=1 ... release=6.1.172-nexus-diagnostic` and `IDLE` |
+
+**QEMU is now available on the phone** in the `proot-distro` Ubuntu rootfs
+(`qemu-system-arm` 8.2.2). Running `scripts/build/smoke-qemu.sh` inside it with the
+shipped `f6d3341…` Image also gives PASS, so the harness works there and the script
+build result above is not a fluke of a changed environment. This does not change the
+hardware status: QEMU uses a virt tree and PL011, not RK3566 and ttyFIQ0.
