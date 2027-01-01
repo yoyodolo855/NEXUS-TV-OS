@@ -1639,3 +1639,27 @@ lines and had to be replaced first), fresh output directory:
 shipped `f6d3341…` Image also gives PASS, so the harness works there and the script
 build result above is not a fluke of a changed environment. This does not change the
 hardware status: QEMU uses a virt tree and PL011, not RK3566 and ttyFIQ0.
+
+## 2027-01-01 corrected diagnostic partition artefact packed and verified
+
+A full diagnostic partition image was packed from the verified script-built Image
+(`f7194f98…`), the current diagnostic ramdisk (`f9e4aaa6…`) and the lab DTB/resource
+(`71ebb9b3…` / `9221e572…`), over the untouched stock recovery image so the 623-byte
+DTBO is carried with a recomputed offset. Packed with `scripts/build/repack-boot-image.py`
+from a copy matching the repo (`fd18733b…`), appending
+`earlycon=uart8250,mmio32,0xfe660000 rdinit=/init panic=5 reboot=panic_warm` to the stock
+cmdline (409 bytes total).
+
+| Field | Value |
+|---|---|
+| File | 100,663,296 bytes, SHA-256 `144812e4e03429b68712ab230d544655f136884a3279b8505c0a8a0297ea20eb` |
+| Kernel | `f7194f98…`, `kernel_addr 0x10000000` on a 2 MiB boundary |
+| Ramdisk / second / dtb | `f9e4aaa6…` / `9221e572…` / `71ebb9b3…` |
+| DTBO | 623 bytes at `0x2293000`, magic `0xd7b7ab1e`, offset equals page + padded sections |
+| Verification | `nexus-boot-verify --partition-size 100663296`: **PASS, 10 checks** |
+
+The first attempt kept stock recovery's `kernel_addr 0x10008000`; the verifier rejected it
+because an arm64 Image with `text_offset 0` must sit on a 2 MiB boundary. Re-packed with
+`--kernel-addr 0x10000000`, which is also the value the booted test images used. This is
+header cleanliness, not a claim that the loader honours the field — the load-path audit
+already established it does not.
